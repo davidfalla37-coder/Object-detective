@@ -679,9 +679,13 @@ identify.onclick=async()=>{
   identify.disabled=true;takePhoto.disabled=true;chooseGallery.disabled=true;
   statusBox.classList.remove('hidden');errorBox.classList.add('hidden');result.classList.add('hidden');
   try{
-    const images=await buildInvestigationImages(selectedFiles,1800,.86);
+    const [images,detailCrops]=await Promise.all([
+      buildInvestigationImages(selectedFiles,1800,.86),
+      buildOcrDetailCrops(selectedFiles)
+    ]);
+    const extractedEvidence=await extractOnDeviceText(detailCrops);
     const analysisPromise=(async()=>{
-      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:selectedFiles.length,mode:'multi-angle-accuracy'})});
+      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,extractedEvidence,photoCount:selectedFiles.length,mode:'multi-angle-accuracy'})});
       const data=await response.json().catch(()=>({}));
       return{response,data};
     })();
@@ -760,6 +764,43 @@ async function buildInvestigationImages(inputs,maxSide,quality){
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
     return canvas.toDataURL('image/jpeg',quality);
   }));
+}
+async function buildOcrDetailCrops(inputs,maxSide=1200,quality=.9){
+  return Promise.all(inputs.map(async input=>{
+    const image=await loadImage(input);
+    const scale=Math.min(1,1800/Math.max(image.width,image.height));
+    const width=Math.max(1,Math.round(image.width*scale));
+    const height=Math.max(1,Math.round(image.height*scale));
+    const source=document.createElement('canvas');
+    source.width=width;source.height=height;
+    source.getContext('2d').drawImage(image,0,0,width,height);
+    const cropWidth=Math.max(1,Math.round(width*.68));
+    const cropHeight=Math.max(1,Math.round(height*.68));
+    const sx=Math.round((width-cropWidth)/2),sy=Math.round((height-cropHeight)/2);
+    const cropScale=Math.min(1,maxSide/Math.max(cropWidth,cropHeight));
+    const crop=document.createElement('canvas');
+    crop.width=Math.max(1,Math.round(cropWidth*cropScale));
+    crop.height=Math.max(1,Math.round(cropHeight*cropScale));
+    crop.getContext('2d').drawImage(source,sx,sy,cropWidth,cropHeight,0,0,crop.width,crop.height);
+    return crop.toDataURL('image/jpeg',quality);
+  }));
+}
+let ocrCallbackId=0;
+const pendingOcrCallbacks=new Map();
+window.onNativeOcrResult=(id,resultJson)=>{
+  const pending=pendingOcrCallbacks.get(id);
+  if(!pending)return;
+  pendingOcrCallbacks.delete(id);clearTimeout(pending.timer);
+  try{pending.resolve(JSON.parse(resultJson||'[]'))}catch{pending.resolve([])}
+};
+function extractOnDeviceText(detailCrops){
+  if(!window.AndroidOcr||typeof AndroidOcr.extractText!=='function')return Promise.resolve([]);
+  const id='object-detective-ocr-'+(++ocrCallbackId);
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>{pendingOcrCallbacks.delete(id);resolve([])},4000);
+    pendingOcrCallbacks.set(id,{resolve,timer});
+    try{AndroidOcr.extractText(JSON.stringify(detailCrops),id)}catch{clearTimeout(timer);pendingOcrCallbacks.delete(id);resolve([])}
+  });
 }
 
 function render(data,saveResult=true){

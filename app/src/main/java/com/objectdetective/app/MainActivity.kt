@@ -35,6 +35,7 @@ import java.io.IOException
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var textRecognitionBridge: TextRecognitionBridge? = null
     private var cameraImageUri: Uri? = null
     private lateinit var appUpdateManager: AppUpdateManager
     private var updatePromptShown = false
@@ -59,6 +60,8 @@ class MainActivity : Activity() {
 
         webView = WebView(this)
         webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
+        textRecognitionBridge = TextRecognitionBridge(webView)
+        webView.addJavascriptInterface(textRecognitionBridge, "AndroidOcr")
         val appRoot = FrameLayout(this)
         appRoot.clipToPadding = true
         appRoot.addView(
@@ -376,5 +379,10 @@ class MainActivity : Activity() {
         } else {
             super.onBackPressed()
         }
+    }
+    override fun onDestroy() {
+        webView.removeJavascriptInterface("AndroidOcr")
+        textRecognitionBridge?.close()
+        super.onDestroy()
     }
 }
