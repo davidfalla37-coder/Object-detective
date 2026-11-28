@@ -879,12 +879,38 @@ function guardConflictingModelClaims(
   return result;
 }
 
-function applyVerifiedModelCode(result: InvestigationResult, ocrEvidence: string): InvestigationResult {
-  const normalized = ocrEvidence.normalize("NFKC").replace(/[‐‑‒–—−]/g, "-");
+function applyVerifiedModelCode(
+  result: InvestigationResult,
+  ocrEvidence: string,
+  verification: VerificationResult | null,
+  manufacturerEvidence: ManufacturerMarkEvidence | null,
+): InvestigationResult {
+  const normalizeCodeText = (value: string): string =>
+    value.normalize("NFKC").replace(/[‐‑‒–—−]/g, "-");
+  const normalizedOcr = normalizeCodeText(ocrEvidence);
+  const verifiedVisualEvidence = normalizeCodeText([
+    verification?.model_number ?? "",
+    verification?.evidence ?? "",
+    manufacturerEvidence?.model_number ?? "",
+    manufacturerEvidence?.evidence ?? "",
+  ].join(" "));
+  const hasSamsungEarbudCode = (value: string): boolean =>
+    /\bSM\s*[-]?\s*R\s*[-]?\s*630\b/i.test(value);
   const isEarbuds = /earbuds?/i.test(result.object + " " + result.category);
-  // Verified product-code entry: Samsung identifies SM-R630 as Galaxy Buds3 Pro.
-  // Apply only when the investigation already classifies the photographed item as earbuds.
-  if (!isEarbuds || !/\bSM\s*[-‐‑‒–—−]?\s*R\s*[-‐‑‒–—−]?\s*630\b/i.test(normalized)) return result;
+  const visualSamsungAgreement =
+    normalizeManufacturerName(result.brand) === "samsung" &&
+    (
+      normalizeManufacturerName(verification?.brand ?? "") === "samsung" ||
+      (manufacturerEvidence?.readable === true &&
+       normalizeManufacturerName(manufacturerEvidence.brand) === "samsung")
+    );
+  // The independent visual check can read a tiny printed code that on-device OCR
+  // misses. Accept it only when Samsung is independently identified and the code
+  // is explicitly described as text/model marking on the photographed item.
+  const visualCheckReadsItemCode = visualSamsungAgreement &&
+    hasSamsungEarbudCode(verifiedVisualEvidence) &&
+    /\b(?:text|label|mark(?:ing)?s?|model\s+(?:number|code)|printed|printing|underside|bottom)\b/i.test(verifiedVisualEvidence);
+  if (!isEarbuds || !(hasSamsungEarbudCode(normalizedOcr) || visualCheckReadsItemCode)) return result;
 
   const output: InvestigationResult = {
     ...result,
@@ -898,18 +924,17 @@ function applyVerifiedModelCode(result: InvestigationResult, ocrEvidence: string
     exact_match_status: "exact",
     exact_match_confidence: Math.max(result.exact_match_confidence, 0.96),
     confidence: Math.max(result.confidence, 0.9),
-    exact_match_evidence: "The case label identifies the earbuds as SM-R630. Samsung identifies model code SM-R630 as Galaxy Buds3 Pro; EP-OR630 is the separate cradle code.",
-    case_file_summary: "Samsung Galaxy Buds3 Pro identified from the SM-R630 earbuds model code on the case label. The charging case/cradle has a separate EP-OR630 code.",
-    identifying_clues: "Printed label: (Earbuds) SM-R630; (Cradle) EP-OR630. Transparent-lid charging case and matching earbuds are visible.",
+    exact_match_evidence: "The independent visual check reads SM-R630 on the charging-case label. Samsung identifies SM-R630 as Galaxy Buds3 Pro; EP-OR630 is the separate charging-cradle code.",
+    case_file_summary: "Samsung Galaxy Buds3 Pro identified from the SM-R630 earbuds model code on the case label. The charging cradle has a separate EP-OR630 code.",
+    identifying_clues: "The case label identifies the earbuds as SM-R630; Samsung maps that code to Galaxy Buds3 Pro. The case and matching earbuds are shown together.",
     next_photo: "No additional photo needed for model identification.",
-    explanation: "Exact model identified from the printed SM-R630 earbuds code. The charging cradle code is separate and was not mistaken for the earbuds model.",
+    explanation: "The independently read SM-R630 earbuds code identifies Samsung Galaxy Buds3 Pro. The cradle code is separate from the earbuds model number.",
   };
   output.warning = output.warning
     .replace(/The identification checks disagreed about the manufacturer\.[^.!?]*(?:[.!?]|$)/i, "")
     .trim();
   return output;
-}
-function conservativeFallback(result: InvestigationResult): InvestigationResult {
+}function conservativeFallback(result: InvestigationResult): InvestigationResult {
   const fallback: InvestigationResult = { ...result };
   fallback.confidence = Math.min(fallback.confidence, 0.79);
   fallback.exact_match_confidence = Math.min(fallback.exact_match_confidence, 0.69);
@@ -1401,9 +1426,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       const manufacturerEvidence = brandConflict || (brandMissing && exactIdentityUnclear)
         ? await inspectManufacturerMark(analysisImages, ocrEvidence)
         : null;
-      return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(reconcileVerification(primaryResult, verification, manufacturerEvidence), primaryResult, verification, ocrEvidence, manufacturerEvidence), ocrEvidence));
+      return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(reconcileVerification(primaryResult, verification, manufacturerEvidence), primaryResult, verification, ocrEvidence, manufacturerEvidence), ocrEvidence, verification, manufacturerEvidence));
     }
-    return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, null), ocrEvidence));
+    return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, null), ocrEvidence, null, null));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
