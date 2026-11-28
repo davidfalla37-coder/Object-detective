@@ -373,6 +373,7 @@ async function inspectManufacturerMark(
               text: [
                 "You are a literal reader of maker and product-identification markings. Inspect every supplied photo for printed, embossed, engraved, or stamped text on the photographed item, case, inside lid, underside, and labels or packaging that clearly belongs to that exact item.",
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
+                "If a supplied photo shows only the background, is blank, or does not contain the main item, ignore it completely. Do not count it as a different object, evidence against the other views, or a reason to lower confidence; combine the remaining views that clearly show the same item.",
                 "Read the actual letters and numbers, including upside down or rotated text. Do not infer a maker or model from shape, colour, design, or resemblance.",
                 "Transcribe the visible maker name in brand only when it is clearly readable on the item or clearly linked packaging. Set readable false and brand Unknown otherwise.",
                 "Identify the product's actual model or reference marking separately from serial, batch, movement, module, calibre, manufacturing, and component numbers. Do not put a module, calibre, serial, or other unrelated code into model or model_number. When the role of a number is unclear, leave model_number Unknown and explain the visible text and uncertainty in evidence.",
@@ -945,6 +946,7 @@ async function verifyIdentification(
               text: [
                 "Act as an independent forensic product-identification verifier.",
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
+                "If a supplied photo shows only the background, is blank, or does not contain the main item, ignore it completely. Do not count it as a different object, evidence against the other views, or a reason to lower confidence; combine the remaining views that clearly show the same item.",
                 "Independently inspect the supplied photograph(s) from scratch. There is no candidate answer; identify only the object and manufacturer supported by visible evidence.",
                 "First check whether all photos show the same physical item. Never combine a maker mark or model code from a different object, an unrelated background item, or an unlinked package. If the photo set is mixed, retain the broadest supported identification and mark the exact model unconfirmed.",
                 "Compare model/reference codes across the views. If the photos or first pass give different model codes, do not choose one by guesswork; report the conflict as partial agreement and leave the exact model unconfirmed.",
@@ -1218,6 +1220,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
               text: [
                 "Identify the whole item shown in the photograph as accurately as possible, including how its visible major components fit together.",
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
+                "If a supplied photo shows only the background, is blank, or does not contain the main item, ignore it completely. Do not count it as a different object, evidence against the other views, or a reason to lower confidence; combine the remaining views that clearly show the same item.",
                 "Before combining evidence across photos, check that they show the same physical item. Do not use a logo, label, model code, or serial from a different object in the frame or from an unrelated photo. If the set contains different items, do not merge their identity or value; identify the primary item cautiously and state that the photos are mixed.",
                 "Use model/reference codes only when they belong to the photographed item. If separate views appear to show conflicting model codes, keep the broad item description, set the exact model to Unknown/not_confirmed, lower exact-match confidence, and request the clearest label photo.",
                 "Do not name a replaceable part as if it were the complete photographed item. If a larger host device or assembly is visible, describe the whole item in object and identify a component model separately in model or variant.",
