@@ -35,6 +35,9 @@ export function reconcileSecondhandValue(
   brandConflict: boolean,
 ): { estimate: string; reasoning: string } {
   const unknown = (reason: string) => ({ estimate: "Unknown (GBP)", reasoning: reason });
+  if (brandConflict) {
+    return unknown("No resale estimate is shown because the independent checks disagree about the manufacturer; confirm the maker before using a price.");
+  }
   if (verification.verdict === "disagree" || verification.verdict === "insufficient") {
     return unknown("No price shown because the broad object type was not independently confirmed.");
   }
