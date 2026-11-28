@@ -40,11 +40,12 @@ jobs:
       - name: Point the isolated preview APK at the free preview service
         run: |
           FILE="app/src/main/assets/index-2.html"
-          LIVE_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object"
+          SOURCE_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview"
           PREVIEW_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-free-preview"
-          grep -Fq "$LIVE_URL" "$FILE"
-          sed -i "s|$LIVE_URL|$PREVIEW_URL|g" "$FILE"
+          grep -Fq "$SOURCE_URL" "$FILE"
+          sed -i "s|$SOURCE_URL|$PREVIEW_URL|g" "$FILE"
           grep -Fq "$PREVIEW_URL" "$FILE"
+          ! grep -Fq "${PREVIEW_URL}-preview" "$FILE"
       - name: Build isolated preview APK
         run: gradle --no-daemon assembleRelease -PpreviewInstall=true
       - name: Sign preview APK with persistent key
