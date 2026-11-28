@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         webView = WebView(this)
         webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
         textRecognitionBridge = TextRecognitionBridge(webView)
-        webView.addJavascriptInterface(textRecognitionBridge, "AndroidOcr")
+        webView.addJavascriptInterface(textRecognitionBridge!!, "AndroidOcr")
         val appRoot = FrameLayout(this)
         appRoot.clipToPadding = true
         appRoot.addView(
@@ -237,13 +237,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    override fun onDestroy() {
-        if (::appUpdateManager.isInitialized) {
-            appUpdateManager.unregisterListener(updateListener)
-        }
-        super.onDestroy()
-    }
-
     private fun createCameraImageUri(): Uri {
         val values = ContentValues().apply {
             put(
@@ -381,6 +374,9 @@ class MainActivity : Activity() {
         }
     }
     override fun onDestroy() {
+        if (::appUpdateManager.isInitialized) {
+            appUpdateManager.unregisterListener(updateListener)
+        }
         webView.removeJavascriptInterface("AndroidOcr")
         textRecognitionBridge?.close()
         super.onDestroy()
