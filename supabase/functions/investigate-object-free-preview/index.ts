@@ -580,12 +580,13 @@ function reconcileVerification(
     noReadableMakerMark ||
     makerMarkIsTentative
   );
+  // Treat a brand as conflicted only when the independent structured claims
+  // actually name different manufacturers, or a quoted label contradicts their
+  // consensus. An unreadable logo is uncertainty, not evidence that the brand
+  // candidate is wrong; preserve a candidate when the other pass is inconclusive.
   const brandConflict = !directMarkIdentity && !directBrandDisagreement && hasBrandClaim && (
     distinctClaims.length > 1 ||
-    !supportedBrand ||
-    labelDisagreesWithConsensus ||
-    noReadableMakerMark ||
-    makerMarkIsTentative
+    labelDisagreesWithConsensus
   );
   const stripIdentityClaims = (description: string): string => {
     let generic = description;
