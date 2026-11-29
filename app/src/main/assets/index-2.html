@@ -803,14 +803,26 @@ window.onNativeOcrResult=(id,resultJson)=>{
   pendingOcrCallbacks.delete(id);clearTimeout(pending.timer);
   try{pending.resolve(JSON.parse(resultJson||'[]'))}catch{pending.resolve([])}
 };
-function extractOnDeviceText(detailCrops){
+function extractOneOnDeviceText(imageInput){
   if(!window.AndroidOcr||typeof AndroidOcr.extractText!=='function')return Promise.resolve([]);
   const id='object-detective-ocr-'+(++ocrCallbackId);
   return new Promise(resolve=>{
     const timer=setTimeout(()=>{pendingOcrCallbacks.delete(id);resolve([])},8000);
     pendingOcrCallbacks.set(id,{resolve,timer});
-    try{AndroidOcr.extractText(JSON.stringify(detailCrops),id)}catch{clearTimeout(timer);pendingOcrCallbacks.delete(id);resolve([])}
+    try{AndroidOcr.extractText(JSON.stringify([imageInput]),id)}catch{clearTimeout(timer);pendingOcrCallbacks.delete(id);resolve([])}
   });
+}
+async function extractOnDeviceText(imageInputs){
+  if(!window.AndroidOcr||typeof AndroidOcr.extractText!=='function')return [];
+  const perImage=await Promise.all(imageInputs.map(extractOneOnDeviceText));
+  const byPhoto=new Map();
+  perImage.flat().forEach(row=>{
+    if(!row||!Number.isInteger(row.photoIndex)||typeof row.text!=='string'||!row.text.trim())return;
+    const current=byPhoto.get(row.photoIndex)||[];
+    current.push(row.text.trim());
+    byPhoto.set(row.photoIndex,current);
+  });
+  return [...byPhoto.entries()].map(([photoIndex,texts])=>({photoIndex,text:[...new Set(texts)].join('\n').slice(0,1800)}));
 }
 
 function render(data,saveResult=true){
