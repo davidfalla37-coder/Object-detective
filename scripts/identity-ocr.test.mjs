@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
+import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
