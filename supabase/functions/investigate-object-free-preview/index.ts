@@ -983,10 +983,14 @@ function applyVerifiedModelCode(
   const brand = normalizedBrands[0] === "casio" ? "Casio" : brands[0];
 
   const modelCodePattern = /\b[A-Z]{1,8}\s*[-/—–]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/—–]\s*[A-Z0-9]{1,10})?\b/gi;
+  // OCR is itself allowed to nominate a printed model code. Do not require
+  // the vision model to have already named the code; that circular dependency
+  // was preventing readable caseback text from resolving a model disagreement.
   const candidateText = [
     primary.model, primary.model_number,
     verification?.model ?? "", verification?.model_number ?? "",
     primary.exact_match_evidence, primary.identifying_clues,
+    ...rows.map((row) => row.text),
   ].filter(knownText).join(" ");
   const candidates = [...new Set([...candidateText.matchAll(modelCodePattern)]
     .map((match) => match[0].replace(/\s+/g, "").replace(/[—–]/g, "-")))];
