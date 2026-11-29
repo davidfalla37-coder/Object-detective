@@ -341,7 +341,7 @@ main{
     <div class="warning hidden" id="warning"></div>
     <section class="card feedback-card" id="accuracy-feedback">
       <h3>Was this identification right?</h3>
-      <p>Your answer is not sent automatically. Apply a correction to this result and save it for these exact photos on this device, or share it separately without photos.</p>
+      <p>Your answer stays on this device. Tap Yes to lock this result for the exact photo set, or No to save a correction. Nothing is sent automatically.</p>
       <div class="feedback-actions" id="feedback-vote">
         <button class="secondary" type="button" id="feedback-yes">Yes, looks right</button>
         <button class="secondary" type="button" id="feedback-no">No, correct it</button>
@@ -479,6 +479,7 @@ main{
     <button class="secondary" type="button" id="replay-guide" style="width:100%">Show how to use the app</button>
     <p class="photo-guide">Saved photo corrections stay on this device to improve future matching. You can delete them at any time.</p>
     <button class="secondary" type="button" id="clear-photo-corrections" style="width:100%;margin-top:10px">Delete saved photo corrections</button>
+    <button class="secondary" type="button" id="clear-confirmed-results" style="width:100%;margin-top:10px">Delete confirmed result locks</button>
     <a class="link-button" id="rate-app" href="https://play.google.com/store/apps/details?id=com.objectdetective.app" rel="noopener">Open Object Detective on Google Play</a>
     <p class="photo-guide">The Play Store rating option depends on the app and testing track available to your account.</p>
   </section>
@@ -580,6 +581,7 @@ async function restoreHistoryPhotos(id){
 }
 
 const CORRECTIONS_KEY='object-detective-photo-corrections-v1';
+const CONFIRMED_RESULTS_KEY='object-detective-confirmed-results-v1';
 let selectedFiles=[];
 let photoChecks=[];
 
@@ -679,32 +681,27 @@ identify.onclick=async()=>{
   identify.disabled=true;takePhoto.disabled=true;chooseGallery.disabled=true;
   statusBox.classList.remove('hidden');errorBox.classList.add('hidden');result.classList.add('hidden');
   try{
+    const photoKey=await fingerprintFiles(selectedFiles);
+    const savedResults=readConfirmedResults();
+    if(photoKey&&savedResults[photoKey]){
+      const locked={...savedResults[photoKey],photo_set_key:photoKey,user_confirmed_result:true};
+      render(locked,false);
+      document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
+      return;
+    }
     const [images,detailCrops]=await Promise.all([
       buildInvestigationImages(selectedFiles,1800,.86),
       buildOcrDetailCrops(selectedFiles)
     ]);
     const extractedEvidence=await extractOnDeviceText(detailCrops);
-    const analysisPromise=(async()=>{
-      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,detailImages:detailCrops,extractedEvidence,photoCount:selectedFiles.length,mode:'multi-angle-accuracy'})});
-      const data=await response.json().catch(()=>({}));
-      return{response,data};
-    })();
-    const metadataPromise=(async()=>{
-      const [photoKey,firstPhotoKey,thumb]=await Promise.all([
-        fingerprintFiles(selectedFiles),
-        selectedFiles[0]?fingerprintFiles([selectedFiles[0]]):Promise.resolve(null),
-        selectedFiles[0]?makeHistoryThumbnail(selectedFiles[0]).catch(()=>''):Promise.resolve('')
-      ]);
-      const thumbKey=await fingerprintDataUrl(thumb);
-      return{photoKey,firstPhotoKey,thumbKey};
-    })();
-    const [{response,data:responseData},{photoKey,firstPhotoKey,thumbKey}]=await Promise.all([analysisPromise,metadataPromise]);
-    let data=responseData;
+    const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,detailImages:detailCrops,extractedEvidence,photoCount:selectedFiles.length,mode:'multi-angle-accuracy'})});
+    const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
     const corrections=readPhotoCorrections();
     const savedCorrection=photoKey?corrections[photoKey]:null;
-    if(savedCorrection)data=applyCorrection(data,savedCorrection);
-    render(data);
+    const resultData=savedCorrection?applyCorrection(data,savedCorrection):data;
+    if(photoKey)resultData.photo_set_key=photoKey;
+    render(resultData);
   }catch(error){
     errorBox.textContent=error.message||'The investigation failed. Please try again.';
     errorBox.classList.remove('hidden');
@@ -823,7 +820,8 @@ function render(data,saveResult=true){
   currentFeedbackData=data;
   document.getElementById('feedback-correction').classList.add('hidden');
   document.getElementById('feedback-vote').classList.remove('hidden');
-  document.getElementById('feedback-status').textContent=data.user_correction?'Your correction is saved for this photo set on this device.':'';
+  document.getElementById('feedback-status').textContent=data.user_confirmed_result?'This confirmed result is locked for these exact photos on this device.':data.user_correction?'Your correction is saved for this photo set on this device.':'';
+  document.getElementById('feedback-yes').textContent=data.user_confirmed_result?'Saved for these photos':'Yes, looks right';
   document.getElementById('correct-brand').value='';
   document.getElementById('correct-object').value='';
   document.getElementById('correction-notes').value='';
@@ -1003,9 +1001,23 @@ const themeSelect=document.getElementById('theme-select');
 function applyTheme(theme){const allowed=['system','light','dark'].includes(theme)?theme:'system';document.documentElement.setAttribute('data-theme',allowed);themeSelect.value=allowed}
 try{applyTheme(localStorage.getItem(THEME_KEY)||'system')}catch{applyTheme('system')}
 themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem(THEME_KEY,themeSelect.value)}catch{}};
-document.getElementById('feedback-yes').onclick=()=>{document.getElementById('feedback-status').textContent='Thanks. Your answer has not been sent.'};
+document.getElementById('feedback-yes').onclick=async()=>{
+  const status=document.getElementById('feedback-status');
+  const photoKey=currentFeedbackData?.photo_set_key||await fingerprintFiles(selectedFiles);
+  if(!photoKey){status.textContent='This device could not save a photo-set lock. The result remains available in History.';return}
+  const locked={...currentFeedbackData,photo_set_key:photoKey,user_confirmed_result:true};
+  const saved=readConfirmedResults();saved[photoKey]=locked;
+  const keys=Object.keys(saved);if(keys.length>25)for(const oldKey of keys.slice(0,keys.length-25))delete saved[oldKey];
+  try{
+    localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(saved));
+    currentFeedbackData=locked;
+    status.textContent='Confirmed result saved. These exact photos will reuse it on this device.';
+    document.getElementById('feedback-yes').textContent='Saved for these photos';
+  }catch{status.textContent='Could not save this result on the device. It remains available in History.'}
+};
 document.getElementById('feedback-no').onclick=()=>{document.getElementById('feedback-correction').classList.remove('hidden');document.getElementById('correct-brand').focus()};
 function readPhotoCorrections(){try{return JSON.parse(localStorage.getItem(CORRECTIONS_KEY)||'{}')}catch{return{}}}
+function readConfirmedResults(){try{return JSON.parse(localStorage.getItem(CONFIRMED_RESULTS_KEY)||'{}')}catch{return{}}}
 async function fingerprintDataUrl(dataUrl){
   try{
     if(!dataUrl||!window.crypto||!crypto.subtle)return null;
@@ -1136,6 +1148,8 @@ function renderHistory(){
 clearHistory.onclick=()=>{if(confirm('Delete all saved investigations?')){writeHistory([]);clearHistoryPhotos();renderHistory()}};
 const clearPhotoCorrections=document.getElementById('clear-photo-corrections');
 clearPhotoCorrections.onclick=()=>{if(confirm('Delete all saved photo corrections from this device? Your investigation history and photographs will remain.')){try{localStorage.removeItem(CORRECTIONS_KEY);document.getElementById('feedback-status').textContent='Saved photo corrections deleted from this device.';}catch{document.getElementById('feedback-status').textContent='Could not delete saved photo corrections. Please try again.';}}};
+const clearConfirmedResults=document.getElementById('clear-confirmed-results');
+clearConfirmedResults.onclick=()=>{if(confirm('Delete all confirmed result locks from this device? Your investigation history and photographs will remain.')){try{localStorage.removeItem(CONFIRMED_RESULTS_KEY);document.getElementById('feedback-status').textContent='Confirmed result locks deleted from this device.';}catch{document.getElementById('feedback-status').textContent='Could not delete confirmed result locks. Please try again.';}}};
 renderHistory();
 
 let currentChatContext={};
