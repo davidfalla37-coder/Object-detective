@@ -25,27 +25,46 @@ class TextRecognitionBridge(private val webView: WebView) {
             deliver(callbackId, "[]")
             return
         }
-        val count = minOf(urls.length(), 5)
+        val count = minOf(urls.length(), 10)
         if (count == 0) {
             deliver(callbackId, "[]")
             return
         }
 
-        val results = JSONArray()
+        val resultsByPhoto = mutableMapOf<Int, MutableList<String>>()
         val lock = Any()
         val completed = AtomicInteger(0)
         val delivered = AtomicBoolean(false)
 
         fun finishOne() {
             if (completed.incrementAndGet() != count || !delivered.compareAndSet(false, true)) return
-            val output = synchronized(lock) { results.toString() }
+            val output = synchronized(lock) {
+                JSONArray().apply {
+                    resultsByPhoto.toSortedMap().forEach { (photoIndex, texts) ->
+                        put(
+                            JSONObject()
+                                .put("photoIndex", photoIndex)
+                                .put("text", texts.distinct().joinToString("\n").take(1800))
+                        )
+                    }
+                }.toString()
+            }
             deliver(callbackId, output)
         }
 
         for (index in 0 until count) {
             var bitmap: Bitmap? = null
             try {
-                val dataUrl = urls.optString(index)
+                val entry = urls.opt(index)
+                val photoIndex: Int
+                val dataUrl: String
+                if (entry is JSONObject) {
+                    photoIndex = entry.optInt("photoIndex", index / 2)
+                    dataUrl = entry.optString("image", "")
+                } else {
+                    photoIndex = index
+                    dataUrl = urls.optString(index)
+                }
                 val encoded = dataUrl.substringAfter(',', "")
                 if (encoded.isBlank()) {
                     finishOne()
@@ -64,11 +83,7 @@ class TextRecognitionBridge(private val webView: WebView) {
                         val text = recognized.text.trim().take(1200)
                         if (text.isNotBlank()) {
                             synchronized(lock) {
-                                results.put(
-                                    JSONObject()
-                                        .put("photoIndex", index)
-                                        .put("text", text)
-                                )
+                                resultsByPhoto.getOrPut(photoIndex) { mutableListOf() }.add(text)
                             }
                         }
                     }
