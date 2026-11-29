@@ -866,8 +866,19 @@ function guardConflictingModelClaims(
   result.variant = "Unknown";
   result.exact_match_status = "not_confirmed";
   result.exact_match_confidence = Math.min(result.exact_match_confidence, 0.35);
-  result.value_estimate = "Unknown (GBP)";
-  result.value_reasoning = "No resale estimate is shown because the exact model could not be reconciled with the supplied-photo evidence.";
+  const hasSupportedBroadValue = Boolean(
+    verification &&
+    (verification.verdict === "agree" || verification.verdict === "partial") &&
+    result.confidence >= 0.55 &&
+    /£\\s*\\d/.test(result.value_estimate),
+  );
+  if (hasSupportedBroadValue) {
+    result.value_reasoning = `Cautious broad-category UK second-hand estimate: ${result.value_estimate}. The exact model is unconfirmed, so this is not a model-specific valuation; check recent sold listings and verify working condition.`;
+  } else {
+    result.value_estimate = "Unknown (GBP)";
+    result.value_reasoning = "No resale estimate is shown because the broad item identity could not be independently supported.";
+  }
+  result.compatibility = "Specific compatibility cannot be confirmed because the exact model is unconfirmed. Verify the model number and measurements before purchase.";
   result.exact_match_evidence = "The identification checks named conflicting model details or cited a model code that was not independently readable in the supplied photos. The exact model is unconfirmed.";
   result.case_file_summary = result.object + "; exact model and model number are unconfirmed because the identity checks conflict.";
   result.identifying_clues = "The broad object type is retained. The model-level claims did not agree with one another or could not be confirmed from readable photo text.";
@@ -875,7 +886,10 @@ function guardConflictingModelClaims(
   result.next_photo = "Add a sharp close-up of the maker's label and model number so the exact model can be checked.";
   result.confidence_booster = "A clear photo of the printed model or reference code is the best next check.";
   result.buyer_seller_check = "Verify the printed model number and test operation before relying on a model-specific resale value.";
-  result.warning = [result.warning, "The exact model and model-specific value are withheld because the identification evidence conflicts or the cited code was not readable."].filter(Boolean).join(" ");
+  result.warning = [
+    result.warning.replace(/The exact model and model-specific value are withheld[^.]*\\./i, "").trim(),
+    "Exact-model and compatibility claims are withheld because the identification evidence conflicts or the cited code was not readable.",
+  ].filter(Boolean).join(" ");
   return result;
 }
 
