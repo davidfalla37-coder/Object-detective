@@ -142,7 +142,7 @@ export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
     primary?.exact_match_evidence, primary?.identifying_clues,
     ...rows.map(row => row.text),
   ].filter(known).join(" ").normalize("NFKC").replace(/[‐‑‒–—−]/g, "-");
-  const modelCodePattern = /\b[A-Z]{1,8}\s*[-/]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/]\s*[A-Z0-9]{1,10})?\b/gi;
+  const modelCodePattern = /\b(?:[A-Z]{1,8}\s*[-/]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/]\s*[A-Z0-9]{1,10})?|(?=[A-Z0-9]{4,16}\b)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z]{1,8}\d[A-Z0-9]*)\b/gi;
   const candidates = [...new Set([...candidateText.matchAll(modelCodePattern)]
     .map(match => match[0].replace(/\s+/g, "").replace(/[—–]/g, "-")))];
   if (!candidates.length) return null;
@@ -173,3 +173,4 @@ export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
     .sort((a, b) => normalizeId(b).length - normalizeId(a).length)[0];
   return { brand: distinctBrands[0] === "casio" ? "Casio" : brandClaims.find(claim => normalizeManufacturer(claim) === distinctBrands[0]) ?? distinctBrands[0], code };
 }
+
