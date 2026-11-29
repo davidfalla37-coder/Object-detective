@@ -861,6 +861,14 @@ function guardConflictingModelClaims(
     : (known(result.category) ? result.category.trim().toLowerCase() + " item" : "item");
 
   result.object = [brand, broadType].filter(Boolean).join(" ");
+  const categoryForBroadType: Record<string, string> = {
+    "wireless earbuds with charging case": "Consumer electronics, wireless earbuds",
+    headphones: "Consumer electronics, headphones",
+    watch: "Watches and timepieces",
+    "remote control": "Consumer electronics, remote controls",
+    "vehicle or vehicle part": "Vehicles and vehicle parts",
+  };
+  if (categoryForBroadType[broadType]) result.category = categoryForBroadType[broadType];
   result.model = "Unknown";
   result.model_number = "Unknown";
   result.variant = "Unknown";
@@ -1434,18 +1442,25 @@ Deno.serve(async (request: Request): Promise<Response> => {
       const verifiedBrandKnown = knownText(verification.brand);
       const brandConflict = primaryBrandKnown && verifiedBrandKnown &&
         manufacturersConflict(primaryResult.brand, verification.brand);
-      const brandMissing = !primaryBrandKnown || !verifiedBrandKnown;
       const exactIdentityUnclear = primaryResult.exact_match_status === "not_confirmed" ||
         verification.exact_match_status === "not_confirmed";
-      // Resolve model uncertainty from the item's visible markings even when both
-      // identity passes already agree on the manufacturer. The close-up reader
-      // can resolve model-family evidence that the general passes miss.
-      const manufacturerEvidence = brandConflict || exactIdentityUnclear
+      const modelClaimsConflict = hasConflictingModelIdentifiers(
+        [primaryResult.model, primaryResult.model_number].filter(knownText).join(" "),
+        [verification.model, verification.model_number].filter(knownText).join(" "),
+      );
+      // Read the printed markings when a model is uncertain or the two visual
+      // checks name different model codes, even if both report "exact".
+      const manufacturerEvidence = brandConflict || exactIdentityUnclear || modelClaimsConflict
         ? await inspectManufacturerMark(analysisImages, ocrEvidence)
         : null;
       return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(reconcileVerification(primaryResult, verification, manufacturerEvidence), primaryResult, verification, ocrEvidence, manufacturerEvidence), ocrEvidence, verification, manufacturerEvidence));
     }
-    return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, null), ocrEvidence, null, null));
+    const manufacturerEvidence = primaryResult.exact_match_status === "not_confirmed"
+      ? await inspectManufacturerMark(analysisImages, ocrEvidence)
+      : null;
+    return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(
+      conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, manufacturerEvidence,
+    ), ocrEvidence, null, manufacturerEvidence));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
