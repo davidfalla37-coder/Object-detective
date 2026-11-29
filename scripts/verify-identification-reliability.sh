@@ -26,6 +26,7 @@ grep -Fq 'const savedCorrection=photoKey?corrections[photoKey]:null;' "$app_file
 grep -Fq "const CONFIRMED_RESULTS_KEY='object-detective-confirmed-results-v1';" "$app_file"
 grep -Fq 'savedResults[photoKey]' "$app_file"
 grep -Fq 'user_confirmed_result:true' "$app_file"
+grep -Fq 'delete confirmed[photoKey]' "$app_file"
 grep -Fq 'Tap Yes to lock this result for the exact photo set' "$app_file"
 ! grep -Fq 'Thanks. Your answer has not been sent.' "$app_file"
 grep -Fq 'id="clear-confirmed-results"' "$app_file"
