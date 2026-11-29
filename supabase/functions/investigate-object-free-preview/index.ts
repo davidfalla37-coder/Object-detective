@@ -1437,7 +1437,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
       const brandMissing = !primaryBrandKnown || !verifiedBrandKnown;
       const exactIdentityUnclear = primaryResult.exact_match_status === "not_confirmed" ||
         verification.exact_match_status === "not_confirmed";
-      const manufacturerEvidence = brandConflict || (brandMissing && exactIdentityUnclear)
+      // Resolve model uncertainty from the item's visible markings even when both
+      // identity passes already agree on the manufacturer. The close-up reader
+      // can resolve model-family evidence that the general passes miss.
+      const manufacturerEvidence = brandConflict || exactIdentityUnclear
         ? await inspectManufacturerMark(analysisImages, ocrEvidence)
         : null;
       return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(reconcileVerification(primaryResult, verification, manufacturerEvidence), primaryResult, verification, ocrEvidence, manufacturerEvidence), ocrEvidence, verification, manufacturerEvidence));
