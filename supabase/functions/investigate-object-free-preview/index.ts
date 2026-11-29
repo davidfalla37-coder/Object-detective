@@ -567,8 +567,8 @@ function reconcileVerification(
     ? manufacturerEvidence!.model_number
     : "Unknown";
   const labelTextClaims = [
-    ...evidenceText.matchAll(/\\btext\\s+["'“‘]?([A-Z][A-Za-z0-9&.-]{1,30})["'”’]?\\s+(?:printed|shown|visible|on it)\\b/g),
-    ...evidenceText.matchAll(/\\b([A-Z][A-Za-z0-9&.-]{1,30})\\s+text\\s+(?:is\\s+)?(?:partially\\s+|faintly\\s+|clearly\\s+)?visible\\b/g),
+    ...evidenceText.matchAll(/\\btext\s+["'“‘]?([A-Z][A-Za-z0-9&.-]{1,30})["'”’]?\s+(?:printed|shown|visible|on it)\\b/g),
+    ...evidenceText.matchAll(/\\b([A-Z][A-Za-z0-9&.-]{1,30})\s+text\s+(?:is\s+)?(?:partially\s+|faintly\s+|clearly\s+)?visible\\b/g),
   ].map((match) => normalizeBrand(match[1]));
   const labelDisagreesWithConsensus = Boolean(supportedBrand) &&
     labelTextClaims.some((claim) => claim !== normalizeBrand(supportedBrand));
@@ -610,7 +610,7 @@ function reconcileVerification(
       generic = generic.replace(new RegExp(escaped, "gi"), " ");
     }
 
-    return generic.replace(/\\s+/g, " ").replace(/^[\\s,;:–—-]+|[\\s,;:–—-]+$/g, "").trim() || "Unknown";
+    return generic.replace(/\s+/g, " ").replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "").trim() || "Unknown";
   };
 
 
@@ -870,7 +870,7 @@ function guardConflictingModelClaims(
     verification &&
     (verification.verdict === "agree" || verification.verdict === "partial") &&
     result.confidence >= 0.55 &&
-    /£\\s*\\d/.test(result.value_estimate),
+    /£\s*\d/.test(result.value_estimate),
   );
   if (hasSupportedBroadValue) {
     result.value_reasoning = `Cautious broad-category UK second-hand estimate: ${result.value_estimate}. The exact model is unconfirmed, so this is not a model-specific valuation; check recent sold listings and verify working condition.`;
@@ -887,7 +887,7 @@ function guardConflictingModelClaims(
   result.confidence_booster = "A clear photo of the printed model or reference code is the best next check.";
   result.buyer_seller_check = "Verify the printed model number and test operation before relying on a model-specific resale value.";
   result.warning = [
-    result.warning.replace(/The exact model and model-specific value are withheld[^.]*\\./i, "").trim(),
+    result.warning.replace(/The exact model and model-specific value are withheld[^.]*\./i, "").trim(),
     "Exact-model and compatibility claims are withheld because the identification evidence conflicts or the cited code was not readable.",
   ].filter(Boolean).join(" ");
   return result;
