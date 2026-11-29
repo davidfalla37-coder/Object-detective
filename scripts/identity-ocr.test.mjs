@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
+import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
@@ -31,6 +31,27 @@ test("uses the maker actually printed in the OCR row when visual checks conflict
 test("does not promote a module number by itself to product model", () => {
   const evidence = JSON.stringify([{ photo: 0, text: "CASIO 5590 WATER RESIST 20BAR" }]);
   assert.equal(findOcrConfirmedModelCode(primary, null, evidence), null);
+});
+
+test("confirms a compact alphanumeric appliance model code from the same maker-marked photo", () => {
+  const evidence = JSON.stringify([{ photo: 0, text: "WHIRLPOOL WFW5605MW WASHER" }]);
+  assert.deepEqual(findOcrConfirmedModelCode(
+    { brand: "Whirlpool", model: "WFW5605MW", model_number: "WFW5605MW" },
+    { brand: "Whirlpool" },
+    evidence,
+  ), { brand: "Whirlpool", code: "WFW5605MW" });
+});
+
+test("does not promote a compact model code when its maker is only on another photo", () => {
+  const evidence = JSON.stringify([
+    { photo: 0, text: "WHIRLPOOL" },
+    { photo: 1, text: "WFW5605MW" },
+  ]);
+  assert.equal(findOcrConfirmedModelCode(
+    { brand: "Whirlpool", model: "WFW5605MW", model_number: "WFW5605MW" },
+    null,
+    evidence,
+  ), null);
 });
 
 test("rejects multiple incompatible product codes on maker-marked evidence", () => {
@@ -138,3 +159,4 @@ test("maps the readable Samsung earbuds model code while retaining the set type"
   }, mark);
   assert.equal(result.object, "Samsung Galaxy Buds3 Pro wireless earbuds with charging case");
 });
+
