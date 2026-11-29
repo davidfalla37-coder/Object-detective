@@ -956,7 +956,111 @@ function applyVerifiedModelCode(
     .replace(/The identification checks disagreed about the manufacturer\.[^.!?]*(?:[.!?]|$)/i, "")
     .trim();
   return output;
-}function conservativeFallback(result: InvestigationResult): InvestigationResult {
+}function findOcrConfirmedModelCode(
+  primary: InvestigationResult,
+  verification: VerificationResult | null,
+  ocrEvidence: string,
+): { brand: string; code: string } | null {
+  let rows: Array<{ text: string }> = [];
+  try {
+    const parsed = JSON.parse(ocrEvidence) as unknown;
+    if (Array.isArray(parsed)) {
+      rows = parsed.flatMap((entry) =>
+        entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).text === "string"
+          ? [{ text: String((entry as Record<string, unknown>).text) }]
+          : []
+      );
+    }
+  } catch {
+    return null;
+  }
+  if (!rows.length) return null;
+
+  const brandClaims = [primary.brand, verification?.brand ?? ""].filter(knownText);
+  const brands = [...new Map(brandClaims.map((brand) => [normalizeManufacturerName(brand), brand])).values()];
+  const normalizedBrands = [...new Set(brandClaims.map(normalizeManufacturerName))];
+  if (brands.length === 0 || normalizedBrands.length !== 1) return null;
+  const brand = brands[0];
+
+  const modelCodePattern = /\b[A-Z]{1,8}\s*[-/—–]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/—–]\s*[A-Z0-9]{1,10})?\b/gi;
+  const candidateText = [
+    primary.model, primary.model_number,
+    verification?.model ?? "", verification?.model_number ?? "",
+    primary.exact_match_evidence, primary.identifying_clues,
+  ].filter(knownText).join(" ");
+  const candidates = [...new Set([...candidateText.matchAll(modelCodePattern)]
+    .map((match) => match[0].replace(/\s+/g, "").replace(/[—–]/g, "-")))];
+  if (!candidates.length) return null;
+
+  const normalizeId = (value: string): string =>
+    value.normalize("NFKC").replace(/[‐‑‒–—−]/g, "-").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const brandNeedle = normalizeId(brand);
+  const confirmed = rows.flatMap((row) => {
+    const normalizedRow = normalizeId(row.text);
+    if (!normalizedRow.includes(brandNeedle)) return [];
+    return candidates.filter((code) => normalizedRow.includes(normalizeId(code)));
+  });
+  const unique = [...new Set(confirmed)];
+  if (!unique.length) return null;
+  unique.sort((a, b) => normalizeId(b).length - normalizeId(a).length);
+  const chosen = unique[0];
+  const chosenNorm = normalizeId(chosen);
+  if (unique.slice(1).some((code) =>
+    !chosenNorm.startsWith(normalizeId(code)) && !normalizeId(code).startsWith(chosenNorm)
+  )) return null;
+  return { brand, code: chosen };
+}
+
+function applyOcrConfirmedModelIdentity(
+  result: InvestigationResult,
+  primary: InvestigationResult,
+  verification: VerificationResult | null,
+  ocrEvidence: string,
+): InvestigationResult {
+  const identityContext = [
+    result.object, result.category, result.purpose,
+    primary.object, primary.category,
+    verification?.object ?? "", verification?.category ?? "",
+  ].join(" ").toLowerCase();
+  const broadCategory = /\bwatch\b/.test(identityContext) ? "watch"
+    : /\b(?:wireless\s+)?earbuds?\b/.test(identityContext) ? "wireless earbuds"
+    : /\bheadphones?\b/.test(identityContext) ? "headphones"
+    : /\bremote control\b/.test(identityContext) ? "remote control"
+    : /\b(?:car|vehicle|motorcycle|scooter)\b/.test(identityContext) ? "vehicle or vehicle part"
+    : "";
+  if (broadCategory) result.category = broadCategory;
+
+  if (result.exact_match_status !== "not_confirmed") return result;
+  const direct = findOcrConfirmedModelCode(primary, verification, ocrEvidence);
+  if (!direct) return result;
+
+  const { brand, code } = direct;
+  const productLine = /\bg[-\s]?shock\b/i.test(identityContext) ? "G-Shock " : "";
+  if (broadCategory === "watch") {
+    result.object = `${brand} ${productLine}${code} watch`.replace(/\s+/g, " ").trim();
+  } else if (!result.object.toLowerCase().includes(code.toLowerCase())) {
+    result.object = `${brand} ${code} ${result.object.replace(new RegExp(brand.replace(/[.*+?^${}()|[\]\\]/g, "\\function conservativeFallback(result: InvestigationResult): InvestigationResult {"), "ig"), "").trim()}`
+      .replace(/\s+/g, " ").trim();
+  }
+  result.brand = brand;
+  result.model = code;
+  result.model_number = code;
+  result.variant = "Unknown";
+  result.exact_match_status = "exact";
+  result.exact_match_confidence = Math.max(result.exact_match_confidence, 0.9);
+  result.exact_match_evidence = `Local photo text reads ${brand} and model code ${code} on the same item. The model family is confirmed; any unshown colour or reference suffix remains unknown.`;
+  result.case_file_summary = `${result.object}; the maker and printed model code ${code} are read in the same photo. The exact variant suffix is not visible.`;
+  result.identifying_clues = [result.identifying_clues, `Same-photo text reads ${brand} and ${code}.`]
+    .filter(knownText).join(" ");
+  result.next_photo = "The printed model family is identified; photograph any separate variant suffix only if you need the exact colour reference.";
+  result.explanation = [
+    result.explanation.replace(/Exact model (?:is )?not (?:fully )?confirmed[^.]*\./gi, "").trim(),
+    result.exact_match_evidence,
+  ].filter(Boolean).join(" ");
+  return result;
+}
+
+function conservativeFallback(result: InvestigationResult): InvestigationResult {
   const fallback: InvestigationResult = { ...result };
   fallback.confidence = Math.min(fallback.confidence, 0.79);
   fallback.exact_match_confidence = Math.min(fallback.exact_match_confidence, 0.69);
@@ -1450,17 +1554,27 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
       // Read the printed markings when a model is uncertain or the two visual
       // checks name different model codes, even if both report "exact".
-      const manufacturerEvidence = brandConflict || exactIdentityUnclear || modelClaimsConflict
+      const hasReadableModelInOcr = findOcrConfirmedModelCode(primaryResult, verification, ocrEvidence);
+      const manufacturerEvidence = (brandConflict || exactIdentityUnclear || modelClaimsConflict) && !hasReadableModelInOcr
         ? await inspectManufacturerMark(analysisImages, ocrEvidence)
         : null;
-      return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(reconcileVerification(primaryResult, verification, manufacturerEvidence), primaryResult, verification, ocrEvidence, manufacturerEvidence), ocrEvidence, verification, manufacturerEvidence));
+      const reconciled = applyVerifiedModelCode(
+        guardConflictingModelClaims(
+          reconcileVerification(primaryResult, verification, manufacturerEvidence),
+          primaryResult, verification, ocrEvidence, manufacturerEvidence,
+        ),
+        ocrEvidence, verification, manufacturerEvidence,
+      );
+      return jsonResponse(applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence));
     }
-    const manufacturerEvidence = primaryResult.exact_match_status === "not_confirmed"
+    const hasReadableModelInOcr = findOcrConfirmedModelCode(primaryResult, null, ocrEvidence);
+    const manufacturerEvidence = primaryResult.exact_match_status === "not_confirmed" && !hasReadableModelInOcr
       ? await inspectManufacturerMark(analysisImages, ocrEvidence)
       : null;
-    return jsonResponse(applyVerifiedModelCode(guardConflictingModelClaims(
+    const guarded = applyVerifiedModelCode(guardConflictingModelClaims(
       conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, manufacturerEvidence,
-    ), ocrEvidence, null, manufacturerEvidence));
+    ), ocrEvidence, null, manufacturerEvidence);
+    return jsonResponse(applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
