@@ -8,3 +8,16 @@ for file in supabase/functions/investigate-object/index.ts supabase/functions/in
   ! grep -Fq 'result.value_estimate = "Unknown (GBP)"' "$file"
 done
 echo "Free identification reliability safeguards passed."
+
+# The isolated Free preview endpoint must preserve a defensible broad-item value
+# when only the exact model is disputed, and must clear unsupported compatibility.
+preview_file="supabase/functions/investigate-object-free-preview/index.ts"
+grep -Fq 'Cautious broad-category UK second-hand estimate:' "$preview_file"
+grep -Fq 'Specific compatibility cannot be confirmed because the exact model is unconfirmed.' "$preview_file"
+grep -Fq 'Exact-model and compatibility claims are withheld' "$preview_file"
+
+# A saved correction must match the complete selected photo set, not just its first image.
+app_file="app/src/main/assets/index-2.html"
+grep -Fq 'const savedCorrection=photoKey?corrections[photoKey]:null;' "$app_file"
+! grep -Fq 'corrections[firstPhotoKey]' "$app_file"
+! grep -Fq 'corrections[thumbKey]' "$app_file"
