@@ -22,6 +22,91 @@ export function normalizeManufacturerMarkEvidence(parsed) {
     : null;
 }
 
+
+function removePhrase(text, phrase) {
+  const source = String(text ?? "");
+  const needle = String(phrase ?? "").trim();
+  if (!needle) return source;
+  const lowerSource = source.toLowerCase();
+  const lowerNeedle = needle.toLowerCase();
+  let result = "";
+  let cursor = 0;
+  let match = lowerSource.indexOf(lowerNeedle, cursor);
+  while (match >= 0) {
+    result += source.slice(cursor, match);
+    cursor = match + needle.length;
+    match = lowerSource.indexOf(lowerNeedle, cursor);
+  }
+  return result + source.slice(cursor);
+}
+
+export function applyDirectModelMarkIdentity(result, evidence) {
+  const known = value => typeof value === "string" && value.trim() !== "" &&
+    !/^unknown(?:\s*\(gbp\))?$/i.test(value.trim());
+  if (!evidence?.readable || !known(evidence.brand)) return result;
+  const markedModel = evidence.model_readable && known(evidence.model) ? evidence.model.trim() : "Unknown";
+  const markedCode = known(evidence.model_number) ? evidence.model_number.trim() : "Unknown";
+  if (!known(markedModel) && !known(markedCode)) return result;
+
+  const brand = evidence.brand.trim();
+  const normalizedBrand = brand.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  let model = known(markedModel) ? markedModel : markedCode;
+  const code = known(markedCode) ? markedCode : model;
+  const context = [result.object, result.category, result.purpose].filter(known).join(" ").toLowerCase();
+  const isEarbuds = /\b(?:wireless\s+)?earbuds?\b/.test(context);
+
+  // Resolve a manufacturer code to its marketed name when the mapping is known.
+  if (normalizedBrand === "samsung" && isEarbuds &&
+      /\bSM\s*[-‐‑‒–—−]?\s*R\s*[-‐‑‒–—−]?\s*630\b/i.test(code)) {
+    model = "Galaxy Buds3 Pro";
+  }
+
+  const identityTerms = [
+    brand, result.brand, result.model, result.model_number, result.variant,
+    markedModel, markedCode,
+  ].filter(known).sort((a, b) => b.length - a.length);
+  let suffix = String(result.object ?? "");
+  for (const term of identityTerms) suffix = removePhrase(suffix, term);
+  suffix = suffix
+    .replace(/\b(?:unknown|not confirmed|exact model|likely object)\b/gi, " ")
+    .replace(/[|,;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!suffix || /^(?:item|object|product|device)$/i.test(suffix)) {
+    suffix = known(result.category) ? result.category.trim() : "";
+  }
+  if (!suffix && /\bwatch\b/.test(context)) suffix = "watch";
+  if (!suffix && isEarbuds) suffix = "wireless earbuds with charging case";
+
+  const object = [brand, model, suffix].filter(known).join(" ").replace(/\s+/g, " ").trim();
+  const output = {
+    ...result,
+    object,
+    brand,
+    manufacturer: brand,
+    model,
+    model_number: code,
+    exact_match_status: "exact",
+    exact_match_confidence: Math.max(Number(result.exact_match_confidence) || 0, 0.9),
+    confidence: Math.max(Number(result.confidence) || 0, 0.85),
+    exact_match_evidence: String(evidence.evidence ?? "").trim() ||
+      `The independent marking check reads ${brand} and product model ${code} on the photographed item.`,
+    case_file_summary: `${object}; the independent marking check reads ${brand} and product model ${code} on the item.`,
+    identifying_clues: [result.identifying_clues, evidence.evidence]
+      .filter(known).join(" ").trim(),
+    next_photo: "The maker and printed model are identified from the item marking.",
+  };
+  output.explanation = [
+    String(result.explanation ?? "").replace(/(?:the exact model is|exact model(?: is)? not confirmed)[^.]*\./gi, "").trim(),
+    output.exact_match_evidence,
+  ].filter(Boolean).join(" ");
+  output.warning = String(result.warning ?? "")
+    .replace(/The identification checks disagreed about the manufacturer\.[^.!?]*(?:[.!?]|$)/i, "")
+    .replace(/Exact-model and compatibility claims are withheld[^.!?]*(?:[.!?]|$)/i, "")
+    .trim();
+  return output;
+}
+
 export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
   let entries;
   try {

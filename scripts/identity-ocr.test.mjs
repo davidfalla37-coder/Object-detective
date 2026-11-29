@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
+import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
@@ -68,4 +68,73 @@ test("does not accept a model code without a readable maker or model-name check"
     model_number: "GA-2000",
     evidence: "A code may be present.",
   }), null);
+});
+
+
+test("applies a printed code to a Casio watch when the marketed name is unresolved", () => {
+  const mark = normalizeManufacturerMarkEvidence({
+    readable: true, brand: "Casio", model_readable: false, model: "Unknown",
+    model_number: "GA-2000", evidence: "CASIO and GA-2000 are on the case back.",
+  });
+  const result = applyDirectModelMarkIdentity({
+    object: "Casio watch", category: "watch", purpose: "timekeeping",
+    brand: "Casio", model: "Unknown", model_number: "Unknown", variant: "Unknown",
+    confidence: 0.8, exact_match_confidence: 0.35, exact_match_status: "not_confirmed",
+    exact_match_evidence: "Model uncertain.", identifying_clues: "Unknown",
+    case_file_summary: "Casio watch.", explanation: "Exact model not confirmed.",
+    warning: "", next_photo: "Take a close-up.",
+  }, mark);
+  assert.equal(result.object, "Casio GA-2000 watch");
+  assert.equal(result.model, "GA-2000");
+  assert.equal(result.exact_match_status, "exact");
+});
+
+test("preserves the item type for a model-coded power tool", () => {
+  const mark = normalizeManufacturerMarkEvidence({
+    readable: true, brand: "Bosch", model_readable: false, model: "Unknown",
+    model_number: "GSB 18V-55", evidence: "BOSCH and GSB 18V-55 are printed on the drill.",
+  });
+  const result = applyDirectModelMarkIdentity({
+    object: "cordless drill", category: "power tools", purpose: "drilling",
+    brand: "Unknown", model: "Unknown", model_number: "Unknown", variant: "Unknown",
+    confidence: 0.8, exact_match_confidence: 0.4, exact_match_status: "not_confirmed",
+    exact_match_evidence: "Model uncertain.", identifying_clues: "Unknown",
+    case_file_summary: "cordless drill.", explanation: "Exact model not confirmed.",
+    warning: "", next_photo: "Take a close-up.",
+  }, mark);
+  assert.equal(result.object, "Bosch GSB 18V-55 cordless drill");
+  assert.equal(result.model_number, "GSB 18V-55");
+  assert.equal(result.exact_match_status, "exact");
+});
+
+test("preserves the item type for a model-coded home appliance", () => {
+  const mark = normalizeManufacturerMarkEvidence({
+    readable: true, brand: "Whirlpool", model_readable: false, model: "Unknown",
+    model_number: "WFW5605MW", evidence: "Whirlpool WFW5605MW on the washer label.",
+  });
+  const result = applyDirectModelMarkIdentity({
+    object: "front-load washing machine", category: "home appliances", purpose: "washing clothes",
+    brand: "Unknown", model: "Unknown", model_number: "Unknown", variant: "Unknown",
+    confidence: 0.8, exact_match_confidence: 0.4, exact_match_status: "not_confirmed",
+    exact_match_evidence: "Model uncertain.", identifying_clues: "Unknown",
+    case_file_summary: "washing machine.", explanation: "Exact model not confirmed.",
+    warning: "", next_photo: "Take a close-up.",
+  }, mark);
+  assert.equal(result.object, "Whirlpool WFW5605MW front-load washing machine");
+});
+
+test("maps the readable Samsung earbuds model code while retaining the set type", () => {
+  const mark = normalizeManufacturerMarkEvidence({
+    readable: true, brand: "Samsung", model_readable: false, model: "Unknown",
+    model_number: "SM-R630", evidence: "Samsung model code SM-R630; EP-OR630 is the cradle code.",
+  });
+  const result = applyDirectModelMarkIdentity({
+    object: "Samsung wireless earbuds with charging case", category: "wireless earbuds",
+    purpose: "audio listening", brand: "Unknown", model: "Unknown", model_number: "Unknown",
+    variant: "Unknown", confidence: 0.8, exact_match_confidence: 0.4,
+    exact_match_status: "not_confirmed", exact_match_evidence: "Model uncertain.",
+    identifying_clues: "Unknown", case_file_summary: "earbuds.",
+    explanation: "Exact model not confirmed.", warning: "", next_photo: "Take a close-up.",
+  }, mark);
+  assert.equal(result.object, "Samsung Galaxy Buds3 Pro wireless earbuds with charging case");
 });

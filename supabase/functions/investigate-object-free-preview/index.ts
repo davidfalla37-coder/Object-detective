@@ -1,7 +1,7 @@
 import { applyBrandConflictFallback } from "./identity-conflict.ts";
 import { hasConflictingModelIdentifiers, manufacturersConflict, normalizeManufacturerName } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
-import { findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
+import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1009,68 +1009,6 @@ function applyOcrConfirmedModelIdentity(
   return result;
 }
 
-function applyDirectModelMarkIdentity(
-  result: InvestigationResult,
-  evidence: ManufacturerMarkEvidence | null,
-): InvestigationResult {
-  if (!evidence?.readable || !knownText(evidence.brand)) return result;
-  const markedModel = evidence.model_readable && knownText(evidence.model)
-    ? evidence.model.trim()
-    : "Unknown";
-  const markedCode = knownText(evidence.model_number) ? evidence.model_number.trim() : "Unknown";
-  if (markedModel === "Unknown" && markedCode === "Unknown") return result;
-
-  const context = [result.object, result.category, result.purpose].join(" ").toLowerCase();
-  const brand = evidence.brand.trim();
-  const normalizedBrand = normalizeManufacturerName(brand);
-  let model = markedModel !== "Unknown" ? markedModel : markedCode;
-  const code = markedCode !== "Unknown" ? markedCode : model;
-  const isWatch = /\bwatch\b/.test(context);
-  const isEarbuds = /\b(?:wireless\s+)?earbuds?\b/.test(context);
-  const isHeadphones = /\bheadphones?\b/.test(context);
-
-  // SM-R630 is the Samsung earbud code; EP-OR630 is the separate cradle code.
-  // Keep this mapping aligned with the dedicated code resolver above.
-  if (normalizedBrand === "samsung" && isEarbuds &&
-      /\bSM\s*[-‐‑‒–—−]?\s*R\s*[-‐‑‒–—−]?\s*630\b/i.test(code)) {
-    model = "Galaxy Buds3 Pro";
-  }
-
-  const description = isWatch ? "watch"
-    : isEarbuds ? "wireless earbuds with charging case"
-    : isHeadphones ? "headphones"
-    : "";
-  const object = description
-    ? `${brand} ${model} ${description}`.replace(/\s+/g, " ").trim()
-    : [brand, model].filter(Boolean).join(" ").trim();
-
-  const output: InvestigationResult = {
-    ...result,
-    object,
-    brand,
-    manufacturer: brand,
-    model,
-    model_number: code,
-    exact_match_status: "exact",
-    exact_match_confidence: Math.max(result.exact_match_confidence, 0.9),
-    confidence: Math.max(result.confidence, 0.85),
-    exact_match_evidence: evidence.evidence.trim() ||
-      `The independent marking check reads ${brand} and product model ${code} on the photographed item.`,
-    case_file_summary: `${object}; the independent marking check reads ${brand} and product model ${code} on the item.`,
-    identifying_clues: [result.identifying_clues, evidence.evidence]
-      .filter(knownText).join(" ").trim(),
-    next_photo: "The maker and printed model are identified from the item marking.",
-  };
-  output.explanation = [
-    result.explanation.replace(/(?:the exact model is|exact model(?: is)? not confirmed)[^.]*\./gi, "").trim(),
-    output.exact_match_evidence,
-  ].filter(Boolean).join(" ");
-  output.warning = output.warning
-    .replace(/The identification checks disagreed about the manufacturer\.[^.!?]*(?:[.!?]|$)/i, "")
-    .replace(/Exact-model and compatibility claims are withheld[^.!?]*(?:[.!?]|$)/i, "")
-    .trim();
-  return output;
-}
 
 function conservativeFallback(result: InvestigationResult): InvestigationResult {
   const fallback: InvestigationResult = { ...result };
