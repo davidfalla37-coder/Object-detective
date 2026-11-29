@@ -764,7 +764,6 @@ async function buildInvestigationImages(inputs,maxSide,quality){
   }));
 }
 async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
-async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
   return Promise.all(inputs.flatMap(async (input,photoIndex)=>{
     const image=await loadImage(input);
     const scale=Math.min(1,1800/Math.max(image.width,image.height));
