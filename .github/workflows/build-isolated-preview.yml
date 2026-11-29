@@ -3,8 +3,7 @@ name: Build isolated Object Detective preview APK
 on:
   push:
     branches:
-      - restore-layout-with-history-safeguard
-      - fix/free-identification-reliability-preview-20261127
+      - preview
   workflow_dispatch:
 
 permissions:
