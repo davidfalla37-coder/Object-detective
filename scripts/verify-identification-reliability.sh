@@ -31,3 +31,6 @@ grep -Fq 'Tap Yes to lock this result for the exact photo set' "$app_file"
 ! grep -Fq 'Thanks. Your answer has not been sent.' "$app_file"
 grep -Fq 'id="clear-confirmed-results"' "$app_file"
 
+
+# Exercise same-photo OCR reconciliation, including separate full-frame/crop segments.
+node --test scripts/identity-ocr.test.mjs
