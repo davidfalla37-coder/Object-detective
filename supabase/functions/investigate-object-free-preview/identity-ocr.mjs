@@ -3,6 +3,25 @@
  * between OCR segments and the original photo. Full-frame and crop OCR may be
  * separate segments, but they are still evidence from the same photo.
  */
+
+export function normalizeManufacturerMarkEvidence(parsed) {
+  const known = value => typeof value === "string" && value.trim() !== "" &&
+    !/^unknown(?:\s*\(gbp\))?$/i.test(value.trim());
+  const readable = parsed?.readable === true && known(parsed?.brand);
+  const brand = readable ? String(parsed.brand).trim() : "Unknown";
+  const modelReadable = parsed?.model_readable === true && known(parsed?.model);
+  const model = modelReadable ? String(parsed.model).trim() : "Unknown";
+  // The model-name flag and the printed product-code field are separate
+  // evidence. Preserve a clear product code when the marketed name is unknown.
+  const modelNumber = readable && known(parsed?.model_number)
+    ? String(parsed.model_number).trim()
+    : "Unknown";
+  const evidence = typeof parsed?.evidence === "string" ? parsed.evidence.trim() : "";
+  return readable || modelReadable
+    ? { readable, brand, model_readable: modelReadable, model, model_number: modelNumber, evidence }
+    : null;
+}
+
 export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
   let entries;
   try {

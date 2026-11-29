@@ -1,7 +1,7 @@
 import { applyBrandConflictFallback } from "./identity-conflict.ts";
 import { hasConflictingModelIdentifiers, manufacturersConflict, normalizeManufacturerName } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
-import { findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto } from "./identity-ocr.mjs";
+import { findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -429,17 +429,7 @@ async function inspectManufacturerMark(
     const outputText = body.output_text ?? body.output?.[0]?.content?.[0]?.text;
     if (typeof outputText !== "string" || outputText.length === 0) return null;
     const parsed = JSON.parse(outputText) as Record<string, unknown>;
-    const readable = parsed.readable === true && typeof parsed.brand === "string" && knownText(parsed.brand);
-    const brand = readable ? String(parsed.brand).trim() : "Unknown";
-    const modelReadable = parsed.model_readable === true && typeof parsed.model === "string" && knownText(parsed.model);
-    const model = modelReadable ? String(parsed.model).trim() : "Unknown";
-    const modelNumber = typeof parsed.model_number === "string" && knownText(parsed.model_number)
-      ? parsed.model_number.trim()
-      : "Unknown";
-    const evidence = typeof parsed.evidence === "string" ? parsed.evidence.trim() : "";
-    return readable || modelReadable
-      ? { readable, brand, model_readable: modelReadable, model, model_number: modelReadable ? modelNumber : "Unknown", evidence }
-      : null;
+    return normalizeManufacturerMarkEvidence(parsed);
   } catch (error) {
     console.error("Manufacturer-mark review failed:", error instanceof Error ? error.message : error);
     return null;

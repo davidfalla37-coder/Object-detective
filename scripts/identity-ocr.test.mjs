@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findOcrConfirmedModelCode } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
+import { findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
@@ -38,4 +38,34 @@ test("rejects multiple incompatible product codes on maker-marked evidence", () 
     { photo: 0, text: "CASIO GA-2000 GA-2100" },
   ]);
   assert.equal(findOcrConfirmedModelCode(primary, null, evidence), null);
+});
+
+
+test("preserves a verified printed model code when the marketed model name is unresolved", () => {
+  assert.deepEqual(normalizeManufacturerMarkEvidence({
+    readable: true,
+    brand: "Casio",
+    model_readable: false,
+    model: "Unknown",
+    model_number: "GA-2000",
+    evidence: "CASIO and GA-2000 are printed on the case back.",
+  }), {
+    readable: true,
+    brand: "Casio",
+    model_readable: false,
+    model: "Unknown",
+    model_number: "GA-2000",
+    evidence: "CASIO and GA-2000 are printed on the case back.",
+  });
+});
+
+test("does not accept a model code without a readable maker or model-name check", () => {
+  assert.equal(normalizeManufacturerMarkEvidence({
+    readable: false,
+    brand: "Unknown",
+    model_readable: false,
+    model: "Unknown",
+    model_number: "GA-2000",
+    evidence: "A code may be present.",
+  }), null);
 });
