@@ -17,14 +17,14 @@ android {
         applicationId "com.objectdetective.app"
         minSdk 26
         targetSdk 36
-        versionCode 22
-        versionName "1.21"
+        versionCode 23
+        versionName "1.22"
         if (project.hasProperty('previewInstall') && project.property('previewInstall') == 'true') {
             applicationIdSuffix ".preview"
             manifestPlaceholders = [appLabel: "Object Detective Preview"]
         } else if (project.hasProperty('testInstall') && project.property('testInstall') == 'true') {
             applicationIdSuffix ".test"
-            manifestPlaceholders = [appLabel: "Object Detective Test"]
+            manifestPlaceholders = [appLabel: "Object Detective Preview"]
         } else {
             manifestPlaceholders = [appLabel: "Object Detective"]
         }
