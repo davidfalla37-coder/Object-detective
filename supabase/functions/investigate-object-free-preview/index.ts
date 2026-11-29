@@ -995,8 +995,11 @@ function applyOcrConfirmedModelIdentity(
   if (broadCategory === "watch") {
     result.object = `${brand} ${productLine}${code} watch`.replace(/\s+/g, " ").trim();
   } else if (!result.object.toLowerCase().includes(code.toLowerCase())) {
-    result.object = `${brand} ${code} ${result.object.replace(new RegExp(brand.replace(/[.*+?^${}()|[\]\\]/g, "\\function conservativeFallback(result: InvestigationResult): InvestigationResult {"), "ig"), "").trim()}`
-      .replace(/\s+/g, " ").trim();
+    const brandOffset = result.object.toLowerCase().indexOf(brand.toLowerCase());
+    const genericObject = brandOffset >= 0
+      ? result.object.slice(0, brandOffset) + result.object.slice(brandOffset + brand.length)
+      : result.object;
+    result.object = `${brand} ${code} ${genericObject}`.replace(/\s+/g, " ").trim();
   }
   result.brand = brand;
   result.model = code;
@@ -1014,6 +1017,69 @@ function applyOcrConfirmedModelIdentity(
     result.exact_match_evidence,
   ].filter(Boolean).join(" ");
   return result;
+}
+
+function applyDirectModelMarkIdentity(
+  result: InvestigationResult,
+  evidence: ManufacturerMarkEvidence | null,
+): InvestigationResult {
+  if (!evidence?.readable || !knownText(evidence.brand)) return result;
+  const markedModel = evidence.model_readable && knownText(evidence.model)
+    ? evidence.model.trim()
+    : "Unknown";
+  const markedCode = knownText(evidence.model_number) ? evidence.model_number.trim() : "Unknown";
+  if (markedModel === "Unknown" && markedCode === "Unknown") return result;
+
+  const context = [result.object, result.category, result.purpose].join(" ").toLowerCase();
+  const brand = evidence.brand.trim();
+  const normalizedBrand = normalizeManufacturerName(brand);
+  let model = markedModel !== "Unknown" ? markedModel : markedCode;
+  const code = markedCode !== "Unknown" ? markedCode : model;
+  const isWatch = /\bwatch\b/.test(context);
+  const isEarbuds = /\b(?:wireless\s+)?earbuds?\b/.test(context);
+  const isHeadphones = /\bheadphones?\b/.test(context);
+
+  // SM-R630 is the Samsung earbud code; EP-OR630 is the separate cradle code.
+  // Keep this mapping aligned with the dedicated code resolver above.
+  if (normalizedBrand === "samsung" && isEarbuds &&
+      /\bSM\s*[-‐‑‒–—−]?\s*R\s*[-‐‑‒–—−]?\s*630\b/i.test(code)) {
+    model = "Galaxy Buds3 Pro";
+  }
+
+  const description = isWatch ? "watch"
+    : isEarbuds ? "wireless earbuds with charging case"
+    : isHeadphones ? "headphones"
+    : "";
+  const object = description
+    ? `${brand} ${model} ${description}`.replace(/\s+/g, " ").trim()
+    : [brand, model].filter(Boolean).join(" ").trim();
+
+  const output: InvestigationResult = {
+    ...result,
+    object,
+    brand,
+    manufacturer: brand,
+    model,
+    model_number: code,
+    exact_match_status: "exact",
+    exact_match_confidence: Math.max(result.exact_match_confidence, 0.9),
+    confidence: Math.max(result.confidence, 0.85),
+    exact_match_evidence: evidence.evidence.trim() ||
+      `The independent marking check reads ${brand} and product model ${code} on the photographed item.`,
+    case_file_summary: `${object}; the independent marking check reads ${brand} and product model ${code} on the item.`,
+    identifying_clues: [result.identifying_clues, evidence.evidence]
+      .filter(knownText).join(" ").trim(),
+    next_photo: "The maker and printed model are identified from the item marking.",
+  };
+  output.explanation = [
+    result.explanation.replace(/(?:the exact model is|exact model(?: is)? not confirmed)[^.]*\./gi, "").trim(),
+    output.exact_match_evidence,
+  ].filter(Boolean).join(" ");
+  output.warning = output.warning
+    .replace(/The identification checks disagreed about the manufacturer\.[^.!?]*(?:[.!?]|$)/i, "")
+    .replace(/Exact-model and compatibility claims are withheld[^.!?]*(?:[.!?]|$)/i, "")
+    .trim();
+  return output;
 }
 
 function conservativeFallback(result: InvestigationResult): InvestigationResult {
@@ -1521,7 +1587,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
         ),
         ocrEvidence, verification, manufacturerEvidence,
       );
-      return jsonResponse(applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence));
+      return jsonResponse(applyDirectModelMarkIdentity(
+        applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence),
+        manufacturerEvidence,
+      ));
     }
     const hasReadableModelInOcr = findOcrConfirmedModelCode(primaryResult, null, ocrEvidence);
     const manufacturerEvidence = primaryResult.exact_match_status === "not_confirmed" && !hasReadableModelInOcr
@@ -1530,7 +1599,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const guarded = applyVerifiedModelCode(guardConflictingModelClaims(
       conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, manufacturerEvidence,
     ), ocrEvidence, null, manufacturerEvidence);
-    return jsonResponse(applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence));
+    return jsonResponse(applyDirectModelMarkIdentity(
+      applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence),
+      manufacturerEvidence,
+    ));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
