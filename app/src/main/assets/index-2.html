@@ -1065,6 +1065,7 @@ document.getElementById('apply-correction').onclick=async()=>{
   const correction={brand,object};
   const current=currentFeedbackData||{};
   const photoKey=await fingerprintFiles(selectedFiles);const keys=photoKey?[photoKey]:[];
+  if(photoKey){const confirmed=readConfirmedResults();delete confirmed[photoKey];try{localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(confirmed))}catch{}}
   if(keys.length){
     const saved=readPhotoCorrections();for(const key of keys)saved[key]=correction;
     const savedKeys=Object.keys(saved);if(savedKeys.length>25)for(const oldKey of savedKeys.slice(0,savedKeys.length-25))delete saved[oldKey];
