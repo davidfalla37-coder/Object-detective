@@ -702,7 +702,7 @@ identify.onclick=async()=>{
     let data=responseData;
     if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
     const corrections=readPhotoCorrections();
-    const savedCorrection=(photoKey&&corrections[photoKey])||(firstPhotoKey&&corrections[firstPhotoKey])||(thumbKey&&corrections[thumbKey]);
+    const savedCorrection=photoKey?corrections[photoKey]:null;
     if(savedCorrection)data=applyCorrection(data,savedCorrection);
     render(data);
   }catch(error){
@@ -1052,7 +1052,7 @@ document.getElementById('apply-correction').onclick=async()=>{
   if(!brand&&!object){status.textContent='Enter the confirmed brand or corrected object first.';return}
   const correction={brand,object};
   const current=currentFeedbackData||{};
-  const keys=[await fingerprintFiles(selectedFiles),selectedFiles[0]?await fingerprintFiles([selectedFiles[0]]):null,await fingerprintDataUrl(current.history_thumbnail)].filter(Boolean);
+  const photoKey=await fingerprintFiles(selectedFiles);const keys=photoKey?[photoKey]:[];
   if(keys.length){
     const saved=readPhotoCorrections();for(const key of keys)saved[key]=correction;
     const savedKeys=Object.keys(saved);if(savedKeys.length>25)for(const oldKey of savedKeys.slice(0,savedKeys.length-25))delete saved[oldKey];
