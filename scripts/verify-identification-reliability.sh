@@ -21,3 +21,12 @@ app_file="app/src/main/assets/index-2.html"
 grep -Fq 'const savedCorrection=photoKey?corrections[photoKey]:null;' "$app_file"
 ! grep -Fq 'corrections[firstPhotoKey]' "$app_file"
 ! grep -Fq 'corrections[thumbKey]' "$app_file"
+
+# A positive user confirmation locks the complete result locally for that exact photo set.
+grep -Fq "const CONFIRMED_RESULTS_KEY='object-detective-confirmed-results-v1';" "$app_file"
+grep -Fq 'savedResults[photoKey]' "$app_file"
+grep -Fq 'user_confirmed_result:true' "$app_file"
+grep -Fq 'Tap Yes to lock this result for the exact photo set' "$app_file"
+! grep -Fq 'Thanks. Your answer has not been sent.' "$app_file"
+grep -Fq 'id="clear-confirmed-results"' "$app_file"
+
