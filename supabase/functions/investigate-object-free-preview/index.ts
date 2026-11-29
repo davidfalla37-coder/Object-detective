@@ -980,7 +980,7 @@ function applyVerifiedModelCode(
   const brands = [...new Map(brandClaims.map((brand) => [normalizeManufacturerName(brand), brand])).values()];
   const normalizedBrands = [...new Set(brandClaims.map(normalizeManufacturerName))];
   if (brands.length === 0 || normalizedBrands.length !== 1) return null;
-  const brand = brands[0];
+  const brand = normalizedBrands[0] === "casio" ? "Casio" : brands[0];
 
   const modelCodePattern = /\b[A-Z]{1,8}\s*[-/—–]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/—–]\s*[A-Z0-9]{1,10})?\b/gi;
   const candidateText = [
