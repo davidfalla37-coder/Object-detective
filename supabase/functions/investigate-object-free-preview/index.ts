@@ -567,8 +567,8 @@ function reconcileVerification(
     ? manufacturerEvidence!.model_number
     : "Unknown";
   const labelTextClaims = [
-    ...evidenceText.matchAll(/\\btext\s+["'“‘]?([A-Z][A-Za-z0-9&.-]{1,30})["'”’]?\s+(?:printed|shown|visible|on it)\\b/g),
-    ...evidenceText.matchAll(/\\b([A-Z][A-Za-z0-9&.-]{1,30})\s+text\s+(?:is\s+)?(?:partially\s+|faintly\s+|clearly\s+)?visible\\b/g),
+    ...evidenceText.matchAll(/\\btext\\s+["'“‘]?([A-Z][A-Za-z0-9&.-]{1,30})["'”’]?\\s+(?:printed|shown|visible|on it)\\b/g),
+    ...evidenceText.matchAll(/\\b([A-Z][A-Za-z0-9&.-]{1,30})\\s+text\\s+(?:is\\s+)?(?:partially\\s+|faintly\\s+|clearly\\s+)?visible\\b/g),
   ].map((match) => normalizeBrand(match[1]));
   const labelDisagreesWithConsensus = Boolean(supportedBrand) &&
     labelTextClaims.some((claim) => claim !== normalizeBrand(supportedBrand));
@@ -610,7 +610,7 @@ function reconcileVerification(
       generic = generic.replace(new RegExp(escaped, "gi"), " ");
     }
 
-    return generic.replace(/\s+/g, " ").replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "").trim() || "Unknown";
+    return generic.replace(/\\s+/g, " ").replace(/^[\\s,;:–—-]+|[\\s,;:–—-]+$/g, "").trim() || "Unknown";
   };
 
 
@@ -812,7 +812,10 @@ function guardConflictingModelClaims(
   const ocrHasSamsungModelCode = /\bSM\s*[-‐‑‒–—−]?\s*R\s*[-‐‑‒–—−]?\s*630\b/i.test(
     ocrEvidence.normalize("NFKC"),
   );
-  if (ocrHasSamsungModelCode || directModelRead) return result;
+  const ocrConfirmedCode = findOcrConfirmedModelCode(primary, verification, ocrEvidence);
+  // A same-photo OCR read of the maker and printed product code resolves visual
+  // model disagreements. Module/calibre codes in another pass must not erase it.
+  if (ocrConfirmedCode || ocrHasSamsungModelCode || directModelRead) return result;
 
   const explicitClaims: string[] = [];
   const claimPatterns = [
@@ -1034,7 +1037,6 @@ function applyOcrConfirmedModelIdentity(
     : "";
   if (broadCategory) result.category = broadCategory;
 
-  if (result.exact_match_status !== "not_confirmed") return result;
   const direct = findOcrConfirmedModelCode(primary, verification, ocrEvidence);
   if (!direct) return result;
 
