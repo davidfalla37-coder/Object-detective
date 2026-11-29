@@ -1,6 +1,9 @@
 name: Build isolated Object Detective preview APK
 
 on:
+  push:
+    branches:
+      - preview
   workflow_dispatch:
 
 permissions:
