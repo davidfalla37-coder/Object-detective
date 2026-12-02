@@ -133,44 +133,95 @@ export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
     !/^unknown(?:\s*\(gbp\))?$/i.test(value.trim());
   const brandClaims = [primary?.brand, verification?.brand].filter(known);
   const normalizedBrands = [...new Set(brandClaims.map(normalizeManufacturer))];
-
-  // A model code on a photo can resolve a visual-pass disagreement only when
-  // the same printed maker is present in that very photo.
-  const candidateText = [
-    primary?.model, primary?.model_number,
-    verification?.model, verification?.model_number,
-    primary?.exact_match_evidence, primary?.identifying_clues,
-    ...rows.map(row => row.text),
-  ].filter(known).join(" ").normalize("NFKC").replace(/[‐‑‒–—−]/g, "-");
   const modelCodePattern = /\b(?:[A-Z]{1,8}\s*[-/]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/]\s*[A-Z0-9]{1,10})?|(?=[A-Z0-9]{4,16}\b)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z]{1,8}\d[A-Z0-9]*)\b/gi;
-  const candidates = [...new Set([...candidateText.matchAll(modelCodePattern)]
-    .map(match => match[0].replace(/\s+/g, "").replace(/[—–]/g, "-")))];
-  if (!candidates.length) return null;
-
   const normalizeId = value => String(value).normalize("NFKC")
     .replace(/[‐‑‒–—−]/g, "-").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const extractCodes = value => [...String(value ?? "").matchAll(modelCodePattern)]
+    .map(match => match[0].replace(/\s+/g, "").replace(/[—–]/g, "-"))
+    .filter(code => !/^(?:TYPE|MODEL|SERIAL|LOT|REV|VOLT|WATT|MAH|AH)\d/i.test(code));
   const groups = new Map();
   for (const row of rows) {
     groups.set(row.photo, (groups.get(row.photo) ?? "") + " " + row.text);
   }
+  const hasMakerAndCodeOnSamePhoto = code => {
+    const codeId = normalizeId(code);
+    return [...groups.values()].some(text => {
+      const normalizedPhoto = normalizeId(text);
+      const printedMaker = normalizedBrands.some(brand => brand && normalizedPhoto.includes(brand));
+      return printedMaker && normalizedPhoto.includes(codeId);
+    });
+  };
 
+  // A code explicitly assigned to the main object's label/model takes priority.
+  // Accessory codes (for example, a drill battery's DCB181) remain attached to
+  // that component and must not cancel the drill's DCD776 identity.
+  const primaryFields = [primary?.model_number, primary?.model].filter(known);
+  const primaryFieldCodes = [...new Set(primaryFields.flatMap(extractCodes))];
+  const evidenceTexts = [
+    primary?.exact_match_evidence,
+    primary?.identifying_clues,
+    primary?.case_file_summary,
+  ].filter(known);
+  const mainObjectPattern = /\b(?:main (?:product|item)|product label|drill|driver|saw|hammer|grinder|sander|tool|watch|camera|phone|laptop|tablet|remote|vehicle|car|motorcycle|radio|headphones?|earbuds?|machine|appliance|device)\b/i;
+  const accessoryPattern = /\b(?:battery(?:\s+pack)?|charger|charging case|case|accessory|replacement part|spare part)\b/i;
+  const componentClauseSplit = /[.!?;\n]+|,\s*(?:and\s+)?(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)|\s+and\s+(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)/i;
+  const mainObjectCodes = [];
+  const accessoryOnlyCodes = [];
+  for (const text of evidenceTexts) {
+    for (const sentence of text.split(componentClauseSplit)) {
+      const codes = extractCodes(sentence);
+      if (!codes.length) continue;
+      if (mainObjectPattern.test(sentence) && !accessoryPattern.test(sentence)) {
+        mainObjectCodes.push(...codes);
+      } else if (accessoryPattern.test(sentence)) {
+        accessoryOnlyCodes.push(...codes);
+      }
+    }
+  }
+  const accessoryIds = new Set(accessoryOnlyCodes.map(normalizeId));
+  const mainCandidates = [...new Set([
+    ...primaryFieldCodes.filter(code => !accessoryIds.has(normalizeId(code))),
+    ...mainObjectCodes,
+  ])];
+  if (mainCandidates.length) {
+    const confirmedMain = [...new Map(mainCandidates
+      .filter(hasMakerAndCodeOnSamePhoto)
+      .map(code => [normalizeId(code), code])).values()];
+    if (confirmedMain.length === 1) {
+      const code = confirmedMain[0];
+      return {
+        brand: brandClaims.find(claim => normalizedBrands.includes(normalizeManufacturer(claim))) ?? normalizedBrands[0],
+        code,
+      };
+    }
+    // Do not fall back to an accessory's code if a main-item code was cited
+    // but could not be read or if multiple main-item codes remain ambiguous.
+    return null;
+  }
+
+  // Fallback for items whose primary response did not identify a model code:
+  // accept only one unique maker-and-code pair across the photos.
+  const candidateText = [
+    primary?.exact_match_evidence, primary?.identifying_clues,
+    verification?.evidence, ...rows.map(row => row.text),
+  ].filter(known).join(" ");
+  const candidates = [...new Set(extractCodes(candidateText))];
   const matches = [];
   for (const [photo, text] of groups) {
     const normalizedPhoto = normalizeId(text);
     const printedMaker = normalizedBrands.find(brand => brand && normalizedPhoto.includes(brand));
     if (!printedMaker) continue;
-    const candidatesOnPhoto = candidates.filter(code => normalizedPhoto.includes(normalizeId(code)));
-    if (candidatesOnPhoto.length) matches.push({ photo, brand: printedMaker, codes: candidatesOnPhoto });
+    const codes = candidates.filter(code => normalizedPhoto.includes(normalizeId(code)));
+    if (codes.length) matches.push({ photo, brand: printedMaker, codes });
   }
-  if (!matches.length) return null;
-
-  // Do not fuse conflicting identities from separate photos or choose between
-  // multiple unrelated product codes on the same maker-marked photo.
   const distinctBrands = [...new Set(matches.map(match => match.brand))];
   const distinctCodes = [...new Set(matches.flatMap(match => match.codes.map(normalizeId)))];
   if (distinctBrands.length !== 1 || distinctCodes.length !== 1) return null;
   const code = matches.flatMap(match => match.codes)
     .sort((a, b) => normalizeId(b).length - normalizeId(a).length)[0];
-  return { brand: distinctBrands[0] === "casio" ? "Casio" : brandClaims.find(claim => normalizeManufacturer(claim) === distinctBrands[0]) ?? distinctBrands[0], code };
+  return {
+    brand: distinctBrands[0] === "casio" ? "Casio"
+      : brandClaims.find(claim => normalizeManufacturer(claim) === distinctBrands[0]) ?? distinctBrands[0],
+    code,
+  };
 }
-

@@ -160,3 +160,21 @@ test("maps the readable Samsung earbuds model code while retaining the set type"
   assert.equal(result.object, "Samsung Galaxy Buds3 Pro wireless earbuds with charging case");
 });
 
+
+test("confirms the drill model while excluding the attached battery model code", () => {
+  const primary = {
+    brand: "DeWalt",
+    model: "DCD776",
+    model_number: "DCD776",
+    exact_match_evidence: "Drill label reads DEWALT DCD776 TYPE 20; battery label reads DEWALT DCB181 18V 1.5Ah battery.",
+    identifying_clues: "The DCD776 code is on the drill body and DCB181 is on the battery pack.",
+  };
+  const evidence = JSON.stringify([
+    { photo: 0, text: "DEWALT DCD776 TYPE 20 18V" },
+    { photo: 1, text: "DEWALT DCB181 18V 1.5Ah Li-ion battery" },
+  ]);
+  assert.deepEqual(findOcrConfirmedModelCode(primary, { brand: "DeWalt" }, evidence), {
+    brand: "DeWalt",
+    code: "DCD776",
+  });
+});

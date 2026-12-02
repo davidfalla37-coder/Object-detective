@@ -111,6 +111,24 @@ function reconcileStrapMaterial(result: InvestigationResult, primaryObject: stri
   result.explanation = align(result.explanation);
 }
 
+function refineSpecificPowerToolType(result: InvestigationResult): InvestigationResult {
+  // Preserve a useful object type when the exact model remains unresolved.
+  // Use ordinary word-boundary patterns so generic power-tool results can
+  // still be refined from the model's purpose and supporting evidence.
+  const identity = result.category + " " + result.object;
+  if (!/\bpower tools?\b/i.test(identity)) return result;
+
+  const evidence = [result.purpose, result.explanation, result.identifying_clues].join(" ");
+  const supportsDrillDriver =
+    /\bdrill(?:ing)?\b/i.test(evidence) &&
+    /\bdriv(?:e|es|ing)\s+(?:in\s+)?screws\b/i.test(evidence) &&
+    /\brechargeable battery\b/i.test(evidence);
+  if (!supportsDrillDriver || !/\bpower tool(?:\s+item)?\b/i.test(result.object)) return result;
+
+  result.object = result.object.replace(/\bpower tool(?:\s+item)?\b/i, "cordless drill/driver");
+  return result;
+}
+
 function normalizeResult(value: unknown): InvestigationResult {
   const record = value && typeof value === "object"
     ? value as Record<string, unknown>
@@ -558,8 +576,8 @@ function reconcileVerification(
     ? manufacturerEvidence!.model_number
     : "Unknown";
   const labelTextClaims = [
-    ...evidenceText.matchAll(/\\btext\\s+["'“‘]?([A-Z][A-Za-z0-9&.-]{1,30})["'”’]?\\s+(?:printed|shown|visible|on it)\\b/g),
-    ...evidenceText.matchAll(/\\b([A-Z][A-Za-z0-9&.-]{1,30})\\s+text\\s+(?:is\\s+)?(?:partially\\s+|faintly\\s+|clearly\\s+)?visible\\b/g),
+    ...evidenceText.matchAll(/\btext\s+["'“‘]?([A-Z][A-Za-z0-9&.-]{1,30})["'”’]?\s+(?:printed|shown|visible|on it)\b/g),
+    ...evidenceText.matchAll(/\b([A-Z][A-Za-z0-9&.-]{1,30})\s+text\s+(?:is\s+)?(?:partially\s+|faintly\s+|clearly\s+)?visible\b/g),
   ].map((match) => normalizeBrand(match[1]));
   const labelDisagreesWithConsensus = Boolean(supportedBrand) &&
     labelTextClaims.some((claim) => claim !== normalizeBrand(supportedBrand));
@@ -601,7 +619,7 @@ function reconcileVerification(
       generic = generic.replace(new RegExp(escaped, "gi"), " ");
     }
 
-    return generic.replace(/\\s+/g, " ").replace(/^[\\s,;:–—-]+|[\\s,;:–—-]+$/g, "").trim() || "Unknown";
+    return generic.replace(/\s+/g, " ").replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "").trim() || "Unknown";
   };
 
 
@@ -1049,6 +1067,7 @@ async function verifyIdentification(
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
                 "If a supplied photo shows only the background, is blank, or does not contain the main item, ignore it completely. Do not count it as a different object, evidence against the other views, or a reason to lower confidence; combine the remaining views that clearly show the same item.",
                 "Independently inspect the supplied photograph(s) from scratch. There is no candidate answer; identify only the object and manufacturer supported by visible evidence.",
+                "Use the most specific broad object type clearly supported by the photos, while keeping any uncertain exact model or variant unconfirmed.",
                 "First check whether all photos show the same physical item. Never combine a maker mark or model code from a different object, an unrelated background item, or an unlinked package. If the photo set is mixed, retain the broadest supported identification and mark the exact model unconfirmed.",
                 "Compare model/reference codes across the views. If the photos or first pass give different model codes, do not choose one by guesswork; report the conflict as partial agreement and leave the exact model unconfirmed.",
                 "Assess condition independently using the photographs. Cross-check condition and condition_evidence against the object and each other. Never describe the same component with conflicting materials, such as calling a watch strap silicone in object but leather in condition. If its material is uncertain, use neutral wording such as 'strap' and describe only visible wear; do not guess leather, silicone, rubber or another material.",
@@ -1063,6 +1082,7 @@ async function verifyIdentification(
                 "Use disagree only when the available views contain materially contradictory identity clues; use insufficient when no reliable broad identification is possible.",
                 "Use insufficient when the photos cannot support a reliable decision.",
                 "Exact match requires a visible or uniquely diagnostic identifier, not just visual resemblance.",
+                "If a readable model code is printed on the main item, report that label-reported model even when authenticity, working condition, or included accessories are unverified. Keep those caveats separate; do not downgrade the model solely because of them.",
                 "MANUFACTURER EVIDENCE: Prioritize readable manufacturer names and brand-specific buttons printed on the photographed item. On a TV remote, a dedicated manufacturer-branded button such as TCL Channel is strong evidence that the remote is for that manufacturer; include that brand in brand and object unless a clearer contradictory mark is visible.",
                 "Distinguish manufacturer marks from third-party streaming-service shortcuts: Netflix, Prime Video, YouTube and Disney+ buttons do not identify the remote manufacturer. Do not infer an exact TV model or guaranteed compatibility from a remote alone.",
                 "Before returning, check that object, brand, model, condition, condition_evidence, evidence, case-file summary, value reasoning and compatibility do not contradict one another or name a different manufacturer without clear evidence. Never describe an item as Samsung when a readable TCL manufacturer-specific mark is the strongest brand evidence.",
@@ -1322,6 +1342,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
               type: "input_text",
               text: [
                 "Identify the whole item shown in the photograph as accurately as possible, including how its visible major components fit together.",
+                "Name the most specific broad object type that the photos support (for example, a cordless drill/driver rather than just a power tool). Keep exact model or variant uncertainty separate; never invent a model number.",
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
                 "If a supplied photo shows only the background, is blank, or does not contain the main item, ignore it completely. Do not count it as a different object, evidence against the other views, or a reason to lower confidence; combine the remaining views that clearly show the same item.",
                 "Before combining evidence across photos, check that they show the same physical item. Do not use a logo, label, model code, or serial from a different object in the frame or from an unrelated photo. If the set contains different items, do not merge their identity or value; identify the primary item cautiously and state that the photos are mixed.",
@@ -1515,10 +1536,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
         ),
         ocrEvidence, verification, manufacturerEvidence,
       );
-      return jsonResponse(applyDirectModelMarkIdentity(
+      return jsonResponse(refineSpecificPowerToolType(applyDirectModelMarkIdentity(
         applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence),
         manufacturerEvidence,
-      ));
+      )));
     }
     const hasReadableModelInOcr = findOcrConfirmedModelCode(primaryResult, null, ocrEvidence);
     const manufacturerEvidence = primaryResult.exact_match_status === "not_confirmed" && !hasReadableModelInOcr
@@ -1527,10 +1548,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const guarded = applyVerifiedModelCode(guardConflictingModelClaims(
       conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, manufacturerEvidence,
     ), ocrEvidence, null, manufacturerEvidence);
-    return jsonResponse(applyDirectModelMarkIdentity(
+    return jsonResponse(refineSpecificPowerToolType(applyDirectModelMarkIdentity(
       applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence),
       manufacturerEvidence,
-    ));
+    )));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
