@@ -328,3 +328,17 @@ export function finalizeIdentityPresentation(result, primary, verification) {
   output.explanation = known(output.exact_match_evidence) ? output.exact_match_evidence : "";
   return output;
 }
+
+// Preserve OCR letters, numbers and line boundaries. Strip only actual control
+// characters, not the literal letters/digits in escaped Unicode notation.
+export function formatExtractedEvidence(value) {
+  if (!Array.isArray(value)) return "";
+  const evidence = value.slice(0, 10).flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object" || typeof entry.text !== "string") return [];
+    const text = entry.text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(0, 1500);
+    if (!text) return [];
+    const photo = Number.isInteger(entry.photoIndex) ? entry.photoIndex + 1 : index + 1;
+    return [{photo, text}];
+  });
+  return evidence.length ? JSON.stringify(evidence) : "";
+}

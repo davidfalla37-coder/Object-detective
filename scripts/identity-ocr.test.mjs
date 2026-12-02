@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { finalizeIdentityPresentation, applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findAgreedVisualModelCode, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
+import { formatExtractedEvidence, finalizeIdentityPresentation, applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findAgreedVisualModelCode, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
@@ -263,4 +263,19 @@ test("independent model evidence survives a with-battery clause", () => {
   const primary={brand:"DeWalt",exact_match_evidence:"Drill label reads DCD776 with battery model DCB181."};
   const verification={brand:"DEWALT",evidence:"Drill label reads DCD776 with battery model DCB181."};
   assert.deepEqual(findAgreedVisualModelCode(primary,verification),{brand:"DeWalt",code:"DCD776"});
+});
+
+
+test("real phone OCR survives request sanitization and identifies main product", () => {
+  const raw = [{photoIndex:0,text:"DEWALT DCD776 TYPE 20\n18V\u0000"},{photoIndex:1,text:"DEWALT DCB181 1.5Ah battery"}];
+  const transmitted = formatExtractedEvidence(raw);
+  assert.deepEqual(JSON.parse(transmitted),[{photo:1,text:"DEWALT DCD776 TYPE 20\n18V"},{photo:2,text:"DEWALT DCB181 1.5Ah battery"}]);
+  const result = findOcrConfirmedModelCode({brand:"DeWalt",model_number:"DCD776",exact_match_evidence:"Drill model DCD776; battery model DCB181."},{brand:"DEWALT"},transmitted);
+  assert.deepEqual(result,{brand:"DeWalt",code:"DCD776"});
+});
+test("phone OCR keeps model codes across watches and earbuds and preserves photo indices", () => {
+  const raw = [{photoIndex:2,text:"CASIO GA-2000 5590\nWATER RESIST 20BAR"},{photoIndex:4,text:"SAMSUNG SM-R630 EP-OR630"}];
+  assert.deepEqual(JSON.parse(formatExtractedEvidence(raw)),[{photo:3,text:raw[0].text},{photo:5,text:raw[1].text}]);
+  assert.deepEqual(findOcrConfirmedModelCode({brand:"Casio",model_number:"GA-2000"},null,formatExtractedEvidence(raw)),{brand:"Casio",code:"GA-2000"});
+  assert.deepEqual(findOcrConfirmedModelCode({brand:"Samsung",model_number:"SM-R630"},null,formatExtractedEvidence(raw)),{brand:"Samsung",code:"SM-R630"});
 });
