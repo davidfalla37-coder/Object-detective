@@ -121,8 +121,7 @@ function refineSpecificPowerToolType(result: InvestigationResult): Investigation
   const evidence = [result.purpose, result.explanation, result.identifying_clues].join(" ");
   const supportsDrillDriver =
     /\bdrill(?:ing)?\b/i.test(evidence) &&
-    /\bdriv(?:e|es|ing)\s+(?:in\s+)?screws\b/i.test(evidence) &&
-    /\brechargeable battery\b/i.test(evidence);
+    /\bdriv(?:e|es|ing)\s+(?:in\s+)?screws\b/i.test(evidence);
   if (!supportsDrillDriver || !/\bpower tool(?:\s+item)?\b/i.test(result.object)) return result;
 
   result.object = result.object.replace(/\bpower tool(?:\s+item)?\b/i, "cordless drill/driver");
@@ -835,7 +834,10 @@ function guardConflictingModelClaims(
   for (const pattern of claimPatterns) {
     for (const match of rawText.matchAll(pattern)) {
       const claim = match[1].split(/[—–,;:]/)[0].trim().split(/\s+/).slice(0, 8).join(" ");
-      if (claim.length > 2) explicitClaims.push(claim);
+      // Cautionary text such as "exact model is not confirmed" is not
+      // a competing model claim. Only compare claims that name an actual model.
+      const uncertaintyOnly = /^(?:unknown|unconfirmed|uncertain|not\s+(?:(?:fully|independently)\s+)?(?:confirmed|verified|readable)|cannot\s+be\s+confirmed|could\s+not\s+be\s+confirmed)\b/i.test(claim);
+      if (claim.length > 2 && !uncertaintyOnly) explicitClaims.push(claim);
     }
   }
   const distinctClaims = [...new Set(explicitClaims.map(normalize).filter(Boolean))];
@@ -870,6 +872,14 @@ function guardConflictingModelClaims(
     ? "remote control"
     : /\bvehicle|car|motorcycle|scooter\b/i.test(identityText)
     ? "vehicle or vehicle part"
+    : (
+        /\b(?:cordless\s+)?drill\s*[/&-]\s*driver\b/i.test(identityText) ||
+        (/\bdrill(?:ing)?\b/i.test(identityText) &&
+          /\bdriv(?:e|es|ing)\s+(?:in\s+)?screws\b/i.test(identityText))
+      )
+    ? "cordless drill/driver"
+    : /\bpower tools?\b/i.test(identityText)
+    ? "power tool"
     : (known(result.category) ? result.category.trim().toLowerCase() + " item" : "item");
 
   result.object = [brand, broadType].filter(Boolean).join(" ");
