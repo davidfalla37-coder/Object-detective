@@ -16,3 +16,7 @@ test("same-photo exact evidence keeps broad object and clears mismatched details
 
 test("ambiguous OCR cannot be promoted to exact by two weaker visual readings",()=>{const d=resolveFinalIdentity(p,v,ocr("DEWALT DCD776 DCD780"),{readable:true,brand:"DeWalt",model_number:"DCD776"});assert.equal(d.result.exact_match_status,"likely");});
 test("unbranded objects remain identifiable without a fabricated model",()=>{const a={object:"ceramic flower pot",brand:"Unknown",model:"Unknown",model_number:"Unknown",confidence:.9,purpose:"Growing plants"};const d=resolveFinalIdentity(a,{...a,verdict:"agree"},"",null);assert.equal(d.result.object,"ceramic flower pot");assert.equal(d.result.exact_match_status,"not_confirmed");});
+
+test("label specifications and incidental evidence do not defeat agreed printed model",()=>{const a={...p,exact_match_evidence:"Drill label reads DCD776 TYPE 20 18V N536552."};const d=resolveFinalIdentity(a,v,ocr("DEWALT DCD776 TYPE 20 18V 13mm N536552"),null);assert.equal(d.result.exact_match_status,"exact");});
+test("explicit serial with same prefix is not a competing model",()=>{assert.equal(strictOcrIdentity(p,v,ocr("DEWALT DCD776 SERIAL DCD123456")).code,"DCD776");});
+test("explicit model agreement still rejects another unlabelled model",()=>{assert.equal(strictOcrIdentity(p,v,ocr("DEWALT DCD776 DCD780")),null);});

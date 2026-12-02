@@ -270,6 +270,8 @@ main{
 #scanner-status{min-height:20px;margin-top:10px;font-size:13px;color:var(--muted)}
 #scanner-product-details{margin-top:10px;padding:12px;border-radius:12px;background:var(--field);border:1px solid var(--border);overflow-wrap:anywhere}
 
+
+    #result #accuracy-feedback{background:var(--field)!important;color:var(--text)!important} #result #accuracy-feedback h3,#result #accuracy-feedback p,#result #accuracy-feedback label{color:var(--text)!important}
 </style>
 </head>
 <body>
@@ -1129,7 +1131,7 @@ document.getElementById('apply-correction').onclick=async()=>{
   }else render(corrected);
   status.textContent=keys.length?`${brand||object} correction applied and saved for these photos on this device.`:'Correction applied to this result. Photo-set saving is unavailable on this device.';
 };
-function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','App version: 1.28','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
+function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','App version: 1.29','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
 async function shareFeedback(text,statusId){const status=document.getElementById(statusId),box=document.getElementById('feedback-export');try{if(navigator.share){await navigator.share({title:'Object Detective feedback',text});status.textContent='Feedback shared using the app you chose.';return}}catch(error){if(error&&error.name==='AbortError'){status.textContent='Sharing cancelled. Nothing was sent.';return}}try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);status.textContent='Feedback copied. Paste it into a message to share.';return}}catch{}box.value=text;box.classList.remove('hidden');box.focus();box.select();status.textContent='Feedback text is ready to copy and share. Nothing was sent automatically.'}
 document.getElementById('share-correction').onclick=()=>{const corrected=document.getElementById('correct-object').value.trim(),notes=document.getElementById('correction-notes').value.trim();if(!corrected&&!notes){document.getElementById('feedback-status').textContent='Add the correct object or a clue before sharing.';return}shareFeedback(feedbackText('identification correction','User correction: '+(corrected||'not supplied')+'\nHelpful clue: '+(notes||'not supplied')),'feedback-status')};
 document.getElementById('share-general-feedback').onclick=()=>{const details=document.getElementById('general-feedback').value.trim();if(!details){document.getElementById('general-feedback-status').textContent='Write a short message first.';return}shareFeedback(feedbackText('app feedback',details),'general-feedback-status')};

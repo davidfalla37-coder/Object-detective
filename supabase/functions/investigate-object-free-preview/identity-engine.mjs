@@ -38,17 +38,21 @@ function codeOnText(text,code) {
   return pieces.length>0&&new RegExp("(^|[^a-z0-9])"+pieces.map(escape).join("[\\s‐‑‒–—−/-]*")+"(?=$|[^a-z0-9])","i").test(String(text??"").normalize("NFKC"));
 }
 export function strictOcrIdentity(primary,verification,ocrEvidence) {
-  const pair=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
-  if(!pair)return null;
+  let pair=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
   let rows;try{rows=JSON.parse(ocrEvidence)}catch{return null}
+  if(!Array.isArray(rows))return null;
   const grouped=new Map();
   for(const r of rows){if(!r||!known(r.text))continue;const id=r.photo??r.photoIndex;if(!Number.isInteger(id))continue;grouped.set(id,(grouped.get(id)||"")+"\n"+r.text)}
+  const excluded=labelRoleCodes(primary,verification);
+  // Explicit model fields outrank incidental codes in descriptive evidence.
+  const agreed=known(primary?.model_number)&&same(primary.model_number,verification?.model_number)&&sameMaker(primary.brand,verification?.brand)?{brand:primary.brand,code:primary.model_number}:null;
+  if(agreed&&!excluded.has(norm(agreed.code))&&[...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code)))pair=agreed;
+  if(!pair)return null;
   const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&codeOnText(t,pair.code));
   if(!relevant.length)return null;
-  const excluded=labelRoleCodes(primary,verification);
   const stem=norm(pair.code).match(/^[a-z]+/)?.[0]||"";
   for(const t of [...grouped.values()].filter(t=>codeOnText(t,pair.brand)))for(const m of t.matchAll(/\b[A-Z]{1,8}(?:[-/][A-Z]{0,5})?\d[A-Z0-9-]{1,14}\b/gi)){
-    const id=norm(m[0]);if(id!==norm(pair.code)&&!excluded.has(id)&&stem&&id.startsWith(stem)&&! /^(type|model|serial|rev|lot)\d/i.test(id))return null;
+    const id=norm(m[0]);const prefix=t.slice(Math.max(0,m.index-28),m.index);if(/\b(?:serial(?:\s*(?:no|number))?|s\/n|batch|lot|revision|rev|type)\s*[:#.-]?\s*$/i.test(prefix))continue;if(id!==norm(pair.code)&&!excluded.has(id)&&stem&&id.startsWith(stem)&&! /^(type|model|serial|rev|lot)\d/i.test(id))return null;
   }
   return pair;
 }
