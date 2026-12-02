@@ -9,15 +9,12 @@ for file in supabase/functions/investigate-object/index.ts supabase/functions/in
 done
 echo "Free identification reliability safeguards passed."
 
-# The isolated Free preview endpoint must preserve a defensible broad-item value
-# when only the exact model is disputed, and must clear unsupported compatibility.
+# Only the new final decision path may return an investigation.
 preview_file="supabase/functions/investigate-object-free-preview/index.ts"
-grep -Fq 'Cautious broad-category UK second-hand estimate:' "$preview_file"
-grep -Fq 'Specific compatibility cannot be confirmed because the exact model is unconfirmed.' "$preview_file"
-grep -Fq 'Exact-model and compatibility claims are withheld' "$preview_file"
-grep -Fq 'applyAgreedVisualModelCode' "$preview_file"
-test "$(grep -Fc 'return jsonResponse(finalizeIdentityPresentation(refineSpecificPowerToolType(applyAgreedVisualModelCode(' "$preview_file")" -eq 2
-
+grep -Fq 'resolveFinalIdentity(primaryResult, verification, ocrEvidence, manufacturerEvidence)' "$preview_file"
+! grep -Fq 'function guardConflictingModelClaims(' "$preview_file"
+! grep -Fq 'function applyVerifiedModelCode(' "$preview_file"
+node --test scripts/identity-engine.test.mjs
 
 # A saved correction must match the complete selected photo set, not just its first image.
 app_file="app/src/main/assets/index-2.html"

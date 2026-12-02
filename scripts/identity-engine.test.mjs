@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {compareObjectTypes,strictOcrIdentity,resolveFinalIdentity} from "../supabase/functions/investigate-object-free-preview/identity-engine.mjs";
+const p={brand:"DeWalt",object:"DeWalt DCD776 cordless drill",category:"power tool",model:"DCD776",model_number:"DCD776",confidence:.95,exact_match_confidence:.8,exact_match_status:"exact",exact_match_evidence:"Drill label reads DCD776.",purpose:"Drilling",warning:"",compatibility:"old compatibility"};
+const v={...p,verdict:"agree",evidence:"Drill label reads DCD776."};
+const ocr=(text)=>JSON.stringify([{photo:1,text}]);
+test("brand alone cannot verify different objects",()=>{assert.equal(compareObjectTypes({brand:"Samsung",object:"Samsung television"},{brand:"Samsung",object:"Samsung washing machine",verdict:"agree"}),"disagree");});
+test("respect explicit disagreement",()=>{assert.equal(compareObjectTypes(p,{...v,verdict:"disagree"}),"disagree");});
+test("do not accept partial code",()=>{assert.equal(strictOcrIdentity(p,v,ocr("DEWALT DCD7760")),null);});
+test("reject competing main-model codes",()=>{assert.equal(strictOcrIdentity(p,v,ocr("DEWALT DCD776 DCD780")),null);});
+test("same-photo OCR outranks later visual model",()=>{const wrong={...v,model:"DCD780",model_number:"DCD780",evidence:"Drill label reads DCD780."};const d=resolveFinalIdentity(p,wrong,ocr("DEWALT DCD776"),null);assert.equal(d.result.model_number,"DCD776");assert.equal(d.result.exact_match_status,"exact");assert.equal(d.modelPriceSupported,false);});
+test("separate accessory does not overwrite main model",()=>{const primary={...p,exact_match_evidence:"Drill label reads DCD776; battery model DCB181."};const d=resolveFinalIdentity(primary,v,JSON.stringify([{photo:1,text:"DEWALT DCD776"},{photo:2,text:"DEWALT DCB181"}]),null);assert.equal(d.result.model_number,"DCD776");assert.equal(d.result.engine_revision,"identity-v2");});
+test("conflicting label checks never confirm a model",()=>{const d=resolveFinalIdentity(p,v,"",{readable:true,brand:"DeWalt",model_number:"DCD780"});assert.equal(d.result.exact_match_status,"not_confirmed");assert.equal(d.result.model_number,"Unknown");});
+test("visual agreement without direct marking remains likely",()=>{const d=resolveFinalIdentity(p,v,"",null);assert.equal(d.result.exact_match_status,"likely");assert.equal(d.result.model_number,"DCD776");});
+test("same-photo exact evidence keeps broad object and clears mismatched details",()=>{const d=resolveFinalIdentity({...p,model:"DCD780",model_number:"DCD780",object:"DeWalt DCD780 cordless drill"},v,ocr("DEWALT DCD776"),{readable:true,brand:"DeWalt",model_number:"DCD776"});assert.equal(d.result.model_number,"DCD776");assert.match(d.result.object,/drill/);assert.match(d.result.compatibility,/not verified/);});
