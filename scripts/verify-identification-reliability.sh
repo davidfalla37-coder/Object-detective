@@ -42,3 +42,14 @@ node --test scripts/identity-ocr.test.mjs
 grep -Fq '.photo img{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;' "$app_file"
 grep -Fq 'const mainPhoto=selectedFiles[0];' "$app_file"
 grep -Fq 'id="reported-model-row"' "$app_file"
+
+# Fail before packaging if the actual bundled interface contains invalid JavaScript.
+node --input-type=module - <<'NODE'
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html = fs.readFileSync('app/src/main/assets/index-2.html', 'utf8');
+const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].filter(match => match[1].trim());
+if (!scripts.length) throw new Error('Bundled interface script missing');
+for (const match of scripts) new vm.Script(match[1]);
+console.log('Bundled interface JavaScript parses successfully');
+NODE
