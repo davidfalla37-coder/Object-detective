@@ -279,3 +279,6 @@ test("phone OCR keeps model codes across watches and earbuds and preserves photo
   assert.deepEqual(findOcrConfirmedModelCode({brand:"Casio",model_number:"GA-2000"},null,formatExtractedEvidence(raw)),{brand:"Casio",code:"GA-2000"});
   assert.deepEqual(findOcrConfirmedModelCode({brand:"Samsung",model_number:"SM-R630"},null,formatExtractedEvidence(raw)),{brand:"Samsung",code:"SM-R630"});
 });
+
+test("same-photo evidence returns the maker actually matching the code",()=>{assert.deepEqual(findOcrConfirmedModelCode({brand:"Other",model_number:"DCD776"},{brand:"DeWalt"},formatExtractedEvidence([{photoIndex:0,text:"DEWALT DCD776 TYPE 20"}])),{brand:"DeWalt",code:"DCD776"});});
+test("separate accessory alone cannot become the model",()=>{assert.equal(findOcrConfirmedModelCode({brand:"DeWalt",model_number:"DCB181",exact_match_evidence:"Battery model DCB181."},null,formatExtractedEvidence([{photoIndex:0,text:"DEWALT DCB181"}])),null);});

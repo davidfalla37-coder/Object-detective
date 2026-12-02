@@ -53,3 +53,7 @@ if (!scripts.length) throw new Error('Bundled interface script missing');
 for (const match of scripts) new vm.Script(match[1]);
 console.log('Bundled interface JavaScript parses successfully');
 NODE
+
+node --test scripts/valuation-range.test.mjs
+grep -Fq 'function fitMainPhoto()' "$app_file"
+grep -Fq 'const detailCrops=ocrInputs.filter' "$app_file"

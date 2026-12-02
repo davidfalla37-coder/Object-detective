@@ -190,7 +190,7 @@ export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
     if (confirmedMain.length === 1) {
       const code = confirmedMain[0];
       return {
-        brand: brandClaims.find(claim => normalizedBrands.includes(normalizeManufacturer(claim))) ?? normalizedBrands[0],
+        brand: brandClaims.find(claim => [...groups.values()].some(text => normalizeId(text).includes(normalizeManufacturer(claim)) && normalizeId(text).includes(normalizeId(code)))) ?? normalizedBrands[0],
         code,
       };
     }
@@ -205,7 +205,7 @@ export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
     primary?.exact_match_evidence, primary?.identifying_clues,
     verification?.evidence, ...rows.map(row => row.text),
   ].filter(known).join(" ");
-  const candidates = [...new Set(extractCodes(candidateText))];
+  const candidates = [...new Set(extractCodes(candidateText))].filter(code => !accessoryIds.has(normalizeId(code)));
   const matches = [];
   for (const [photo, text] of groups) {
     const normalizedPhoto = normalizeId(text);

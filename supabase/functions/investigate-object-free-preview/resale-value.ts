@@ -8,21 +8,7 @@ export interface VerificationValuationIdentity extends ValuationIdentity {
   verdict: "agree" | "partial" | "disagree" | "insufficient";
 }
 
-interface GbpRange { low: number; high: number; }
-
-function isKnownText(value: string): boolean {
-  const normalized = value.trim().toLowerCase();
-  return normalized.length > 0 && normalized !== "unknown" && normalized !== "unknown (gbp)";
-}
-
-function parseGbpRange(value: string): GbpRange | null {
-  if (!isKnownText(value) || !value.includes("£")) return null;
-  const amounts = [...value.matchAll(/£\s*([\d,]+(?:\.\d{1,2})?)/g)]
-    .map((match) => Number(match[1].replace(/,/g, "")))
-    .filter((amount) => Number.isFinite(amount) && amount >= 0 && amount <= 10_000_000);
-  if (amounts.length === 0) return null;
-  return { low: Math.min(...amounts), high: Math.max(...amounts) };
-}
+import { parseGbpRange, combineGbpRanges } from "./valuation-range.mjs";
 
 /**
  * Shows a used-value range only when the independent identity checks agree,
@@ -51,35 +37,13 @@ export function reconcileSecondhandValue(
     return unknown("Neither identification pass produced a usable GBP range.");
   }
 
-  let baseLow: number;
-  let baseHigh: number;
-  let rangeBasis: string;
-  if (first && second) {
-    const overlapLow = Math.max(first.low, second.low);
-    const overlapHigh = Math.min(first.high, second.high);
-    if (overlapLow <= overlapHigh) {
-      baseLow = overlapLow;
-      baseHigh = overlapHigh;
-      rangeBasis = "The independent estimates overlapped.";
-    } else {
-      baseLow = Math.min(first.low, second.low);
-      baseHigh = Math.max(first.high, second.high);
-      rangeBasis = "The estimates differed, so the displayed range covers both.";
-    }
-  } else {
-    const only = first ?? second!;
-    baseLow = only.low * 0.65;
-    baseHigh = only.high * 1.35;
-    rangeBasis = "Only one check supplied a usable estimate, so the range has been widened.";
-  }
-
-  const uncertainIdentity = brandConflict || verification.verdict === "partial";
-  const margin = uncertainIdentity ? 0.82 : 0.9;
-  const low = Math.max(0, Math.floor(baseLow * margin));
-  const high = Math.ceil(baseHigh / margin);
+  const range=combineGbpRanges(first,second,verification.verdict==="partial");
+  if(!range) return unknown("The AI price estimates are too different or too broad to give a useful range. Check recent UK completed sales for the same model and condition.");
+  const {low,high}=range;
+  const rangeBasis="The two AI estimates overlap.";
   const estimate = "£" + low + "–£" + high;
-  const exactModelConfirmed = primary.exact_match_status !== "not_confirmed" &&
-    verification.exact_match_status !== "not_confirmed";
+  const exactModelConfirmed = primary.exact_match_status === "exact" &&
+    verification.exact_match_status === "exact";
   const identityNote = exactModelConfirmed
     ? "The exact model is supported by both identification passes."
     : "This is a broad-category estimate; the exact model or brand is not confirmed.";
