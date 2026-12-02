@@ -915,6 +915,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const manufacturerEvidence = readable ? null : await inspectManufacturerMark(analysisImages, ocrEvidence);
     const decision = resolveFinalIdentity(primaryResult, verification, ocrEvidence, manufacturerEvidence);
     const result = decision.result;
+    reconcileStrapMaterial(result, primaryResult.object);
     const brandConflict = Boolean(verification && knownText(primaryResult.brand) && knownText(verification.brand) && manufacturersConflict(primaryResult.brand, verification.brand));
     const mismatchedModel = Boolean(verification && hasConflictingModelIdentifiers(
       [primaryResult.model, primaryResult.model_number].filter(knownText).join(" "),

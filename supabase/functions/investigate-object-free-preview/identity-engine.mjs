@@ -61,7 +61,9 @@ function cleanTitle(primary,verification,mark,identity) {
 }
 export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
   const verdict=compareObjectTypes(primary,verification);
+  const looseOcr=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
   const ocr=strictOcrIdentity(primary,verification,ocrEvidence);
+  const disputedOcr=!!looseOcr&&!ocr;
   const visual=findAgreedVisualModelCode(primary,verification);
   const printed=mark?.readable&&known(mark.brand)&&known(mark.model_number)?{brand:mark.brand,code:mark.model_number}:null;
   let identity=null,source="",exact=false;
@@ -71,7 +73,7 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
     const corroborates=visual&&sameMaker(visual.brand,printed.brand)&&same(visual.code,printed.code);
     const contradicts=visual&&(!sameMaker(visual.brand,printed.brand)||!same(visual.code,printed.code));
     if(contradicts){identity=null;source="conflicting label readings";}
-    else exact=!!corroborates&&verdict==="agree";
+    else exact=!!corroborates&&verdict==="agree"&&!disputedOcr;
   }else if(visual&&verdict==="agree"){identity=visual;source="agreeing visual label readings";}
   const sharedBrand=sameMaker(primary?.brand,verification?.brand)?primary.brand:"";
   const brand=identity?.brand||(mark?.readable&&known(mark.brand)?mark.brand:sharedBrand)||"Unknown";
@@ -95,10 +97,12 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
     out.compatibility="Specific compatibility is not verified; check the manufacturer specification before purchase or fitting.";
     out.age_era_estimate="Unknown";out.part_number="";out.compatible_vehicles="";out.fitment_notes="";out.common_failures="";out.fitting_difficulty="";
   }
+  if(identity&&!modelAgreesWithPrimary){out.purpose="Use depends on the confirmed item type and manufacturer instructions.";out.completeness_check="Check the photographed components against the manufacturer specification.";out.buyer_seller_check="Verify the printed model identifier and condition before buying or selling.";}
   if(verdict==="disagree"){
     out.purpose="Object type needs further confirmation.";
     out.warning="The visual checks disagree about the type of object. Do not rely on model-specific details.";
   }else out.warning=known(primary.warning)?primary.warning:"";
+  if(disputedOcr&&!exact)out.exact_match_evidence+=" The OCR text contains an ambiguous or nonmatching identifier.";
   out.next_photo=exact?"No additional photo needed for the printed model identifier.":identity?"Verify the candidate model against the manufacturer's label or manual.":"Check the main item's maker and model label, rather than accessory or serial numbers.";
   out.identifying_clues=out.exact_match_evidence;out.case_file_summary=out.object+". "+out.exact_match_evidence;out.explanation=out.exact_match_evidence;
   return {result:out,verdict,modelPriceSupported:!!(exact&&modelAgreesWithPrimary&&modelAgreesWithVerifier)};

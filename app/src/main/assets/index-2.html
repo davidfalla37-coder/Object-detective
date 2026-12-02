@@ -616,10 +616,10 @@ cameraFile.onchange=()=>addSelectedFiles(cameraFile.files);
 galleryFile.onchange=()=>addSelectedFiles(galleryFile.files);
 
 async function addSelectedFiles(fileList){
-  cancelInvestigation();
-  const generation=investigationGeneration;
   const incoming=Array.from(fileList||[]).slice(0,5-selectedFiles.length);
   if(!incoming.length)return;
+  cancelInvestigation();statusBox.classList.add('hidden');
+  const generation=investigationGeneration;
   takePhoto.disabled=true;
   chooseGallery.disabled=true;
   identify.disabled=true;
@@ -1094,10 +1094,12 @@ function applyCorrection(data,correction){
   const corrected={...data};
   const brand=(correction.brand||'').trim();
   const typedObject=(correction.object||'').trim();
-  const existingObject=(corrected.object||'item').replace(/^(Nothing|SoundPEATS|Soundpeats|Sony|Samsung|Apple|Bose)\s+/i,'');
+  const priorBrand=String(corrected.brand||'').trim(),priorObject=String(corrected.object||'item');
+  const existingObject=priorBrand&&priorObject.toLowerCase().startsWith(priorBrand.toLowerCase()+' ')?priorObject.slice(priorBrand.length).trim():priorObject;
   corrected.brand=brand||corrected.brand||'Unknown';
   corrected.object=typedObject||[brand,existingObject].filter(Boolean).join(' ');
-  corrected.model='Unknown';corrected.model_number='Unknown';corrected.variant='Unknown';
+  corrected.manufacturer=corrected.brand;
+  corrected.model='Unknown';corrected.model_number='Unknown';corrected.variant='Unknown';corrected.reported_model_code='';corrected.value_reasoning='A manual correction requires a fresh valuation.';corrected.compatibility='Compatibility is unverified after this correction.';corrected.user_confirmed_result=false;
   corrected.exact_match_status='not_confirmed';corrected.exact_match_confidence=0;
   corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
   corrected.value_estimate='Unconfirmed';
