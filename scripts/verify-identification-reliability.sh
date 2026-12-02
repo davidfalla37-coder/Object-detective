@@ -16,7 +16,7 @@ grep -Fq 'Cautious broad-category UK second-hand estimate:' "$preview_file"
 grep -Fq 'Specific compatibility cannot be confirmed because the exact model is unconfirmed.' "$preview_file"
 grep -Fq 'Exact-model and compatibility claims are withheld' "$preview_file"
 grep -Fq 'applyAgreedVisualModelCode' "$preview_file"
-test "$(grep -Fc 'return jsonResponse(refineSpecificPowerToolType(applyAgreedVisualModelCode(' "$preview_file")" -eq 2
+test "$(grep -Fc 'return jsonResponse(finalizeIdentityPresentation(refineSpecificPowerToolType(applyAgreedVisualModelCode(' "$preview_file")" -eq 2
 
 
 # A saved correction must match the complete selected photo set, not just its first image.
@@ -37,3 +37,8 @@ grep -Fq 'id="clear-confirmed-results"' "$app_file"
 
 # Exercise same-photo OCR reconciliation, including separate full-frame/crop segments.
 node --test scripts/identity-ocr.test.mjs
+
+# Guard against main-photo clipping and unverified model display regressions.
+grep -Fq '.photo img{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;' "$app_file"
+grep -Fq 'const mainPhoto=selectedFiles[0];' "$app_file"
+grep -Fq 'id="reported-model-row"' "$app_file"

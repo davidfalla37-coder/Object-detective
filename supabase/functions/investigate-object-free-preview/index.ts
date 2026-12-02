@@ -1,7 +1,7 @@
 import { applyBrandConflictFallback } from "./identity-conflict.ts";
 import { hasConflictingModelIdentifiers, manufacturersConflict, normalizeManufacturerName } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
-import { applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
+import { applyAgreedVisualModelCode, applyDirectModelMarkIdentity, finalizeIdentityPresentation, findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -219,14 +219,14 @@ function normalizeResult(value: unknown): InvestigationResult {
     confidenceBooster !== "Unknown" ? `Confidence booster: ${confidenceBooster}` : "",
   ].filter(Boolean).join(" ");
 
-  const enhancedExplanation = [combinedExplanation, extraInvestigation].filter(Boolean).join(" ");
+  const enhancedExplanation = baseExplanation !== "Unknown" ? baseExplanation : combinedExplanation;
 
   return {
     object: specificObject,
     category: text("category"),
     purpose: text("purpose"),
     value_estimate: text("value_estimate"),
-    condition: combinedCondition,
+    condition: baseCondition,
     condition_grade: conditionGrade,
     confidence,
     explanation: enhancedExplanation,
@@ -626,9 +626,7 @@ function reconcileVerification(
     const verifiedCondition = sanitizeConditionLanguage(verification.condition);
     const verifiedConditionEvidence = sanitizeConditionLanguage(verification.condition_evidence);
     result.condition_evidence = verifiedConditionEvidence;
-    result.condition = verifiedConditionEvidence !== "Unknown" && verifiedConditionEvidence !== ""
-      ? `${verifiedCondition} — Visible evidence: ${verifiedConditionEvidence}`
-      : verifiedCondition;
+    result.condition = verifiedCondition;
     result.condition_grade = verification.condition_grade;
   }
 
@@ -772,7 +770,8 @@ function reconcileVerification(
     result.model = markModel;
     result.model_number = manufacturerEvidence!.model_number;
     result.variant = "Unknown";
-    result.object = `${explicitReadableBrand} ${markModel}`;
+    // Keep the complete object type for the final marking reconciliation.
+    result.object = primary.object;
     result.exact_match_status = "exact";
     result.exact_match_confidence = Math.max(result.exact_match_confidence, 0.88);
     result.exact_match_evidence = manufacturerEvidence!.evidence;
@@ -1363,6 +1362,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "Do not use exact-model uncertainty to depress general object confidence. A clear manufacturer-specific mark supports the broad object and brand even when the exact model is unknown; reserve exact_match_confidence for model-level certainty.",
                 "BRAND AND MODEL EVIDENCE FOR EVERY CATEGORY: Inspect all supplied angles, opened cases, undersides, labels, packaging that clearly belongs to the photographed item, embossed words and logos. Readable maker text on matching packaging supports the brand and broad product type even if the device mark is faint. A readable brand alone is not an exact model match: leave model and model_number Unknown, keep exact_match_status not_confirmed, and explain which identifier is missing. If neither the item nor matching packaging has readable brand text, do not guess; request a close-up. A box reading 'Samsung Wireless Earbuds' supports Samsung wireless earbuds with charging case, but not a specific Galaxy Buds model without model evidence.",
                 "Use visible evidence only; do not invent details.",
+                "Keep object to the make, readable product model and specific item type. Purpose: one short practical sentence, not a generic mechanical explanation. Condition: one concise sentence about visible wear and untested functionality; put supporting evidence separately. Quote the main-item model/reference and type or revision separately from battery, charger, serial, and component markings. Do not request another label photo when the same clearly readable identifier is already supported.",
                 "Read visible logos and embossed words in every orientation, including upside down or rotated; do not replace an uncertain wordmark with a visually similar brand. Never identify a manufacturer from a faint/ambiguous logo or from design resemblance alone. Clearly readable text on packaging that visibly belongs to the photographed item can establish its maker, even if the item logo is faint; do not use the box to infer an exact model unless a model identifier is readable. If neither the item nor matching packaging provides readable brand evidence, set brand to Unknown.",
                 "Distinguish electrical socket contact patterns from vents, refill wells, bottle ports, or other openings. A wall-plug fragrance warmer with refill wells is an air-freshener device, not a multi-socket power adapter; multiple refill openings are not electrical outlets. A clearly embossed Febreze logo must not be misread as Forza.",
                 "Estimate the current UK SECOND-HAND resale value for the photographed item AS SHOWN, not the new retail or replacement price. Start from a realistic used-market level for the identified model, then adjust downward for visible wear, damage, missing parts, missing accessories or packaging, age, uncertainty, and unverified working condition. Never assume an item is fully tested or working unless the photographs provide evidence. A Fair-condition or visibly heavily worn item should receive a materially lower range than a clean tested used example; Poor, damaged or incomplete items should be lower again. For a mixed-brand or incomplete bundle, value the photographed bundle as one used private-sale item; do not add the new replacement prices of its components. Do not award a branded-component premium when the exact model is unconfirmed. If there is heavy visible wear or working status is unverified, use the lower end of a realistic used range and describe functionality as untested. Never use a new-retail price range as the second-hand estimate. The value_estimate field must always use British pounds sterling (GBP) with the £ symbol and should be a cautious realistic range. You do not have a live marketplace feed or completed-sale records in this request, so never claim the estimate was checked against sold listings. If the exact model is uncertain but the broad item type and visible condition are clear, give a cautious approximate UK private-sale range; return “Unknown (GBP)” only when the item type itself is too unclear or a range would be speculative.",
@@ -1546,7 +1546,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         ),
         ocrEvidence, verification, manufacturerEvidence,
       );
-      return jsonResponse(refineSpecificPowerToolType(applyAgreedVisualModelCode(
+      return jsonResponse(finalizeIdentityPresentation(refineSpecificPowerToolType(applyAgreedVisualModelCode(
         applyDirectModelMarkIdentity(
           applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence),
           manufacturerEvidence,
@@ -1554,7 +1554,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         primaryResult,
         verification,
         manufacturerEvidence,
-      )));
+      )), primaryResult, verification));
     }
     const hasReadableModelInOcr = findOcrConfirmedModelCode(primaryResult, null, ocrEvidence);
     const manufacturerEvidence = primaryResult.exact_match_status === "not_confirmed" && !hasReadableModelInOcr
@@ -1563,7 +1563,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const guarded = applyVerifiedModelCode(guardConflictingModelClaims(
       conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, manufacturerEvidence,
     ), ocrEvidence, null, manufacturerEvidence);
-    return jsonResponse(refineSpecificPowerToolType(applyAgreedVisualModelCode(
+    return jsonResponse(finalizeIdentityPresentation(refineSpecificPowerToolType(applyAgreedVisualModelCode(
       applyDirectModelMarkIdentity(
         applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence),
         manufacturerEvidence,
@@ -1571,7 +1571,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       primaryResult,
       null,
       manufacturerEvidence,
-    )));
+    )), primaryResult, null));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");

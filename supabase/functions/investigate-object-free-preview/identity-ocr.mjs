@@ -242,12 +242,12 @@ export function findAgreedVisualModelCode(primary, verification) {
   const codePattern = /\b(?:[A-Z]{1,8}\s*[-/]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/]\s*[A-Z0-9]{1,10})?|(?=[A-Z0-9]{4,16}\b)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z]{1,8}\d[A-Z0-9]*)\b/gi;
   const mainObjectPattern = /\b(?:drill|driver|saw|hammer|grinder|sander|tool|watch|camera|phone|laptop|tablet|remote|vehicle|car|motorcycle|radio|headphones?|earbuds?|machine|appliance|device|main (?:product|item))\b/i;
   const accessoryPattern = /\b(?:battery(?:\s+pack)?|charger|charging case|case|accessory|replacement part|spare part)\b/i;
-  const splitComponents = /[.!?;\n]+|,\s*(?:and\s+)?(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)|\s+and\s+(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)/i;
+  const splitComponents = /[.!?;\n]+|(?:,\s*|\s+(?:and|with|while)\s+)(?:and\s+)?(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)/i;
   const extractMainCodes = texts => {
     const codes = new Map();
     for (const text of texts) {
       for (const clause of String(text ?? "").split(splitComponents)) {
-        if (!mainObjectPattern.test(clause) || accessoryPattern.test(clause)) continue;
+        if ((!mainObjectPattern.test(clause) && !/\b(?:main|product|manufacturer|body|identification|rating)\s+(?:label|plate|marking)\b/i.test(clause)) || accessoryPattern.test(clause)) continue;
         for (const match of clause.matchAll(codePattern)) {
           const code = match[0].replace(/\s+/g, "").replace(/[—–]/g, "-").toUpperCase();
           if (/^(?:TYPE|MODEL|SERIAL|LOT|REV|VOLT|WATT|MAH|AH)\d/i.test(code)) continue;
@@ -297,4 +297,34 @@ export function applyAgreedVisualModelCode(result, primary, verification, manufa
     ].filter(value => typeof value === "string" && value.trim()).join(" "),
   };
   return applyDirectModelMarkIdentity(result, mark);
+}
+
+// Present evidence without promoting a single unverified visual reading to an exact match.
+export function finalizeIdentityPresentation(result, primary, verification) {
+  const known = v => typeof v === "string" && v.trim() && !/^unknown(?:\s*\([^)]*\))?$/i.test(v.trim());
+  const norm = v => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const output = {...result};
+  const labelCode = /\b(?:label|plate|marking|sticker)\b[^.!?;]{0,55}?\b(?:reads?|states?|shows?|says?|printed|marked|lists?)\b\s*[:'’"“]?\s*([A-Z][A-Z0-9 .&-]{1,30}?)\s+([A-Z]{1,8}[- ]?\d[A-Z0-9-]{1,15})\b/gi;
+  if (output.exact_match_status !== "exact") {
+    const candidates = new Map();
+    for (const source of [primary?.exact_match_evidence, primary?.identifying_clues, primary?.case_file_summary, verification?.evidence]) {
+      for (const m of String(source ?? "").matchAll(labelCode)) {
+        const maker = norm(m[1]), code = m[2].toUpperCase();
+        if (!known(output.brand) || maker !== norm(output.brand)) continue;
+        const preceding = String(source).slice(Math.max(0,m.index-45),m.index);
+        if (/\b(?:battery|charger|charging case|accessory|serial)\s*$/i.test(preceding)) continue;
+        candidates.set(norm(code),code);
+      }
+    }
+    if (candidates.size === 1) {
+      const [id,code] = [...candidates][0];
+      const structured = [primary?.model_number, verification?.model_number, output.model_number].filter(known);
+      if (structured.every(v => norm(v) === id)) output.reported_model_code = code;
+    }
+  }
+  output.condition = String(output.condition ?? "Unknown").split(" — Visible evidence: ")[0];
+  // Final status and evidence are displayed separately; don't carry stale
+  // pre-reconciliation confidence claims or duplicate the case-file summary.
+  output.explanation = known(output.exact_match_evidence) ? output.exact_match_evidence : "";
+  return output;
 }

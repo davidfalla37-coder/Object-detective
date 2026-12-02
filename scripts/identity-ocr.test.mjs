@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findAgreedVisualModelCode, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
+import { finalizeIdentityPresentation, applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findAgreedVisualModelCode, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
@@ -242,4 +242,25 @@ test("does not promote a battery-only code as the drill model", () => {
     evidence: "The battery label shows DCB181.",
   };
   assert.equal(findAgreedVisualModelCode(primary, verification), null);
+});
+
+
+test("retains a reported main-item label without inflating exact confidence", () => {
+  const primary = {brand:"DeWalt", model_number:"Unknown", exact_match_evidence:"The label on the side of the drill clearly states DEWALT DCD776 TYPE 20."};
+  const result = finalizeIdentityPresentation({object:"DeWalt cordless drill",brand:"DeWalt",model_number:"Unknown",exact_match_status:"not_confirmed",exact_match_confidence:0.74,condition:"Used — Visible evidence: used",exact_match_evidence:primary.exact_match_evidence,explanation:"Repeated old explanation"},primary,null);
+  assert.equal(result.reported_model_code,"DCD776");
+  assert.equal(result.exact_match_status,"not_confirmed");
+  assert.equal(result.exact_match_confidence,0.74);
+  assert.equal(result.condition,"Used");
+  assert.equal(result.explanation,primary.exact_match_evidence);
+});
+test("does not offer a conflicting reported model", () => {
+  const result = finalizeIdentityPresentation({brand:"DeWalt",model_number:"Unknown",exact_match_status:"not_confirmed"},
+    {model_number:"DCD780",exact_match_evidence:"The label reads DEWALT DCD776."},null);
+  assert.equal(result.reported_model_code,undefined);
+});
+test("independent model evidence survives a with-battery clause", () => {
+  const primary={brand:"DeWalt",exact_match_evidence:"Drill label reads DCD776 with battery model DCB181."};
+  const verification={brand:"DEWALT",evidence:"Drill label reads DCD776 with battery model DCB181."};
+  assert.deepEqual(findAgreedVisualModelCode(primary,verification),{brand:"DeWalt",code:"DCD776"});
 });
