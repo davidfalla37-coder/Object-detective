@@ -706,9 +706,10 @@ identify.onclick=async()=>{
       document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
       return;
     }
+    const decoded=await Promise.all(files.map(loadImage));
     const [images,ocrInputs]=await Promise.all([
-      buildInvestigationImages(files,1800,.86),
-      buildOcrInputs(files)
+      buildInvestigationImages(decoded,1800,.86),
+      buildOcrInputs(decoded)
     ]);
     const detailCrops=ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image);
     const extractedEvidence=await extractOnDeviceText(ocrInputs);
@@ -773,7 +774,7 @@ function loadImage(input){
 
 async function buildInvestigationImages(inputs,maxSide,quality){
   return Promise.all(inputs.map(async input=>{
-    const image=await loadImage(input);
+    const image=input instanceof HTMLImageElement?input:await loadImage(input);
     const scale=Math.min(1,maxSide/Math.max(image.width,image.height));
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(image.width*scale));
@@ -784,7 +785,7 @@ async function buildInvestigationImages(inputs,maxSide,quality){
 }
 async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
   return Promise.all(inputs.flatMap(async (input,photoIndex)=>{
-    const image=await loadImage(input);
+    const image=input instanceof HTMLImageElement?input:await loadImage(input);
     const scale=Math.min(1,1800/Math.max(image.width,image.height));
     const width=Math.max(1,Math.round(image.width*scale));
     const height=Math.max(1,Math.round(image.height*scale));
