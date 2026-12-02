@@ -15,6 +15,9 @@ preview_file="supabase/functions/investigate-object-free-preview/index.ts"
 grep -Fq 'Cautious broad-category UK second-hand estimate:' "$preview_file"
 grep -Fq 'Specific compatibility cannot be confirmed because the exact model is unconfirmed.' "$preview_file"
 grep -Fq 'Exact-model and compatibility claims are withheld' "$preview_file"
+grep -Fq 'applyAgreedVisualModelCode' "$preview_file"
+test "$(grep -Fc 'return jsonResponse(refineSpecificPowerToolType(applyAgreedVisualModelCode(' "$preview_file")" -eq 2
+
 
 # A saved correction must match the complete selected photo set, not just its first image.
 app_file="app/src/main/assets/index-2.html"

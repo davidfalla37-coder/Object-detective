@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
+import { applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findAgreedVisualModelCode, findOcrConfirmedModelCode, normalizeManufacturerMarkEvidence } from "../supabase/functions/investigate-object-free-preview/identity-ocr.mjs";
 
 const primary = { brand: "Casio", model: "Unknown", model_number: "5590", exact_match_evidence: "CASIO GA-2000 5590" };
 
@@ -177,4 +177,69 @@ test("confirms the drill model while excluding the attached battery model code",
     brand: "DeWalt",
     code: "DCD776",
   });
+});
+
+
+test("agrees on the drill model from independent visual evidence and keeps the battery code separate", () => {
+  const primary = {
+    brand: "DeWalt",
+    object: "DeWalt cordless drill with rechargeable battery",
+    category: "power tool",
+    model: "Unknown",
+    model_number: "Unknown",
+    exact_match_evidence: "Visible label on the drill showing model DCD776 and 18V XR branding; battery pack labeled DCB181, 18V 1.5Ah.",
+    identifying_clues: "The drill model code DCD776 is on the drill body; the battery model DCB181 is on the battery pack.",
+  };
+  const verification = {
+    brand: "DEWALT",
+    model: "Unknown",
+    model_number: "Unknown",
+    evidence: "Drill model code DCD776 and battery model DCB181 are visible on separate close-up labels.",
+  };
+  assert.deepEqual(findAgreedVisualModelCode(primary, verification), { brand: "DeWalt", code: "DCD776" });
+  const result = applyAgreedVisualModelCode({
+    object: "DeWalt cordless drill with rechargeable battery",
+    category: "power tool",
+    purpose: "To drill holes and drive screws.",
+    brand: "DeWalt",
+    model: "Unknown",
+    model_number: "Unknown",
+    variant: "Unknown",
+    confidence: 0.9,
+    exact_match_confidence: 0.7,
+    exact_match_status: "not_confirmed",
+    exact_match_evidence: primary.exact_match_evidence,
+    identifying_clues: primary.identifying_clues,
+    case_file_summary: "DeWalt cordless drill.",
+    explanation: "Exact model not confirmed.",
+    warning: "",
+    next_photo: "Take a label photo.",
+  }, primary, verification);
+  assert.equal(result.model_number, "DCD776");
+  assert.equal(result.exact_match_status, "exact");
+  assert.match(result.object, /DCD776/);
+});
+
+test("does not promote conflicting model codes from the two visual checks", () => {
+  const primary = {
+    brand: "DeWalt",
+    exact_match_evidence: "Visible model label on the drill reads DCD776.",
+  };
+  const verification = {
+    brand: "DeWalt",
+    evidence: "The drill model label reads DCD780.",
+  };
+  assert.equal(findAgreedVisualModelCode(primary, verification), null);
+});
+
+test("does not promote a battery-only code as the drill model", () => {
+  const primary = {
+    brand: "DeWalt",
+    exact_match_evidence: "The battery pack label shows DCB181.",
+  };
+  const verification = {
+    brand: "DeWalt",
+    evidence: "The battery label shows DCB181.",
+  };
+  assert.equal(findAgreedVisualModelCode(primary, verification), null);
 });

@@ -225,3 +225,76 @@ export function findOcrConfirmedModelCode(primary, verification, ocrEvidence) {
     code,
   };
 }
+
+
+export function findAgreedVisualModelCode(primary, verification) {
+  const known = value => typeof value === "string" && value.trim() !== "" &&
+    !/^unknown(?:\s*\([^)]*\))?$/i.test(value.trim());
+  const normalizeId = value => String(value ?? "").normalize("NFKC")
+    .replace(/[‐‑‒–—−]/g, "-").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizeBrand = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const primaryBrand = known(primary?.brand) ? primary.brand.trim() : "";
+  const verificationBrand = known(verification?.brand) ? verification.brand.trim() : "";
+  if (!primaryBrand || !verificationBrand || normalizeBrand(primaryBrand) !== normalizeBrand(verificationBrand)) {
+    return null;
+  }
+
+  const codePattern = /\b(?:[A-Z]{1,8}\s*[-/]\s*[A-Z0-9]{0,10}\d[A-Z0-9]*(?:\s*[-/]\s*[A-Z0-9]{1,10})?|(?=[A-Z0-9]{4,16}\b)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z]{1,8}\d[A-Z0-9]*)\b/gi;
+  const mainObjectPattern = /\b(?:drill|driver|saw|hammer|grinder|sander|tool|watch|camera|phone|laptop|tablet|remote|vehicle|car|motorcycle|radio|headphones?|earbuds?|machine|appliance|device|main (?:product|item))\b/i;
+  const accessoryPattern = /\b(?:battery(?:\s+pack)?|charger|charging case|case|accessory|replacement part|spare part)\b/i;
+  const splitComponents = /[.!?;\n]+|,\s*(?:and\s+)?(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)|\s+and\s+(?=(?:the\s+)?(?:battery|charger|charging case|case|accessory|replacement|spare part)\b)/i;
+  const extractMainCodes = texts => {
+    const codes = new Map();
+    for (const text of texts) {
+      for (const clause of String(text ?? "").split(splitComponents)) {
+        if (!mainObjectPattern.test(clause) || accessoryPattern.test(clause)) continue;
+        for (const match of clause.matchAll(codePattern)) {
+          const code = match[0].replace(/\s+/g, "").replace(/[—–]/g, "-").toUpperCase();
+          if (/^(?:TYPE|MODEL|SERIAL|LOT|REV|VOLT|WATT|MAH|AH)\d/i.test(code)) continue;
+          codes.set(normalizeId(code), code);
+        }
+      }
+    }
+    return codes;
+  };
+
+  const primaryCodes = extractMainCodes([
+    primary?.exact_match_evidence, primary?.identifying_clues, primary?.case_file_summary,
+  ].filter(known));
+  const verificationCodes = extractMainCodes([
+    verification?.evidence,
+  ].filter(known));
+  if (primaryCodes.size !== 1 || verificationCodes.size !== 1) return null;
+  const [[primaryId, primaryCode]] = primaryCodes;
+  const [[verificationId]] = verificationCodes;
+  if (primaryId !== verificationId) return null;
+  return { brand: primaryBrand, code: primaryCode };
+}
+
+export function applyAgreedVisualModelCode(result, primary, verification, manufacturerEvidence = null) {
+  const agreed = findAgreedVisualModelCode(primary, verification);
+  if (!agreed) return result;
+  const known = value => typeof value === "string" && value.trim() !== "" &&
+    !/^unknown(?:\s*\([^)]*\))?$/i.test(value.trim());
+  const normalize = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (manufacturerEvidence?.readable) {
+    if (known(manufacturerEvidence.brand) && normalize(manufacturerEvidence.brand) !== normalize(agreed.brand)) return result;
+    if (known(manufacturerEvidence.model_number) && normalize(manufacturerEvidence.model_number) !== normalize(agreed.code)) return result;
+    if (manufacturerEvidence.model_readable && known(manufacturerEvidence.model) &&
+        normalize(manufacturerEvidence.model) !== normalize(agreed.code)) return result;
+  }
+  const mark = {
+    ...(manufacturerEvidence ?? {}),
+    readable: true,
+    brand: agreed.brand,
+    model_readable: false,
+    model: "Unknown",
+    model_number: agreed.code,
+    evidence: [
+      manufacturerEvidence?.evidence,
+      "Independent visual checks agree on main-item model code " + agreed.code +
+        "; attached-component codes are kept separate.",
+    ].filter(value => typeof value === "string" && value.trim()).join(" "),
+  };
+  return applyDirectModelMarkIdentity(result, mark);
+}

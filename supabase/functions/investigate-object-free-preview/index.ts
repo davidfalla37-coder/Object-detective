@@ -1,7 +1,7 @@
 import { applyBrandConflictFallback } from "./identity-conflict.ts";
 import { hasConflictingModelIdentifiers, manufacturersConflict, normalizeManufacturerName } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
-import { applyDirectModelMarkIdentity, findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
+import { applyAgreedVisualModelCode, applyDirectModelMarkIdentity, findOcrConfirmedModelCode as findOcrConfirmedModelCodeByPhoto, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1546,8 +1546,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
         ),
         ocrEvidence, verification, manufacturerEvidence,
       );
-      return jsonResponse(refineSpecificPowerToolType(applyDirectModelMarkIdentity(
-        applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence),
+      return jsonResponse(refineSpecificPowerToolType(applyAgreedVisualModelCode(
+        applyDirectModelMarkIdentity(
+          applyOcrConfirmedModelIdentity(reconciled, primaryResult, verification, ocrEvidence),
+          manufacturerEvidence,
+        ),
+        primaryResult,
+        verification,
         manufacturerEvidence,
       )));
     }
@@ -1558,8 +1563,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const guarded = applyVerifiedModelCode(guardConflictingModelClaims(
       conservativeFallback(primaryResult), primaryResult, null, ocrEvidence, manufacturerEvidence,
     ), ocrEvidence, null, manufacturerEvidence);
-    return jsonResponse(refineSpecificPowerToolType(applyDirectModelMarkIdentity(
-      applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence),
+    return jsonResponse(refineSpecificPowerToolType(applyAgreedVisualModelCode(
+      applyDirectModelMarkIdentity(
+        applyOcrConfirmedModelIdentity(guarded, primaryResult, null, ocrEvidence),
+        manufacturerEvidence,
+      ),
+      primaryResult,
+      null,
       manufacturerEvidence,
     )));
   } catch (error) {
