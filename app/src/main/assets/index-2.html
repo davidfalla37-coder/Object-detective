@@ -700,7 +700,7 @@ identify.onclick=async()=>{
     const photoKey=await fingerprintFiles(files);
     if(generation!==investigationGeneration)return;
     const savedResults=readConfirmedResults();
-    if(photoKey&&savedResults[photoKey]?.engine_revision==="identity-v2"){
+    if(photoKey&&savedResults[photoKey]?.engine_revision==="identity-v3"){
       const locked={...savedResults[photoKey],photo_set_key:photoKey,user_confirmed_result:true};
       render(locked,false);
       document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
@@ -718,7 +718,7 @@ identify.onclick=async()=>{
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
     if(generation!==investigationGeneration)return;
-    if(data.engine_revision!=="identity-v2")throw new Error("The updated preview identification service is not available.");
+    if(data.engine_revision!=="identity-v3")throw new Error("The updated preview identification service is not available.");
     const corrections=readPhotoCorrections();
     const savedCorrection=photoKey?corrections[photoKey]:null;
     const resultData=savedCorrection?applyCorrection(data,savedCorrection):data;
