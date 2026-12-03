@@ -69,7 +69,8 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
   const ocr=strictOcrIdentity(primary,verification,ocrEvidence);
   const disputedOcr=!!looseOcr&&!ocr;
   const visual=findAgreedVisualModelCode(primary,verification);
-  const printed=mark?.readable&&known(mark.brand)&&known(mark.model_number)?{brand:mark.brand,code:mark.model_number}:null;
+  const printedCode=known(mark?.model_number)?mark.model_number:mark?.model_readable&&known(mark?.model)?mark.model:null;
+  const printed=mark?.readable&&known(mark.brand)&&known(printedCode)?{brand:mark.brand,code:printedCode}:null;
   let identity=null,source="",exact=false;
   if(ocr){identity=ocr;source="same-photo OCR";exact=verdict!=="disagree";}
   else if(printed){
@@ -108,6 +109,6 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
   }else out.warning=known(primary.warning)?primary.warning:"";
   if(disputedOcr&&!exact)out.exact_match_evidence+=" The OCR text contains an ambiguous or nonmatching identifier.";
   out.next_photo=exact?"No additional photo needed for the printed model identifier.":identity?"Verify the candidate model against the manufacturer's label or manual.":"Check the main item's maker and model label, rather than accessory or serial numbers.";
-  out.identifying_clues=out.exact_match_evidence;out.case_file_summary=out.object+". "+out.exact_match_evidence;out.explanation=out.exact_match_evidence;
+  out.identifying_clues=[out.exact_match_evidence,verdict==="agree"&&modelAgreesWithPrimary?primary.identifying_clues:"",printed&&identity&&same(printed.code,identity.code)?mark.evidence:""].filter(known).join(" ");out.case_file_summary=out.object+". "+out.exact_match_evidence;out.explanation=out.exact_match_evidence;
   return {result:out,verdict,modelPriceSupported:!!(exact&&modelAgreesWithPrimary&&modelAgreesWithVerifier)};
 }
