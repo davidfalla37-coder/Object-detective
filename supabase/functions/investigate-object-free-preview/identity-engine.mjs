@@ -1,5 +1,5 @@
 import { findOcrConfirmedModelCode, findAgreedVisualModelCode, applyDirectModelMarkIdentity } from "./identity-ocr.mjs";
-export const ENGINE_REVISION = "identity-v2";
+export const ENGINE_REVISION = "identity-v3";
 const known = v => typeof v === "string" && !!v.trim() && !/^(?:unknown(?:\s*\([^)]*\))?|unconfirmed|n\/a)$/i.test(v.trim());
 const norm = v => String(v??"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g,"");
 const maker = v => /^(gshock|babyg|casio)$/.test(norm(v)) ? "casio" : norm(v);
@@ -47,6 +47,13 @@ export function strictOcrIdentity(primary,verification,ocrEvidence) {
   // Explicit model fields outrank incidental codes in descriptive evidence.
   const agreed=known(primary?.model_number)&&same(primary.model_number,verification?.model_number)&&sameMaker(primary.brand,verification?.brand)?{brand:primary.brand,code:primary.model_number}:null;
   if(agreed&&!excluded.has(norm(agreed.code))&&[...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code)))pair=agreed;
+  // A structured model agreed by both checks and printed alongside its maker
+  // is evidence even when the investigated object is itself a component.
+  if(!pair && agreed && [...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code))) {
+    const category=String(primary.category??"").trim().toLowerCase();
+    const componentMain=/^(?:battery(?: pack)?|charger|charging case|cradle|accessory|replacement part|spare part)s?$/.test(category);
+    if(componentMain && compareObjectTypes(primary,verification)==="agree")pair=agreed;
+  }
   if(!pair)return null;
   const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&codeOnText(t,pair.code));
   if(!relevant.length)return null;
