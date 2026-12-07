@@ -994,12 +994,13 @@ function buildShopSearchTerms(data){
     const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
     return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
   }
-  const detected=[data.brand,data.model_number,data.model,data.variant,data.object]
+  const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
+  const detected=(data.exact_match_status==='exact'&&exactCode?[data.brand,exactCode]:[data.brand,data.model,data.object])
     .map(usefulText).filter(Boolean);
   // Preserve explicit technical specifications without adding unrelated prose.
   const evidence=[data.object,data.variant,data.identifying_clues,data.exact_match_evidence].map(usefulText).join(" ");
   const specs=[...evidence.matchAll(/\b\d+(?:\.\d+)?\s*(?:mAh|Ah|kWh|Wh|kW|W|V|A|GHz|MHz|GB|TB|mm|cm)\b/gi)].map(m=>m[0].replace(/\s+/g,""));
-  const terms=[...detected,...manual,...specs];
+  const terms=[...detected,...manual,...(exactCode&&data.exact_match_status==="exact"?[]:specs)];
   if(!terms.length&&usefulText(data.category))terms.push(data.category);
   const unique=[];
   for(const term of terms){if(!unique.some(x=>x.toLowerCase()===term.toLowerCase()))unique.push(term);}
@@ -1469,7 +1470,9 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         const note=document.createElement("p");note.textContent="Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
         if(data.sourceUrl){const link=document.createElement("a");link.href=data.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}
         status.textContent="Product details retrieved.";
-      }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent="No catalogue match.";}
+      }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
+        const fallback=document.createElement("p");fallback.textContent="For photo identification, open Identify and photograph the front of the packaging and the barcode label together.";details.appendChild(fallback);
+        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
     }catch(error){details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";}
     finally{button.disabled=false;}
   });
