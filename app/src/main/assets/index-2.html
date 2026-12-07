@@ -271,7 +271,7 @@ main{
 #scanner-product-details{margin-top:10px;padding:12px;border-radius:12px;background:var(--field);border:1px solid var(--border);overflow-wrap:anywhere}
 
 
-    #result #accuracy-feedback{background:var(--field)!important;color:var(--text)!important} #result #accuracy-feedback h3,#result #accuracy-feedback p,#result #accuracy-feedback label{color:var(--text)!important}
+    #result #accuracy-feedback{color:var(--text)!important} #result #accuracy-feedback h3,#result #accuracy-feedback p,#result #accuracy-feedback label{color:var(--text)!important}
 
     .visual-reference{border-color:#39749c;background:linear-gradient(145deg,#102a45,#0b1729)}
     .visual-reference h3{margin:0 0 7px}.visual-reference-note,.visual-reference-credit,.visual-reference-feedback{font-size:13px;line-height:1.5;color:var(--muted)}
@@ -1051,7 +1051,9 @@ function render(data,saveResult=true){
   }
   document.getElementById('shops').classList.toggle('hidden',!query&&!isWholeVehicle);
   updateSellDraft(data);resetChat(data);
-  result.classList.remove('hidden');result.scrollIntoView({behavior:'smooth',block:'start'});
+  result.classList.remove('hidden');
+  if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
+  result.scrollIntoView({behavior:'auto',block:'start'});
   if(saveResult)saveInvestigation(data).catch(()=>{});
 }
 
