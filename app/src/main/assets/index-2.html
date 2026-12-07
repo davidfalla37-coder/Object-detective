@@ -281,6 +281,13 @@ main{
     .visual-reference-source{display:inline-block;margin-top:5px;color:#8cddff;font-size:13px;font-weight:750}
     .visual-reference .feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
     .visual-reference .feedback-actions button{min-height:44px;padding:10px;font-size:13px}
+
+    #result #accuracy-feedback.card{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 0;margin:16px 0 0}
+    :root[data-theme="light"] #result #accuracy-feedback.card{background:transparent}
+    #accuracy-feedback h3{font-size:16px;font-weight:700}
+    #accuracy-feedback p{font-size:13px;line-height:1.45;margin:6px 0 10px}
+    #accuracy-feedback .feedback-actions button{font-size:14px;min-height:44px;padding:10px 8px;box-shadow:none}
+    #accuracy-feedback .feedback-status:empty{display:none}
 </style>
 </head>
 <body>
