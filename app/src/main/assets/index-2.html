@@ -272,6 +272,15 @@ main{
 
 
     #result #accuracy-feedback{background:var(--field)!important;color:var(--text)!important} #result #accuracy-feedback h3,#result #accuracy-feedback p,#result #accuracy-feedback label{color:var(--text)!important}
+
+    .visual-reference{border-color:#39749c;background:linear-gradient(145deg,#102a45,#0b1729)}
+    .visual-reference h3{margin:0 0 7px}.visual-reference-note,.visual-reference-credit,.visual-reference-feedback{font-size:13px;line-height:1.5;color:var(--muted)}
+    .visual-comparison-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+    .visual-comparison-grid>div{min-width:0}.visual-comparison-grid label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:6px}
+    .visual-comparison-grid img{display:block;width:100%;height:150px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#071426}
+    .visual-reference-source{display:inline-block;margin-top:5px;color:#8cddff;font-size:13px;font-weight:750}
+    .visual-reference .feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+    .visual-reference .feedback-actions button{min-height:44px;padding:10px;font-size:13px}
 </style>
 </head>
 <body>
@@ -339,6 +348,21 @@ main{
     <p class="explain" id="confidence-note">This is an AI estimate of the broad object identification, not a verified probability. Exact model certainty is shown separately.</p>
     <div class="row"><span class="label">Exact make/model match</span><span class="value" id="exact-match">Not confirmed</span></div>
     <p class="explain" id="exact-match-evidence"></p><a id="reference-search" class="hidden" target="_blank" rel="noopener noreferrer">Find comparison photographs</a>
+    <section class="card visual-reference hidden" id="visual-reference" aria-live="polite">
+      <h3>Visual reference comparison</h3>
+      <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
+      <div class="visual-comparison-grid">
+        <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
+        <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
+      </div>
+      <p class="visual-reference-credit" id="visual-reference-credit"></p>
+      <a class="visual-reference-source" id="visual-reference-source" href="#" target="_blank" rel="noopener noreferrer">View original image and licence</a>
+      <div class="feedback-actions">
+        <button class="secondary" id="visual-reference-match" type="button">Looks like the same item</button>
+        <button class="secondary" id="visual-reference-mismatch" type="button">Not the same item</button>
+      </div>
+      <p class="visual-reference-feedback" id="visual-reference-feedback">This is a visual lead, not proof of an exact model. Check distinctive details before accepting it.</p>
+    </section>
     <p class="explain" id="explanation"></p>
     <p class="explain" id="compatibility"></p>
     <div class="warning hidden" id="warning"></div>
@@ -855,6 +879,83 @@ async function extractOnDeviceText(imageInputs){
   return [...byPhoto.entries()].map(([photoIndex,texts])=>({photoIndex,text:[...new Set(texts)].join('\n').slice(0,1800)}));
 }
 
+let visualReferenceRequestId=0;
+let visualUserPhotoUrl='';
+async function loadVisualReference(data,targetContainer){
+  const panel=document.getElementById('visual-reference');
+  const note=document.getElementById('visual-reference-note');
+  const referenceImage=document.getElementById('visual-reference-image');
+  const userImage=document.getElementById('visual-user-photo');
+  const source=document.getElementById('visual-reference-source');
+  const credit=document.getElementById('visual-reference-credit');
+  const feedback=document.getElementById('visual-reference-feedback');
+  const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
+  if(targetContainer)targetContainer.appendChild(panel);
+  else{
+    const evidence=document.getElementById('exact-match-evidence');
+    if(evidence&&evidence.parentNode)evidence.parentNode.insertBefore(panel,evidence.nextSibling);
+  }
+  panel.classList.remove('hidden');
+  note.textContent='Finding a reference photograph…';
+  referenceImage.removeAttribute('src');
+  if(visualUserPhotoUrl){URL.revokeObjectURL(visualUserPhotoUrl);visualUserPhotoUrl='';}
+  userImage.removeAttribute('src');
+  referenceImage.style.display='none';userImage.style.display='block';source.style.display='none';panel.querySelector('.feedback-actions').style.display='none';
+  source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+  credit.textContent='';
+  feedback.textContent='A reference photograph is a visual lead, not proof of an exact model. Compare distinctive details before accepting it.';
+  if(selectedFiles[0]){
+    visualUserPhotoUrl=URL.createObjectURL(selectedFiles[0]);
+    userImage.src=visualUserPhotoUrl;
+    userImage.alt='Your original investigation photograph';
+  }else if(preview.src){
+    userImage.src=preview.src;
+    userImage.alt='Your original investigation photograph';
+  }else{
+    userImage.alt='No original photograph is available to preview.';
+  }
+  const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
+  const query=[...new Set(queryParts)].join(' ').slice(0,180);
+  if(!query){note.textContent='No clear product name was available to search for a reference photograph.';return;}
+  note.textContent='Searching catalogues for a reference photograph…';
+  try{
+    const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:AbortSignal.timeout(12000),body:JSON.stringify({mode:'reference-search',query})});
+    const payload=await response.json().catch(()=>({}));
+    if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+    if(!response.ok)throw new Error(payload?.error?.message||'Reference image search unavailable.');
+    const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
+    const remoteImage=typeof payload.imageUrl==='string'&&(()=>{try{const url=new URL(payload.imageUrl);return url.protocol==='https:'&&(url.hostname==='upload.wikimedia.org'||url.hostname.endsWith('.wikimedia.org')||url.hostname.endsWith('.wikipedia.org'));}catch{return false;}})();
+    if(!embeddedImage&&!remoteImage){
+      note.textContent='No suitable reference photograph was found. Your own photograph is shown for comparison; the identification is still available.';
+      return;
+    }
+    let triedRemoteFallback=false;
+    referenceImage.onload=()=>{
+      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+      source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
+      if(source.href!=='#')source.removeAttribute('aria-disabled');
+      referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';
+      note.textContent='Reference photograph loaded: '+(payload.title||'Possible match')+'. Compare logos, markings and model details. It may be a similar item, not the exact model.';
+    };
+    referenceImage.onerror=()=>{
+      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+      if(remoteImage&&!triedRemoteFallback&&referenceImage.src!==payload.imageUrl){
+        triedRemoteFallback=true;
+        referenceImage.src=payload.imageUrl;
+        return;
+      }
+      referenceImage.removeAttribute('src');
+      note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
+    };
+    referenceImage.src=embeddedImage?payload.imageDataUrl:payload.imageUrl;
+  }catch(error){
+    if(requestId===visualReferenceRequestId&&generation===investigationGeneration)note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';
+  }
+}
+document.getElementById('visual-reference-match').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this reference as looking like the same item. This feedback stays on this device and is not sent automatically.';};
+document.getElementById('visual-reference-mismatch').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this as the wrong reference. Do not treat it as evidence for the identification. This feedback stays on this device.';};
+
+
 function render(data,saveResult=true){
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
@@ -880,6 +981,7 @@ function render(data,saveResult=true){
   document.getElementById('exact-match').textContent=(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactPct===null?'':` (${exactPct}%)`);
   document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   currentFeedbackData=data;
+  loadVisualReference(data);
   document.getElementById('feedback-correction').classList.add('hidden');
   document.getElementById('feedback-vote').classList.remove('hidden');
   document.getElementById('feedback-status').textContent=data.user_confirmed_result?'This confirmed result is locked for these exact photos on this device.':data.user_correction?'Your correction is saved for this photo set on this device.':'';
