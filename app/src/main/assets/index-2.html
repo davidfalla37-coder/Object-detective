@@ -697,7 +697,12 @@ identify.onclick=async()=>{
   identify.disabled=true;takePhoto.disabled=true;chooseGallery.disabled=true;
   statusBox.classList.remove('hidden');errorBox.classList.add('hidden');result.classList.add('hidden');
   try{
+    const timingStart=performance.now();
+    const timing={};
+    let stageStart=timingStart;
+    const markStage=name=>{const now=performance.now();timing[name]=Math.round(now-stageStart);stageStart=now;};
     const photoKey=await fingerprintFiles(files);
+    markStage('fingerprint_ms');
     if(generation!==investigationGeneration)return;
     const savedResults=readConfirmedResults();
     if(photoKey&&savedResults[photoKey]?.engine_revision==="identity-v3"){
@@ -711,11 +716,14 @@ identify.onclick=async()=>{
       buildInvestigationImages(decoded,1800,.86),
       buildOcrInputs(decoded)
     ]);
+    markStage('image_preparation_ms');
     const detailCrops=ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image);
     const extractedEvidence=await extractOnDeviceText(ocrInputs);
+    markStage('ocr_ms');
     if(generation!==investigationGeneration)return;
     const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,detailImages:detailCrops,extractedEvidence,photoCount:files.length,mode:'multi-angle-accuracy'})});
     const data=await response.json().catch(()=>({}));
+    markStage('request_and_response_ms');
     if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
     if(generation!==investigationGeneration)return;
     if(data.engine_revision!=="identity-v3")throw new Error("The updated preview identification service is not available.");
@@ -724,6 +732,8 @@ identify.onclick=async()=>{
     const resultData=savedCorrection?applyCorrection(data,savedCorrection):data;
     if(photoKey)resultData.photo_set_key=photoKey;
     render(resultData);
+    markStage('render_ms');
+    console.info('Object Detective timing (ms)',JSON.stringify({...timing,total_ms:Math.round(performance.now()-timingStart)}));
   }catch(error){
     if(generation===investigationGeneration){errorBox.textContent=error.name==='AbortError'?'Investigation timed out. Please try again.':error.message||'The investigation failed. Please try again.';errorBox.classList.remove('hidden');}
   }finally{
