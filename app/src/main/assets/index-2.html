@@ -1101,11 +1101,10 @@ async function fingerprintDataUrl(dataUrl){
 async function fingerprintFiles(files){
   try{
     if(!window.crypto||!crypto.subtle)return null;
-    const hashes=[];
-    for(const file of files){
+    const hashes=await Promise.all(files.map(async file=>{
       const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-      hashes.push(Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join(''));
-    }
+      return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    }));
     hashes.sort();
     const combined=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hashes.join(':')));
     return Array.from(new Uint8Array(combined),byte=>byte.toString(16).padStart(2,'0')).join('');
