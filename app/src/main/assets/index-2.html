@@ -751,10 +751,11 @@ identify.onclick=async()=>{
       buildOcrInputs(decoded)
     ]);
     markStage('image_preparation_ms');
+    const detailCrops=ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image);
     const extractedEvidence=await extractOnDeviceText(ocrInputs);
     markStage('ocr_ms');
     if(generation!==investigationGeneration)return;
-    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,extractedEvidence,photoCount:files.length,mode:'multi-angle-accuracy'})});
+    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,detailImages:detailCrops,extractedEvidence,photoCount:files.length,mode:'multi-angle-accuracy'})});
     const data=await response.json().catch(()=>({}));
     markStage('request_and_response_ms');
     if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
