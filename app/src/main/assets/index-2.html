@@ -1104,7 +1104,7 @@ function buildShopSearchTerms(data){
     return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
   }
   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
-  const detected=(data.exact_match_status==='exact'&&exactCode?[data.brand,exactCode]:[data.brand,data.model,data.object])
+  const detected=(exactCode?[data.brand,exactCode,data.exact_match_status==="exact"?"":data.model]:[data.brand,data.model,data.object])
     .map(usefulText).filter(Boolean);
   // Preserve explicit technical specifications without adding unrelated prose.
   const evidence=[data.object,data.variant,data.identifying_clues,data.exact_match_evidence].map(usefulText).join(" ");
