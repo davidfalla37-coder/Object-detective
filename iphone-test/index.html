@@ -1548,7 +1548,41 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const status=scannerEl("scanner-status");
     if(window.AndroidScanner&&typeof window.AndroidScanner.startScan==="function"){
       status.textContent="Opening secure scanner…";window.AndroidScanner.startScan();
-    }else status.textContent="Automatic scanning is not yet available in this iPhone test. Enter the barcode manually below.";
+    }else{
+      if(document.getElementById("od-web-scanner"))return;
+      const panel=document.createElement("div");panel.id="od-web-scanner";
+      const video=document.createElement("video");video.playsInline=true;video.muted=true;video.style.width="100%";
+      const close=document.createElement("button");close.type="button";close.className="secondary";close.textContent="Close scanner";
+      panel.append(video,close);scannerEl("open-scanner").after(panel);
+      let controls=null,closed=false,stream=null;
+      const stop=()=>{closed=true;controls?.stop();(stream||video.srcObject)?.getTracks().forEach(t=>t.stop());panel.remove();};
+      close.onclick=()=>{stop();status.textContent="Scanner closed.";};
+      const onHide=()=>{if(document.hidden)stop();};
+      document.addEventListener("visibilitychange",onHide,{once:true});
+      status.textContent="Opening camera…";
+      (async()=>{
+        try{
+          if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera unavailable");
+          if(!window.ZXingBrowser){
+            await new Promise((resolve,reject)=>{
+              const script=document.createElement("script");
+              script.src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js";
+              script.onload=resolve;script.onerror=reject;document.head.appendChild(script);
+            });
+          }
+          if(closed)return;
+          stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});
+          if(closed){stream.getTracks().forEach(t=>t.stop());return;}
+          const reader=new window.ZXingBrowser.BrowserMultiFormatReader();
+          controls=await reader.decodeFromStream(stream,video,(result,error,session)=>{
+            if(!result||closed)return;
+            const format=({0:"AZTEC",1:"CODABAR",2:"CODE_39",3:"CODE_93",4:"CODE_128",5:"DATA_MATRIX",6:"EAN_8",7:"EAN_13",8:"ITF",9:"MAXICODE",10:"PDF_417",11:"QR_CODE",12:"RSS_14",13:"RSS_EXPANDED",14:"UPC_A",15:"UPC_E"})[result.getBarcodeFormat()]||"Code";
+            session.stop();stop();window.onNativeBarcodeScanned(result.getText(),format);
+          });
+          if(closed)controls.stop();else status.textContent="Point the camera at a barcode or QR code.";
+        }catch(error){if(!closed){stop();status.textContent="Camera scanner unavailable. Allow camera access or enter the barcode manually.";}}
+      })();
+    }
   });
   scannerEl("scanner-open-qr").addEventListener("click",()=>{
     if(scannerState.isUrl&&scannerState.isQr)window.open(scannerState.value,"_blank","noopener");
