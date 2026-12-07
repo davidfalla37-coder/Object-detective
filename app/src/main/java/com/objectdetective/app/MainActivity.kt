@@ -59,9 +59,7 @@ class MainActivity : Activity() {
         appUpdateManager.registerListener(updateListener)
 
         webView = WebView(this)
-        webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
-        textRecognitionBridge = TextRecognitionBridge(webView)
-        webView.addJavascriptInterface(textRecognitionBridge!!, "AndroidOcr")
+        // Browser comparison: no Android-only scanner or OCR bridges.
         val appRoot = FrameLayout(this)
         appRoot.clipToPadding = true
         appRoot.addView(
@@ -126,7 +124,7 @@ class MainActivity : Activity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread { request.grant(request.resources) }
+                runOnUiThread { request.deny() }
             }
 
             override fun onShowFileChooser(
@@ -178,8 +176,7 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.loadUrl("file:///android_asset/index-2.html")
-        webView.post { checkForAppUpdate() }
+        webView.loadUrl("https://davidfalla37-coder.github.io/Object-detective/iphone-test/")
     }
 
     private fun checkForAppUpdate() {
