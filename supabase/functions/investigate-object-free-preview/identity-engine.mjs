@@ -88,7 +88,12 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
     else exact=!!corroborates&&verdict==="agree"&&!disputedOcr;
   }else if(visual&&verdict==="agree"){identity=visual;source="agreeing visual label readings";}
   const sharedBrand=sameMaker(primary?.brand,verification?.brand)?primary.brand:"";
-  const brand=identity?.brand||(mark?.readable&&known(mark.brand)?mark.brand:sharedBrand)||"Unknown";
+  // Brand-only OCR is independent of exact model confirmation.
+  let rows=[];try{rows=JSON.parse(ocrEvidence)}catch{}
+  const candidates=[primary?.brand,verification?.brand].filter(known);
+  const supported=candidates.filter(b=>Array.isArray(rows)&&rows.some(r=>known(r?.text)&&codeOnText(r.text,b)));
+  const ocrBrand=supported.length&&supported.every(b=>sameMaker(b,supported[0]))?supported[0]:"";
+  const brand=identity?.brand||(mark?.readable&&known(mark.brand)?mark.brand:ocrBrand||sharedBrand)||"Unknown";
   const generic=cleanTitle(primary,verification,mark,identity);
   const out={...primary,engine_revision:ENGINE_REVISION,brand,manufacturer:brand,object:[known(brand)?brand:"",generic].filter(Boolean).join(" "),model:"Unknown",model_number:"Unknown",variant:"Unknown",reported_model_code:"",exact_match_status:"not_confirmed",exact_match_confidence:0,confidence:verdict==="agree"?Math.min(score(primary.confidence),score(verification?.confidence)):Math.min(score(primary.confidence),verdict==="disagree"?.55:.75)};
   if(identity){
@@ -115,7 +120,7 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
     out.warning="The visual checks disagree about the type of object. Do not rely on model-specific details.";
   }else out.warning=known(primary.warning)?primary.warning:"";
   if(disputedOcr&&!exact)out.exact_match_evidence+=" The OCR text contains an ambiguous or nonmatching identifier.";
-  out.next_photo=exact?"No additional photo needed for the printed model identifier.":identity?"Verify the candidate model against the manufacturer's label or manual.":"Check the main item's maker and model label, rather than accessory or serial numbers.";
+  out.next_photo=exact?"No additional photo needed for the printed model identifier.":identity?"Verify the candidate model against the manufacturer's label or manual.":known(brand)?"Brand identified; photograph the main item model or capacity marking if available.":"Check the main item's maker and model label, rather than accessory or serial numbers.";
   out.identifying_clues=[out.exact_match_evidence,verdict==="agree"&&modelAgreesWithPrimary?primary.identifying_clues:"",printed&&identity&&same(printed.code,identity.code)?mark.evidence:""].filter(known).join(" ");out.case_file_summary=out.object+". "+out.exact_match_evidence;out.explanation=out.exact_match_evidence;
   return {result:out,verdict,modelPriceSupported:!!(exact&&modelAgreesWithPrimary&&modelAgreesWithVerifier)};
 }
