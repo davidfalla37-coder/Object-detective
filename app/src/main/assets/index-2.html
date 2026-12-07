@@ -1516,8 +1516,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
 
 
   const scannerState={value:"",format:"",isQr:false,isUrl:false};
+  let barcodeLookupGeneration=0;
   const scannerEl=id=>document.getElementById(id);
   window.onNativeBarcodeScanned=function(value,format){
+    ++barcodeLookupGeneration;scannerEl("scanner-search-product").disabled=false;
     scannerState.value=String(value||"");
     scannerState.format=String(format||"Code");
     scannerState.isQr=scannerState.format==="QR_CODE";
@@ -1532,6 +1534,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       :"The barcode has been read. Product details still need to be checked against the packaging.";
     scannerEl("scanner-product-details").classList.add("hidden");
     scannerEl("scanner-status").textContent="Scan complete.";
+    if(!scannerState.isQr&&scannerState.value)scannerEl("scanner-search-product").click();
   };
   window.onNativeBarcodeError=function(message){scannerEl("scanner-status").textContent=String(message||"Scanner unavailable. Please try again.");};
   scannerEl("open-scanner").addEventListener("click",()=>{
@@ -1547,6 +1550,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const code=String(value||"").trim();
     if(!code){scannerEl("scanner-status").textContent="Enter a barcode number first.";return;}
     if(!/^[0-9A-Za-z-]{4,120}$/.test(code)){scannerEl("scanner-status").textContent="Please enter a valid-looking barcode or product code.";return;}
+    ++barcodeLookupGeneration;scannerEl("scanner-search-product").disabled=false;
     scannerState.value=code;scannerState.format="Manual entry";scannerState.isQr=false;
     scannerEl("scanner-result").classList.remove("hidden");
     scannerEl("scanner-result-type").textContent="Product code entered";
@@ -1555,10 +1559,12 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     scannerEl("scanner-search-product").classList.remove("hidden");
     scannerEl("scanner-safety-note").textContent="Search results may include similar products. Verify the brand, model and code before relying on a match.";
     scannerEl("scanner-status").textContent="Code ready to search.";
+    scannerEl("scanner-search-product").click();
   }
   scannerEl("manual-code-submit").addEventListener("click",()=>prepareBarcodeSearch(scannerEl("manual-code").value));
   scannerEl("scanner-search-product").addEventListener("click",async()=>{
-    const code=String(scannerState.value||"").trim();if(!code)return;
+    const code=String(scannerState.value||"").trim();if(!code||scannerState.isQr)return;
+    const generation=++barcodeLookupGeneration;
     const status=scannerEl("scanner-status"),details=scannerEl("scanner-product-details"),button=scannerEl("scanner-search-product");
     details.classList.add("hidden");details.textContent="";button.disabled=true;status.textContent="Checking product catalogues…";
     try{
@@ -1567,6 +1573,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,format:lookupFormat})
       });
       const data=await response.json().catch(()=>({}));
+      if(generation!==barcodeLookupGeneration)return;
       if(!response.ok)throw new Error(data.error||"The product lookup service is unavailable. Please try again.");
       details.classList.remove("hidden");
       if(data.found&&data.product){
@@ -1581,8 +1588,8 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
         const fallback=document.createElement("p");fallback.textContent="For photo identification, open Identify and photograph the front of the packaging and the barcode label together.";details.appendChild(fallback);
         const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
-    }catch(error){details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";}
-    finally{button.disabled=false;}
+    }catch(error){if(generation!==barcodeLookupGeneration)return;details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";}
+    finally{if(generation===barcodeLookupGeneration)button.disabled=false;}
   });
 
   move("match-helper",screens.tools);
