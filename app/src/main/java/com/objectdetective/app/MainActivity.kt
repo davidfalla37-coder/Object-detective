@@ -179,7 +179,12 @@ class MainActivity : Activity() {
         }
 
         webView.loadUrl("file:///android_asset/index-2.html")
-        webView.post { checkForAppUpdate() }
+        
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::appUpdateManager.isInitialized && packageName == "com.objectdetective.app") checkForAppUpdate()
     }
 
     private fun checkForAppUpdate() {
@@ -205,13 +210,15 @@ class MainActivity : Activity() {
                     .setMessage("A newer version of Object Detective is ready. You can download it now while continuing to use the app.")
                     .setPositiveButton("Update now") { _, _ ->
                         try {
-                            appUpdateManager.startUpdateFlowForResult(
+                            val started = appUpdateManager.startUpdateFlowForResult(
                                 updateInfo,
                                 this,
                                 options,
                                 UPDATE_REQUEST_CODE
                             )
+                            if (!started) updatePromptShown = false
                         } catch (_: Exception) {
+                            updatePromptShown = false
                             Toast.makeText(
                                 this,
                                 "The update could not be started. Please try again later.",
@@ -317,6 +324,10 @@ class MainActivity : Activity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
+        if (requestCode == UPDATE_REQUEST_CODE) {
+            if (resultCode != RESULT_OK) updatePromptShown = false
+            return
+        }
         if (requestCode != FILE_REQUEST_CODE) return
 
         val callback = fileCallback
