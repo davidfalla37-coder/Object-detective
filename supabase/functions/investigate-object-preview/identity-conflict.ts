@@ -94,7 +94,11 @@ export function reconcileCrossCheckIdentityEvidence<T extends CrossCheckIdentity
   };
 
   const rawBrandConflict = known(primary.brand) && known(verification.brand) && normalize(primary.brand) !== normalize(verification.brand);
-  const brandChoice = choose(primary.brand, verification.brand);
+  // Retain the independently resolved maker when supported by direct evidence.
+  const resolvedBrand = known(result.brand) ? result.brand : "";
+  const brandChoice = resolvedBrand && manufacturerEvidence.trim() && directlySupported(resolvedBrand)
+    ? { value: resolvedBrand, conflict: false }
+    : choose(primary.brand, verification.brand);
   const modelChoice = choose(primary.model, verification.model);
   const numberChoice = choose(primary.model_number, verification.model_number);
   const variantChoice = choose(primary.variant, verification.variant);
@@ -130,6 +134,11 @@ export function reconcileCrossCheckIdentityEvidence<T extends CrossCheckIdentity
     result.warning = [result.warning, "The independent checks disagree about the manufacturer and no direct readable maker evidence resolves the conflict. The broad object type is retained; the maker and exact model are unconfirmed."].filter(Boolean).join(" ");
   } else {
     result.object = broadObject;
+    if (known(result.brand) && rawBrandConflict) {
+      const winningDescription = [primary, verification].find(check =>
+        known(check.brand) && normalize(check.brand) === normalize(result.brand) && known(check.object));
+      if (winningDescription && known(winningDescription.object)) result.object = winningDescription.object;
+    }
     if (known(result.brand) && !result.object.toLowerCase().includes(result.brand.toLowerCase())) {
       result.object = result.brand + " " + result.object;
     }
