@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - release-candidate-1.30
 
 jobs:
   build:
@@ -35,8 +36,13 @@ jobs:
           grep -q 'async function saveInvestigation(data)' "$FILE"
           grep -q 'applicationIdSuffix ".test"' app/build.gradle
           grep -Fq 'functions/v1/investigate-object' "$FILE"
-          ! grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
-          grep -q 'versionCode 21' app/build.gradle
+          if [ "$GITHUB_REF_NAME" = 'release-candidate-1.30' ]; then
+            grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
+            grep -q 'versionCode 31' app/build.gradle
+          else
+            ! grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
+            grep -q 'versionCode 21' app/build.gradle
+          fi
 
       - name: Restore signing keystore
         env:
@@ -70,7 +76,7 @@ jobs:
       - name: Upload Google Play AAB
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-Google-Play-AAB
+          name: Object-Detective-${{ github.ref_name }}-AAB
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
