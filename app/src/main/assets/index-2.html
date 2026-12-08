@@ -291,6 +291,31 @@ main{
 </style>
 
 <style id="feedback-flat-fix">#result #accuracy-feedback{background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:16px 0!important;color:var(--text)!important;}</style>
+
+<style id="od-clean-surfaces">
+/* Presentation only: preserve all controls, navigation and identification logic. */
+body{background:var(--bg)}
+.card,#result,.capture-card,.visual-reference,.sell-card,.chat-card,.guide-dialog,.history-item{background:var(--panel);border-color:var(--line);box-shadow:none;border-radius:16px}
+#result .feedback-card,#result .match-helper{background:var(--panel);border-color:var(--line);box-shadow:none}
+.brand-hero,button.primary,.camera-action,#shops a,.vehicle-card a,.market-links a,.link-button{box-shadow:none}
+.camera-action{box-shadow:none!important}
+h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
+#result .label{font-weight:600;letter-spacing:.055em}
+#result>.row,#result>.row:first-of-type{border-color:var(--line)}
+.quality:not(.warn),.tip,.sell-recommendation{background:var(--field);border-color:var(--line);color:var(--text)}
+:root[data-theme="light"] body{background:#f5f7fa}
+:root[data-theme="light"] :is(.card,#result,.capture-card,.visual-reference,.sell-card,.chat-card,.guide-dialog,.history-item){background:#fff;border-color:#dce3eb;box-shadow:none}
+:root[data-theme="light"] #result :is(.feedback-card,.match-helper){background:#fff;border-color:#dce3eb}
+:root[data-theme="light"] .quality:not(.warn){background:#edf6fa;border-color:#d2e5ee;color:#13526a}
+:root[data-theme="light"] .section-kicker{color:#526b84}
+@media(prefers-color-scheme:light){
+:root[data-theme="system"] body{background:#f5f7fa}
+:root[data-theme="system"] :is(.card,#result,.capture-card,.visual-reference,.sell-card,.chat-card,.guide-dialog,.history-item){background:#fff;border-color:#dce3eb;box-shadow:none}
+:root[data-theme="system"] #result :is(.feedback-card,.match-helper){background:#fff;border-color:#dce3eb}
+:root[data-theme="system"] .quality:not(.warn){background:#edf6fa;border-color:#d2e5ee;color:#13526a}
+:root[data-theme="system"] .section-kicker{color:#526b84}
+}
+</style>
 </head>
 <body>
 <main>
