@@ -1568,7 +1568,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       :"The barcode has been read. Product details still need to be checked against the packaging.";
     scannerEl("scanner-product-details").classList.add("hidden");
     scannerEl("scanner-status").textContent="Scan complete.";
-    if(!scannerState.isQr&&scannerState.value)scannerEl("scanner-search-product").click();
+    if(!scannerState.isQr&&scannerState.value)void lookupScannedProduct();
   };
   window.onNativeBarcodeError=function(message){scannerEl("scanner-status").textContent=String(message||"Scanner unavailable. Please try again.");};
   scannerEl("open-scanner").addEventListener("click",()=>{
@@ -1593,14 +1593,14 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     scannerEl("scanner-search-product").classList.remove("hidden");
     scannerEl("scanner-safety-note").textContent="Search results may include similar products. Verify the brand, model and code before relying on a match.";
     scannerEl("scanner-status").textContent="Code ready to search.";
-    scannerEl("scanner-search-product").click();
+    void lookupScannedProduct();
   }
   scannerEl("manual-code-submit").addEventListener("click",()=>prepareBarcodeSearch(scannerEl("manual-code").value));
-  scannerEl("scanner-search-product").addEventListener("click",async()=>{
+  async function lookupScannedProduct(){
     const code=String(scannerState.value||"").trim();if(!code||scannerState.isQr)return;
     const generation=++barcodeLookupGeneration;
     const status=scannerEl("scanner-status"),details=scannerEl("scanner-product-details"),button=scannerEl("scanner-search-product");
-    details.classList.add("hidden");details.textContent="";button.disabled=true;status.textContent="Checking product catalogues…";
+    details.classList.add("hidden");details.textContent="";button.disabled=true;button.classList.add("hidden");status.textContent="Checking product catalogues…";
     try{
       const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format;
       const response=await fetch("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview",{
@@ -1623,8 +1623,9 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         const fallback=document.createElement("p");fallback.textContent="For photo identification, open Identify and photograph the front of the packaging and the barcode label together.";details.appendChild(fallback);
         const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
     }catch(error){if(generation!==barcodeLookupGeneration)return;details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";}
-    finally{if(generation===barcodeLookupGeneration)button.disabled=false;}
-  });
+    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)details.scrollIntoView({block:"start",behavior:"smooth"});});}}
+  }
+  scannerEl("scanner-search-product").addEventListener("click",lookupScannedProduct);
 
   move("match-helper",screens.tools);
   move("history-card",screens.history);
