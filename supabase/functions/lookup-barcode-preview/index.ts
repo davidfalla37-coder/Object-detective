@@ -167,6 +167,14 @@ async function lookupProductGuru(gtin: string) {
   };
 }
 
+function firstMatch<T>(requests: Promise<T | null>[]): Promise<T | null> {
+  return Promise.any(requests.map(async request => {
+    const result = await request;
+    if (result === null) throw new Error("No match");
+    return result;
+  })).catch(() => null);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST for barcode lookup." }, 405);
@@ -214,11 +222,11 @@ Deno.serve(async (req: Request) => {
       if (!response?.ok || !name || !product?.code || !variants.includes(String(product.code))) return null;
       return {found:true,product:{name,brand:String(product.brands||""),type:String(product.product_type||product.categories||""),quantity:String(product.quantity||"")},source:"Open Facts",sourceUrl:new URL(response.url).origin,disclaimer:"Catalogue match; verify against packaging."};
     };
-    const matches=await Promise.all(variants.map(openLookup));
-    const match=matches.find(Boolean);
-    if(match)return json(match);
-    const wider=(await Promise.all(variants.map(code=>lookupProductGuru(code).catch(()=>null)))).find(Boolean);
-    if(wider)return json(wider);
+    const match = await firstMatch([
+      ...variants.map(openLookup),
+      ...variants.map(code => lookupProductGuru(code)),
+    ]);
+    if (match) return json(match);
     return json({found:false,code:gtin,format,message:unavailable?"Some catalogues were unavailable. Retry or identify the item using photographs of its packaging and barcode.":"No verified product match was returned. Try photographing the packaging and barcode.",catalogue_unavailable:unavailable});
   } catch (error) {
     console.error("Barcode lookup failed:", error instanceof Error ? error.message : error);
