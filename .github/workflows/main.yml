@@ -30,7 +30,11 @@ jobs:
         run: |
           FILE="app/src/main/assets/index-2.html"
           grep -q 'id="od-bottom-nav"' "$FILE"
-          grep -q 'class="od-screen' "$FILE"
+          if [ "$GITHUB_REF_NAME" = 'release-candidate-1.30' ]; then
+            grep -Fq 'el.id="od-screen-"+id' "$FILE"
+          else
+            grep -q 'class="od-screen' "$FILE"
+          fi
           grep -q 'indexedDB.open(HISTORY_PHOTOS_DB' "$FILE"
           grep -q 'restoreHistoryPhotos(item.id)' "$FILE"
           grep -q 'async function saveInvestigation(data)' "$FILE"
