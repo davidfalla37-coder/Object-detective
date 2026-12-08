@@ -726,6 +726,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const ocrEvidence = formatExtractedEvidence(body.extractedEvidence);
     // Pass full views and enlarged crops to the independent visual check.
     const verificationPromise = verifyIdentification(analysisImages, photoCount, ocrEvidence);
+    // Without OCR, strictOcrIdentity cannot succeed: start the required mark review concurrently.
+    const earlyMarkReview = ocrEvidence ? null : inspectManufacturerMark(analysisImages, ocrEvidence);
     const openAIResponse = await fetch("https://api.openai.com/v1/responses", {
       signal: AbortSignal.timeout(25000),
       method: "POST",
@@ -912,7 +914,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const primaryResult = normalizeResult(parsed);
     const verification = await verificationPromise;
     const readable = strictOcrIdentity(primaryResult, verification, ocrEvidence);
-    const manufacturerEvidence = readable ? null : await inspectManufacturerMark(analysisImages, ocrEvidence);
+    const manufacturerEvidence = readable ? null : await (earlyMarkReview ?? inspectManufacturerMark(analysisImages, ocrEvidence));
     const decision = resolveFinalIdentity(primaryResult, verification, ocrEvidence, manufacturerEvidence);
     const result = decision.result;
     reconcileStrapMaterial(result, primaryResult.object);
