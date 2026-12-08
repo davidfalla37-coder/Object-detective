@@ -1091,9 +1091,9 @@ function render(data,saveResult=true){
 
 function isWholeVehicleResult(data){
   if(data.is_vehicle_part===true)return false;
-  const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
-  const words=clues.split(/[^a-z0-9]+/).filter(Boolean);
-  return ["car","vehicle","van","automobile","motorcycle","motorbike"].some(word=>words.includes(word));
+  const clues=[data.category,data.object].map(usefulText).join(" ").toLowerCase();
+  if(/\b(toys?|collectibles?|collectables?|miniatures?|die[ -]?cast|replicas?|scale models?|model cars?|model vehicles?|model motorcycles?|parts?|accessories|posters?|photographs?|pictures?|books?|manuals?|kits?|remote.controlled|rc cars?)\b/.test(clues))return false;
+  return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv)\b/.test(clues);
 }
 function buildVehicleSearchTerms(data){
   return{make:usefulText(data.brand),model:usefulText(data.model)};
@@ -1379,7 +1379,7 @@ function suggestedAskPrice(value){
 }
 function suggestedMarketplace(data){
   const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
-  if(data.is_vehicle_part!==true&&/\\b(car|vehicle|van|automobile)\\b/.test(clues))
+  if(isWholeVehicleResult(data))
     return{key:"autotrader",name:"Auto Trader",reason:"a car-specific marketplace; MOTORS is also available below"};
   if(/clothing|fashion|garment|shoe|sneaker|handbag|bag|coat|dress|vintage wear/.test(clues))
     return{key:"vinted",name:"Vinted",reason:"a good first place for clothing, shoes and accessories"};
