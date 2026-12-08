@@ -13,7 +13,12 @@ class BarcodeScannerBridge(
     private val webView: WebView
 ) {
     @JavascriptInterface
-    fun startScan() {
+    fun startScan() = scan(false)
+
+    @JavascriptInterface
+    fun verifyScan() = scan(true)
+
+    private fun scan(verify: Boolean) {
         activity.runOnUiThread {
             val options = GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(
@@ -46,7 +51,7 @@ class BarcodeScannerBridge(
                         val format = formatName(barcode.format)
                         webView.post {
                             webView.evaluateJavascript(
-                                "window.onNativeBarcodeScanned(${JSONObject.quote(value)}, ${JSONObject.quote(format)})",
+                                "window.${if (verify) "onNativeBarcodeVerified" else "onNativeBarcodeScanned"}(${JSONObject.quote(value)}, ${JSONObject.quote(format)})",
                                 null
                             )
                         }
