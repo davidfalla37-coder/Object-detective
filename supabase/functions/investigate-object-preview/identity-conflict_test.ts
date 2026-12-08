@@ -146,3 +146,11 @@ Deno.test("directly supported maker replaces the losing maker in the whole-item 
   if (/SoundPEATS/i.test(result.object)) throw new Error("Losing manufacturer remains in final object name.");
   if (!/Samsung/i.test(result.object)) throw new Error("Supported manufacturer missing from final object name.");
 });
+
+Deno.test("independently resolved maker survives missing brand claims", () => {
+ const result = crossCheckFixture();
+ result.brand = "Milwaukee";
+ reconcileCrossCheckIdentityEvidence(result, {object:"Cordless ratchet wrench",brand:"Unknown"}, {object:"Cordless ratchet wrench",brand:"Unknown"}, "", "Readable Milwaukee maker mark");
+ if (result.brand !== "Milwaukee" || !result.object.includes("Milwaukee")) throw new Error("Resolved maker lost");
+ if (result.exact_match_status === "exact") throw new Error("Maker alone confirmed exact model");
+});
