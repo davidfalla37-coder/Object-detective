@@ -225,11 +225,24 @@ Deno.serve(async (req: Request) => {
       if (!response?.ok || !name || !product?.code || !variants.includes(String(product.code))) return null;
       return {found:true,product:{name,brand:String(product.brands||""),type:String(product.product_type||product.categories||""),quantity:String(product.quantity||""),imageUrl:typeof product.image_front_url==="string"&&/^https:\/\/images\.openfoodfacts\.org\//i.test(product.image_front_url)?product.image_front_url:""},source:"Open Facts",sourceUrl:new URL(response.url).origin,disclaimer:"Catalogue match; verify against packaging."};
     };
+    // Independent open catalogue endpoints also cover records not routed by the all-products endpoint.
+    const directLookup = async (host: string, code: string) => {
+      const url = new URL("https://" + host + "/api/v2/product/" + encodeURIComponent(code));
+      url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
+      const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
+      if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
+      const p=data?.product;
+      const name=String(p?.product_name_en || p?.product_name || "").trim();
+      if (!response?.ok || !name || !p?.code || !variants.includes(String(p.code))) return null;
+      return {found:true,product:{name,brand:String(p.brands||""),type:String(p.product_type||p.categories||""),quantity:String(p.quantity||""),imageUrl:typeof p.image_front_url==="string"&&/^https:\/\/images\.openfoodfacts\.org\//i.test(p.image_front_url)?p.image_front_url:""},source:host,sourceUrl:"https://"+host,disclaimer:"Catalogue match; verify against packaging."};
+    };
     const match = await firstMatch([
       ...variants.map(openLookup),
       ...variants.map(code => lookupProductGuru(code)),
     ]);
     if (match) return json(match);
+    const directMatch = await firstMatch(["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)));
+    if (directMatch) return json(directMatch);
     return json({found:false,code:gtin,format,message:unavailable?"Some catalogues were unavailable. Retry or identify the item using photographs of its packaging and barcode.":"No verified product match was returned. Try photographing the packaging and barcode.",catalogue_unavailable:unavailable});
   } catch (error) {
     console.error("Barcode lookup failed:", error instanceof Error ? error.message : error);
