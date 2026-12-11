@@ -1,3 +1,4 @@
+import { variants } from "./gtin.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
@@ -15,7 +16,7 @@ async function fetchJson(url: string, userAgent: string): Promise<{ response: Re
     const response = await fetch(url, {
       headers: { "User-Agent": userAgent, "Accept": "application/json" },
       redirect: "follow",
-      signal: AbortSignal.timeout(6500),
+      signal: AbortSignal.timeout(3500),
     });
     const data = response.ok ? await response.json().catch(() => null) : null;
     return { response, data };
@@ -35,11 +36,6 @@ function expandUpcE(value: string): string | null {
   else if (last === "4") body = ns + a + b + c + e + "00000" + f;
   else body = ns + a + b + c + e + f + "0000" + last;
   return body + check;
-}
-
-function gtinVariants(code: string): string[] {
-  const canonical = code.padStart(14, "0");
-  return [...new Set([code, ...[8,12,13,14].map(n => canonical.slice(14-n)).filter(v => v.padStart(14,"0") === canonical)])];
 }
 
 function extractGtin(raw: string): string | null {
@@ -167,14 +163,6 @@ async function lookupProductGuru(gtin: string) {
   };
 }
 
-function firstMatch<T>(requests: Promise<T | null>[]): Promise<T | null> {
-  return Promise.any(requests.map(async request => {
-    const result = await request;
-    if (result === null) throw new Error("No match");
-    return result;
-  })).catch(() => null);
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST for barcode lookup." }, 405);
@@ -189,7 +177,7 @@ Deno.serve(async (req: Request) => {
 
     // UPC-E is an 8-digit compressed UPC, not an EAN-8 GTIN. Expand it before lookup.
     const digitsOnly = rawCode.replace(/\s/g, "");
-    const upcA = format.toUpperCase().replace(/_/g,"-").includes("UPC-E") ? expandUpcE(digitsOnly) : null;
+    const upcA = format.toUpperCase().replace(/_/g, "-").includes("UPC-E") ? expandUpcE(digitsOnly) : null;
     const gtin = upcA || extractGtin(rawCode);
 
     // ISBN-13 book barcodes use the 978/979 prefixes. ISBN-10 is accepted if a scanner returns it.
@@ -209,25 +197,92 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const variants = gtinVariants(gtin);
-    let unavailable = false;
-    const openLookup = async (code: string) => {
-      const url = new URL("https://world.openfoodfacts.org/api/v3/product/"+encodeURIComponent(code));
-      url.searchParams.set("product_type","all");
-      url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories");
-      const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
-      if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
-      const product=data?.product;
-      const name=String(product?.product_name_en || product?.product_name || "").trim();
-      if (!response?.ok || !name || !product?.code || !variants.includes(String(product.code))) return null;
-      return {found:true,product:{name,brand:String(product.brands||""),type:String(product.product_type||product.categories||""),quantity:String(product.quantity||"")},source:"Open Facts",sourceUrl:new URL(response.url).origin,disclaimer:"Catalogue match; verify against packaging."};
-    };
-    const match = await firstMatch([
-      ...variants.map(openLookup),
-      ...variants.map(code => lookupProductGuru(code)),
-    ]);
-    if (match) return json(match);
-    return json({found:false,code:gtin,format,message:unavailable?"Some catalogues were unavailable. Retry or identify the item using photographs of its packaging and barcode.":"No verified product match was returned. Try photographing the packaging and barcode.",catalogue_unavailable:unavailable});
+    const codes = variants(gtin);
+    if (!codes.length) return json({ found: false, code: gtin, format, message: "Invalid barcode checksum. Please rescan." });
+    // Open Facts' product_type=all endpoint checks Food, Beauty, Pet Food and general Products Facts.
+    // It follows redirects to the correct database when a record belongs to another catalogue.
+    const attempts = await Promise.all(codes.map(async code => {
+    const url = new URL(`https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(code)}`);
+    url.searchParams.set("product_type", "all");
+    url.searchParams.set("fields", "code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
+    const { response, data } = await fetchJson(url.toString(), "ObjectDetective/1.20 (https://play.google.com/apps/testing/com.objectdetective.app)");
+    if (!response?.ok) {
+      // Keep trying the wider catalogue if this source is unavailable.
+      console.error("Open Facts lookup response:", response?.status ?? "timeout");
+    }
+
+    return { response, data };
+    }));
+    for (const { response, data } of attempts) {
+    const productFound = data?.status === 1 || data?.status === "success" ||
+      data?.status === "success_with_errors" || data?.result?.id === "product_found";
+    const product = data?.product;
+    if (response?.ok && productFound && product) {
+      const name = String(product.product_name || product.product_name_en || "").trim();
+      const brand = String(product.brands || "").split(",")[0].trim();
+      const type = String(product.product_type || product.categories || "").trim();
+      const quantity = String(product.quantity || "").trim();
+      if (name && variants(String(product.code || "")).some(code => codes.includes(code))) {
+        const host = new URL(response.url).hostname;
+        const source = ({
+          "world.openfoodfacts.org": "Open Food Facts",
+          "world.openproductsfacts.org": "Open Products Facts",
+          "world.openbeautyfacts.org": "Open Beauty Facts",
+          "world.openpetfoodfacts.org": "Open Pet Food Facts",
+        } as Record<string, string>)[host] || "Open Facts database";
+        return json({
+          found: true,
+          product: { name: name || "Name not supplied", brand, type, quantity },
+          source,
+          sourceUrl: new URL(response.url).origin,
+          disclaimer: "Catalogue information may be incomplete or user-contributed. Compare the brand, model and packaging before relying on the match.",
+        });
+      }
+    }
+
+    }
+    // Wider multi-category catalogue fallback: electronics, auto/moto, tools, home,
+    // industrial and other families. Free public API; no key. Attribute the source.
+    try {
+      const widerMatch = (await Promise.all(codes.map(code => lookupProductGuru(code)))).find(Boolean);
+      if (widerMatch) return json(widerMatch);
+    } catch (error) {
+      console.error("ProductGuru lookup unavailable:", error instanceof Error ? error.message : error);
+    }
+
+    // Optional commercial catalogue adapter. It stays dormant unless an API key
+    // is explicitly configured as a server-side Supabase secret; no paid calls by default.
+    const commercialKey = Deno.env.get("BARCODE_LOOKUP_API_KEY");
+    if (commercialKey) {
+      const commercialUrl = new URL("https://api.barcodelookup.com/v3/products");
+      commercialUrl.searchParams.set("barcode", gtin);
+      commercialUrl.searchParams.set("formatted", "y");
+      commercialUrl.searchParams.set("key", commercialKey);
+      const commercial = await fetchJson(commercialUrl.toString(), "ObjectDetective/1.20 (barcode catalogue)");
+      const first = Array.isArray(commercial.data?.products) ? commercial.data.products[0] : null;
+      if (commercial.response?.ok && first) {
+        const name = String(first.title || first.product_name || first.name || "").trim();
+        const brand = String(first.brand || first.manufacturer || "").trim();
+        const model = String(first.model || first.mpn || "").trim();
+        const category = String(first.category || "").trim();
+        if (name || brand || model) {
+          return json({
+            found: true,
+            product: { name: name || model, brand, type: [category, model && model !== name ? "Model " + model : ""].filter(Boolean).join(" · "), quantity: "" },
+            source: "Barcode Lookup",
+            sourceUrl: "https://www.barcodelookup.com/",
+            disclaimer: "Commercial catalogue match. Compare the model and product details against the item before relying on it.",
+          });
+        }
+      }
+    }
+
+    return json({
+      found: false,
+      code: gtin,
+      format,
+      message: "The barcode was read, but no product record was found in the connected open catalogues (Food, Beauty, Pet Food and general Products Facts). A wider commercial barcode catalogue can be enabled separately; manufacturer model/serial labels can also be checked using Object Detective's photo and text identification.",
+    });
   } catch (error) {
     console.error("Barcode lookup failed:", error instanceof Error ? error.message : error);
     return json({ error: "The product lookup could not be completed. Please try again." }, 500);
