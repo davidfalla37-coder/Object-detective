@@ -6,6 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Object Detective — iPhone Test</title>
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Object Detective">
 <meta name="theme-color" content="#07101f">
@@ -396,6 +397,8 @@ main{
         <button class="primary" type="button" id="apply-correction">Apply correction to this result</button>
         <button class="secondary" type="button" id="share-correction">Share correction separately</button>
       </div>
+      <button class="secondary" type="button" id="share-confirmed-feedback">Share test result with developer</button>
+      <p>Choose Messenger or another messaging app and send the report to your tester contact. No photos are attached.</p>
       <div class="feedback-status" id="feedback-status" role="status"></div>
     </section>
     <section class="card match-helper hidden" id="match-helper">
@@ -1265,7 +1268,8 @@ document.getElementById('apply-correction').onclick=async()=>{
 };
 function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','App version: 1.29','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
 async function shareFeedback(text,statusId){const status=document.getElementById(statusId),box=document.getElementById('feedback-export');try{if(navigator.share){await navigator.share({title:'Object Detective feedback',text});status.textContent='Feedback shared using the app you chose.';return}}catch(error){if(error&&error.name==='AbortError'){status.textContent='Sharing cancelled. Nothing was sent.';return}}try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);status.textContent='Feedback copied. Paste it into a message to share.';return}}catch{}box.value=text;box.classList.remove('hidden');box.focus();box.select();status.textContent='Feedback text is ready to copy and share. Nothing was sent automatically.'}
-document.getElementById('share-correction').onclick=()=>{const corrected=document.getElementById('correct-object').value.trim(),notes=document.getElementById('correction-notes').value.trim();if(!corrected&&!notes){document.getElementById('feedback-status').textContent='Add the correct object or a clue before sharing.';return}shareFeedback(feedbackText('identification correction','User correction: '+(corrected||'not supplied')+'\nHelpful clue: '+(notes||'not supplied')),'feedback-status')};
+document.getElementById('share-confirmed-feedback').onclick=()=>shareFeedback(feedbackText('test result', 'Tester assessment: '+(currentFeedbackData?.user_confirmed_result?'Confirmed correct':'Not yet confirmed')),'feedback-status');
+document.getElementById('share-correction').onclick=()=>{const corrected=document.getElementById('correct-object').value.trim(),notes=document.getElementById('correction-notes').value.trim();if(!corrected&&!notes){document.getElementById('feedback-status').textContent='Add the correct object or a clue before sharing.';return}shareFeedback(feedbackText('identification correction','Confirmed brand: '+(document.getElementById('correct-brand').value.trim()||'not supplied')+'\nUser correction: '+(corrected||'not supplied')+'\nHelpful clue: '+(notes||'not supplied')),'feedback-status')};
 document.getElementById('share-general-feedback').onclick=()=>{const details=document.getElementById('general-feedback').value.trim();if(!details){document.getElementById('general-feedback-status').textContent='Write a short message first.';return}shareFeedback(feedbackText('app feedback',details),'general-feedback-status')};
 
 function confidenceLabel(value){
