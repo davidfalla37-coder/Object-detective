@@ -335,7 +335,12 @@ main{
     <div class="row"><span class="label">Object-type confidence</span><span class="value" id="confidence"></span></div>
     <p class="explain" id="confidence-note">This is an AI estimate of the broad object identification, not a verified probability. Exact model certainty is shown separately.</p>
     <div class="row"><span class="label">Exact make/model match</span><span class="value" id="exact-match">Not confirmed</span></div>
-    <p class="explain" id="exact-match-evidence"></p>
+    <p class="explain" id="exact-match-evidence"></p><section id="od-comparison" style="margin:12px 0">
+<h3>Visual reference comparison</h3>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
+<div><label>Your photograph</label><img id="od-original" alt="Original photograph" style="width:100%;height:150px;object-fit:contain" hidden></div>
+<div><label>Possible reference</label><img id="od-reference" alt="Reference photograph" style="width:100%;height:150px;object-fit:contain" hidden></div>
+</div><p class="explain" id="od-reference-note" aria-live="polite"></p><a id="od-reference-source" target="_blank" rel="noopener noreferrer" hidden>Reference source</a> · <a id="od-reference-search" target="_blank" rel="noopener noreferrer" hidden>Find more photographs</a></section>
     <p class="explain" id="explanation"></p>
     <p class="explain" id="compatibility"></p>
     <div class="warning hidden" id="warning"></div>
@@ -753,7 +758,37 @@ async function buildInvestigationImages(inputs,maxSide,quality){
   }));
 }
 
+let odReferenceSequence=0,odReferenceAbort,odOriginalUrl='';
+function loadOdComparison(data,saveResult){
+  const seq=++odReferenceSequence;
+  if(odReferenceAbort)odReferenceAbort.abort();
+  const controller=new AbortController();odReferenceAbort=controller;
+  const original=document.getElementById('od-original'),ref=document.getElementById('od-reference'),note=document.getElementById('od-reference-note'),source=document.getElementById('od-reference-source'),search=document.getElementById('od-reference-search');
+  if(odOriginalUrl)URL.revokeObjectURL(odOriginalUrl);odOriginalUrl='';
+  for(const img of [original,ref]){img.hidden=true;img.removeAttribute('src');}
+  source.hidden=true;source.removeAttribute('href');search.hidden=true;search.removeAttribute('href');
+  if(saveResult&&selectedFiles[0])odOriginalUrl=URL.createObjectURL(selectedFiles[0]);
+  const photo=odOriginalUrl||(typeof data.history_thumbnail==='string'&&data.history_thumbnail.startsWith('data:image/')?data.history_thumbnail:'');
+  if(photo){original.src=photo;original.hidden=false;}
+  const query=[...new Set([data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&!/^(unknown|not confirmed|n\/a)$/i.test(v)))].join(' ').slice(0,180);
+  if(!query){note.textContent='No reliable product name available for reference search.';return;}
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(query);search.hidden=false;
+  note.textContent='Finding a reference photograph…';
+  const timer=setTimeout(()=>controller.abort(),12000);
+  fetch('https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({mode:'reference-search',query})}).then(async response=>{
+    if(!response.ok)throw Error('Reference unavailable');
+    const p=await response.json();if(seq!==odReferenceSequence)return;
+    const remote=typeof p.imageUrl==='string'&&(()=>{try{const u=new URL(p.imageUrl);return u.protocol==='https:'&&u.hostname==='upload.wikimedia.org';}catch{return false;}})();
+    const embedded=typeof p.imageDataUrl==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,/i.test(p.imageDataUrl);
+    if(!remote&&!embedded){note.textContent='No suitable reference found. Use the photograph search link.';return;}
+    ref.onload=()=>{if(seq!==odReferenceSequence)return;ref.hidden=false;note.textContent='Possible reference: '+(p.title||query)+'. Compare model and markings; exact match not guaranteed. '+(p.credit||'');try{const u=new URL(p.sourceUrl);if(u.protocol==='https:'){source.href=u.href;source.hidden=false;}}catch{}};
+    let fallback=false;ref.onerror=()=>{if(seq!==odReferenceSequence)return;if(embedded&&remote&&!fallback){fallback=true;ref.src=p.imageUrl;return;}ref.hidden=true;note.textContent='Reference image unavailable. Use the photograph search link.';};
+    ref.src=embedded?p.imageDataUrl:p.imageUrl;
+  }).catch(()=>{if(seq===odReferenceSequence)note.textContent='Reference search unavailable. Use the photograph search link.';}).finally(()=>clearTimeout(timer));
+}
+
 function render(data,saveResult=true){
+  loadOdComparison(data,saveResult);
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
   const conditionGrades={new_sealed:{label:'New/sealed',className:'new-sealed'},like_new:{label:'Like new',className:'like-new'},used:{label:'Used',className:'used'},worn_damaged:{label:'Worn/damaged',className:'worn-damaged'},cannot_tell:{label:"Can't tell",className:'cannot-tell'}};
