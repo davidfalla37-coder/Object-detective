@@ -217,13 +217,13 @@ Deno.serve(async (req: Request) => {
     const openLookup = async (code: string) => {
       const url = new URL("https://world.openfoodfacts.org/api/v3/product/"+encodeURIComponent(code));
       url.searchParams.set("product_type","all");
-      url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories");
+      url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
       const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
       if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
       const product=data?.product;
       const name=String(product?.product_name_en || product?.product_name || "").trim();
       if (!response?.ok || !name || !product?.code || !variants.includes(String(product.code))) return null;
-      return {found:true,product:{name,brand:String(product.brands||""),type:String(product.product_type||product.categories||""),quantity:String(product.quantity||"")},source:"Open Facts",sourceUrl:new URL(response.url).origin,disclaimer:"Catalogue match; verify against packaging."};
+      return {found:true,product:{name,brand:String(product.brands||""),type:String(product.product_type||product.categories||""),quantity:String(product.quantity||""),imageUrl:typeof product.image_front_url==="string"&&/^https:\/\/images\.openfoodfacts\.org\//i.test(product.image_front_url)?product.image_front_url:""},source:"Open Facts",sourceUrl:new URL(response.url).origin,disclaimer:"Catalogue match; verify against packaging."};
     };
     const match = await firstMatch([
       ...variants.map(openLookup),
