@@ -1571,7 +1571,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     scannerState.lookupPromise=(async()=>{
       try{
         const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format;
-        const response=await fetch("https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/lookup-barcode-preview",{
+        const response=await fetch("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview",{
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,format:lookupFormat})
         });
         const data=await response.json().catch(()=>({}));
