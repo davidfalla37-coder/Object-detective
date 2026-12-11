@@ -1,0 +1,9 @@
+{
+  "name": "Object Detective",
+  "short_name": "Object Detective",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07101f",
+  "theme_color": "#07101f"
+}
