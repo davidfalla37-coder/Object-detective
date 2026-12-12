@@ -2013,7 +2013,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     repairMessages.push({role,content:content.slice(0,700)});repairMessages=repairMessages.slice(-6);
   }
   function followQuestion(fault,reply,model){
-    return 'Continue one low-risk troubleshooting step at a time. Give one safe external check and ask what happens next. Stop for uncertain or hazardous work. No disassembly of powered equipment, guessed parts, specifications or links. Original fault: '+fault.slice(0,140)+' | Latest observation: '+reply.slice(0,240)+(model?' | User supplied code: '+model.slice(0,60):'');
+    return 'Give one safe external check, then ask what happened. Stop for hazardous or uncertain work. No powered-equipment disassembly or guessed parts, specifications or links. Original fault: '+fault.slice(0,140)+' | Latest observation: '+reply.slice(0,240)+(model?' | User supplied code: '+model.slice(0,60):'');
   }
   function repairCost(parts,labour,replacement){
     if(![parts,labour,replacement].every(finite))return null;
