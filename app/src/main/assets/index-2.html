@@ -1983,14 +1983,15 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   }
   function repairRisk(data,symptom,model,risk){
     if(risk!=='low')return true;
-    const text=[data?.object,data?.category,data?.purpose,symptom,model].join(' ');
+    const text=[data?.object,data?.category,data?.purpose,data?.warning,data?.vehicle_safety,symptom,model].join(' ');
     return /\b(gas|propane|butane|boiler|mains|live wires?|high voltage|electrocution|electric shock|sparks?|smoke|burning|overheat\w*|swollen|lithium|battery pack|microwave|airbags?|brakes?|steering|suspension|fuel system|refrigerant|asbestos|structural|firearm|explosive|pressure vessel|safety.critical)\b/i.test(text);
   }
   function repairReady(){
     const blocked=!!repairController||repairStopped||!el('pro-repair-ack').checked||!el('pro-repair-risk').value||repairRequests>=REPAIR_REQUEST_LIMIT;
     el('pro-repair-generate').disabled=blocked||repairStarted;
     el('pro-repair-next').disabled=blocked||!repairStarted;
-    for(const id of ['pro-repair-camera','pro-repair-gallery','pro-repair-remove-photo','pro-repair-follow','pro-repair-symptom','pro-repair-model'])el(id).disabled=!!repairController||repairStopped;
+    for(const id of ['pro-repair-camera','pro-repair-gallery','pro-repair-remove-photo','pro-repair-follow'])el(id).disabled=!!repairController||repairStopped;
+    for(const id of ['pro-repair-symptom','pro-repair-model'])el(id).disabled=!!repairController||repairStopped||repairStarted;
   }
   function stopRepair(){
     repairStopped=true;repairController?.abort();
@@ -1999,7 +2000,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     el('pro-repair-status').textContent='Professional assistance recommended. This repair session is closed.';repairReady();
   }
   function safetyChanged(){
-    if(repairStarted&&(!el('pro-repair-ack').checked||el('pro-repair-risk').value!=='low')){
+    if((repairStarted||repairController)&&(!el('pro-repair-ack').checked||el('pro-repair-risk').value!=='low')){
       ++repairGeneration;repairController?.abort();repairController=null;stopRepair();
     }else repairReady();
   }
@@ -2083,7 +2084,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       }
       el('pro-repair-status').textContent='Guidance ready. Check the manufacturer instructions before acting.';
     }catch(error){if(n===repairGeneration&&!repairStopped)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
-    finally{clearTimeout(timer);if(n===repairGeneration){repairController=null;repairReady();updateRepairBudget();}}
+    finally{clearTimeout(timer);if(n===repairGeneration){if(controller.signal.aborted&&!repairStopped)el('pro-repair-status').textContent='Repair request timed out. Try again or use the manufacturer manual search.';repairController=null;repairReady();updateRepairBudget();}}
   }
   el('pro-repair-generate').onclick=()=>runRepair(false);
   el('pro-repair-next').onclick=()=>runRepair(true);
