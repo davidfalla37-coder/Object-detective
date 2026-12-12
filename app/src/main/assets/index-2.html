@@ -297,6 +297,65 @@ main{
     @media(max-width:360px){.visual-comparison-grid img{height:115px}}
 
 </style>
+<style>
+/* Compact Pro results: preserve all controls, progressively reveal details. */
+#result{padding:14px;min-width:0;overflow-wrap:anywhere}
+#result>h2{font-size:21px;margin:0 0 8px}
+#result .od-summary-object{padding:6px 0 10px;border:0}
+#result .od-summary-object .value{font-size:21px;line-height:1.25}
+#result .od-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+#result .od-summary-grid .row{padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+#result .od-summary-grid .label{font-size:10px;letter-spacing:.035em}
+#result .od-summary-grid .value{font-size:15px;line-height:1.3;margin-top:4px}
+#result .od-summary-grid .condition-badge{margin:4px 0 0}
+#result .od-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#result .od-quick-actions button{min-width:0;min-height:44px;font-size:14px;padding:9px 6px;white-space:normal}
+#result .od-fold{min-width:0;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel)}
+#result .od-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;font-size:15px;font-weight:750;color:var(--text);cursor:pointer;list-style:none;min-height:44px}
+#result .od-fold>summary::-webkit-details-marker{display:none}
+#result .od-fold>summary::after{content:'+';font-size:21px;color:var(--accent);line-height:1}
+#result .od-fold[open]>summary::after{content:'−'}
+#result .od-fold-body{padding:0 12px 12px;min-width:0}
+#result .od-fold-body .card,#result #pro-toolkit,#result #pro-repair-guide,#result #pro-repair-costs{padding:0;margin:8px 0;border:0;border-radius:0;box-shadow:none;background:transparent;min-width:0}
+#result .od-fold-body h2,#result .od-fold-body h3{font-size:17px;margin:6px 0}
+#result .od-fold-body .row,#result .pro-dossier-row{padding:8px 0}
+#result .od-fold-body .value,#result .pro-dossier-value{font-size:14px;line-height:1.45;font-weight:550}
+#result .od-fold-body p,#result .od-fold-body .explain{font-size:13px;line-height:1.45;margin:7px 0}
+#result .pro-dossier-intro{display:none}
+#result .od-fold-body .buttons,#result .od-fold-body .market-links,#result .od-fold-body .match-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#result .od-fold-body .market-links a,#result .od-fold-body button,#result .od-fold-body label{min-width:0;overflow-wrap:anywhere;white-space:normal}
+#result .od-fold-body .market-links a,#result .od-fold-body button{font-size:13px;min-height:44px;padding:9px 7px}
+#result #pro-repair-guide .match-fields{grid-template-columns:minmax(0,1fr)}
+#result #pro-repair-costs .match-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#result #pro-repair-symptom,#result #pro-repair-follow{display:block;width:100%;max-width:100%;resize:vertical;font:inherit;font-size:14px;padding:10px;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:10px}
+#result .od-fold-body input:not([type=checkbox]),#result .od-fold-body textarea,#result .od-fold-body select{max-width:100%;min-width:0}
+#result #pro-repair-disclaimer{padding:10px}
+#result #pro-repair-disclaimer p{font-size:13px}
+#result #visual-reference{margin:8px 0;padding:10px;box-shadow:none}
+#result #visual-reference h3{font-size:15px;margin:0 0 5px}
+#result #visual-reference p{font-size:12px;line-height:1.4;margin:5px 0}
+#result .visual-comparison-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+#result .visual-comparison-grid img{height:140px;object-fit:contain}
+#result .visual-comparison-grid .od-reference-empty{display:grid;place-items:center;min-height:92px;padding:8px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:12px}
+#result #visual-reference-search{display:inline-block;font-size:13px;font-weight:650;color:var(--accent);margin-top:5px}
+#photo-area.has-photo{height:var(--photo-height,240px);aspect-ratio:auto;min-height:0;max-height:72vh;display:block}
+#photo-area.has-photo #preview{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain!important;object-position:center}
+#photo-area.has-photo #placeholder{display:none}
+#result #accuracy-feedback{background:transparent;box-shadow:none}
+#result #accuracy-feedback h3{color:var(--text)}
+#result #accuracy-feedback p{color:var(--muted)}
+:root[data-theme="light"] .brand-name,:root[data-theme="light"] .brand-name strong{color:#17466b}
+:root[data-theme="light"] .brand-name span,:root[data-theme="light"] .section-kicker{color:#45647e}
+:root[data-theme="light"] .pro-dossier-kicker,:root[data-theme="light"] .pro-dossier-label{color:#795515}
+@media(prefers-color-scheme:light){
+ :root[data-theme="system"] .brand-name,:root[data-theme="system"] .brand-name strong{color:#17466b}
+ :root[data-theme="system"] .brand-name span,:root[data-theme="system"] .section-kicker{color:#45647e}
+ :root[data-theme="system"] .pro-dossier-kicker,:root[data-theme="system"] .pro-dossier-label{color:#795515}
+ :root[data-theme="system"] #result #accuracy-feedback{background:transparent;color:#17243a}
+ :root[data-theme="system"] .visual-comparison-grid img{background:#f3f7fb}
+}
+@media(max-width:340px){#result .od-fold-body .market-links,#result #pro-repair-costs .match-fields{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <main>
@@ -359,15 +418,26 @@ main{
 
   <section class="card hidden" id="result">
     <h2>Investigation result</h2>
-    <div class="row"><span class="label">Likely object</span><span class="value" id="object"></span></div>
-    <div class="row"><span class="label">Category</span><span class="value" id="category"></span></div>
-    <div class="row"><span class="label">Purpose</span><span class="value" id="purpose"></span></div>
-    <div class="row"><span class="label">Estimated second-hand value</span><span class="value" id="value_estimate"></span></div>
-    <div class="row"><span class="label">Condition assessment</span><span class="condition-badge cannot-tell" id="condition_badge">Can't tell</span><span class="value" id="condition"></span></div>
-    <div class="row"><span class="label">Object-type confidence</span><span class="value" id="confidence"></span></div>
-    <p class="explain" id="confidence-note">This is an AI estimate of the broad object identification, not a verified probability. Exact model certainty is shown separately.</p>
-    <div class="row"><span class="label">Exact make/model match</span><span class="value" id="exact-match">Not confirmed</span></div>
-    <p class="explain" id="exact-match-evidence"></p>
+    <div class="row od-summary-object"><span class="label">Likely object</span><span class="value" id="object"></span></div>
+    <div class="od-summary-grid">
+      <div class="row"><span class="label">Used value estimate</span><span class="value" id="value_estimate"></span></div>
+      <div class="row"><span class="label">Condition</span><span class="condition-badge cannot-tell" id="condition_badge">Can't tell</span></div>
+      <div class="row"><span class="label">Object confidence (AI)</span><span class="value" id="confidence"></span></div>
+      <div class="row"><span class="label">Exact model</span><span class="value" id="exact-match">Not confirmed</span></div>
+    </div>
+    <div class="od-quick-actions" aria-label="Pro shortcuts">
+      <button type="button" class="primary" id="od-quick-repair">AI Repair</button>
+      <button type="button" class="secondary" id="od-quick-value">Value &amp; profit</button>
+      <button type="button" class="secondary" id="od-quick-sell">Sell item</button>
+      <button type="button" class="secondary" id="od-quick-research">More Pro tools</button>
+    </div>
+    <div id="od-details-source">
+      <div class="row"><span class="label">Category</span><span class="value" id="category"></span></div>
+      <div class="row"><span class="label">Purpose</span><span class="value" id="purpose"></span></div>
+      <div class="row"><span class="label">Condition evidence</span><span class="value" id="condition"></span></div>
+      <p class="explain" id="confidence-note">AI confidence is not a verified probability. Exact model certainty is separate.</p>
+      <p class="explain" id="exact-match-evidence"></p>
+    </div>
     <section class="card pro-dossier" id="pro-dossier" aria-label="Pro investigation dossier">
       <p class="pro-dossier-kicker">OBJECT DETECTIVE PRO · INVESTIGATION DOSSIER</p>
       <h3>Beyond the basic result</h3>
@@ -391,8 +461,9 @@ main{
       <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
       <div class="visual-comparison-grid">
         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
-        <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
+        <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"><div id="od-reference-empty" class="od-reference-empty">Searching…</div></div>
       </div>
+      <a id="visual-reference-search" class="hidden" target="_blank" rel="noopener noreferrer">Search reference images online (unverified)</a>
       <p class="visual-reference-credit" id="visual-reference-credit"></p>
       <a class="visual-reference-source" id="visual-reference-source" href="#" target="_blank" rel="noopener noreferrer">View original image and licence</a>
       <div class="feedback-actions">
@@ -561,6 +632,7 @@ main{
       </div>
       <p class="photo-guide">Search links are research starting points, not verified manuals or compatible parts. AI advice is not an inspection or a confirmed diagnosis.</p>
     </section>
+    <section id="od-profit-section">
     <h3>Profit Detective</h3>
     <p>Enter realistic prices and fees to calculate potential resale profit in GBP.</p>
     <div class="match-fields">
@@ -570,6 +642,7 @@ main{
       <label>Postage and other costs (£)<input id="pro-postage" type="number" min="0" step=".01" inputmode="decimal" value="0"></label>
     </div>
     <div class="tip" id="pro-profit-output" aria-live="polite">Enter a purchase cost and expected selling price.</div>
+    </section>
     <div class="buttons">
       <button type="button" class="secondary" id="pro-listing-jump">Sell My Item</button>
       <button type="button" class="secondary" id="pro-save-collection">Save to My Collections</button>
@@ -1014,10 +1087,9 @@ async function loadVisualReference(data,targetContainer){
   const feedback=document.getElementById('visual-reference-feedback');
   const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
   if(targetContainer)targetContainer.appendChild(panel);
-  else{
-    const evidence=document.getElementById('exact-match-evidence');
-    if(evidence&&evidence.parentNode)evidence.parentNode.insertBefore(panel,evidence.nextSibling);
-  }
+  else if(panel.parentNode!==result)result.insertBefore(panel,document.getElementById('od-fold-details'));
+  const empty=document.getElementById('od-reference-empty'),search=document.getElementById('visual-reference-search');
+  empty.classList.remove('hidden');empty.textContent='Searching…';search.classList.add('hidden');search.removeAttribute('href');
   panel.classList.remove('hidden');
   note.textContent='Finding a reference photograph…';
   referenceImage.removeAttribute('src');
@@ -1038,8 +1110,10 @@ async function loadVisualReference(data,targetContainer){
     userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
   }
   const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
-  const query=[...new Set(queryParts)].join(' ').slice(0,180);
-  if(!query){note.textContent='No clear product name was available to search for a reference photograph.';return;}
+  const query=[...new Set(queryParts.filter((part,index,all)=>!all.some((other,j)=>j!==index&&other.length>part.length&&other.toLowerCase().includes(part.toLowerCase()))))].join(' ').slice(0,180);
+  if(!query){empty.textContent='No reference available';note.textContent='No clear product name was available to search for a reference photograph.';return;}
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(query);
+  search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
     const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:AbortSignal.timeout(12000),body:JSON.stringify({mode:'reference-search',query})});
@@ -1049,7 +1123,7 @@ async function loadVisualReference(data,targetContainer){
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
     const remoteImage=typeof payload.imageUrl==='string'&&(()=>{try{const url=new URL(payload.imageUrl);return url.protocol==='https:'&&(url.hostname==='upload.wikimedia.org'||url.hostname.endsWith('.wikimedia.org')||url.hostname.endsWith('.wikipedia.org'));}catch{return false;}})();
     if(!embeddedImage&&!remoteImage){
-      note.textContent='No suitable reference photograph was found. Your own photograph is shown for comparison; the identification is still available.';
+      empty.textContent='No verified reference available';note.textContent='No suitable reference found. Search images online to compare manually.';
       return;
     }
     let triedRemoteFallback=false;
@@ -1057,7 +1131,7 @@ async function loadVisualReference(data,targetContainer){
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
-      referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';
+      empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';
       note.textContent='Reference photograph loaded: '+(payload.title||'Possible match')+'. Compare logos, markings and model details. It may be a similar item, not the exact model.';
     };
     referenceImage.onerror=()=>{
@@ -1067,12 +1141,12 @@ async function loadVisualReference(data,targetContainer){
         referenceImage.src=payload.imageUrl;
         return;
       }
-      referenceImage.removeAttribute('src');
-      note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
+      referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');empty.textContent='Reference unavailable';
+      note.textContent='The reference photograph could not be displayed. Search images online to compare manually.';
     };
     referenceImage.src=embeddedImage?payload.imageDataUrl:payload.imageUrl;
   }catch(error){
-    if(requestId===visualReferenceRequestId&&generation===investigationGeneration)note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';
+    if(requestId===visualReferenceRequestId&&generation===investigationGeneration){empty.textContent='Reference unavailable';note.textContent='Reference service unavailable. Search images online to compare manually.';}
   }
 }
 document.getElementById('visual-reference-match').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this reference as looking like the same item. This feedback stays on this device and is not sent automatically.';};
@@ -1081,6 +1155,7 @@ document.getElementById('visual-reference-mismatch').onclick=()=>{
   const image=document.getElementById('visual-reference-image');image.onload=null;image.onerror=null;image.removeAttribute('src');image.style.display='none';
   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
   document.getElementById('visual-reference-credit').textContent='';
+  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Reference rejected';
   document.getElementById('visual-reference').querySelector('.feedback-actions').style.display='none';
   document.getElementById('visual-reference-note').textContent='Incorrect comparison removed. Your identification remains available; use the model number to check a suitable reference.';
   document.getElementById('visual-reference-feedback').textContent='The rejected picture is not evidence for this identification.';
@@ -1245,6 +1320,7 @@ function render(data,saveResult=true){
   }
   document.getElementById('shops').classList.toggle('hidden',!query&&!isWholeVehicle);
   updateSellDraft(data);resetChat(data);
+  window.odResetResultFolds?.();
   result.classList.remove('hidden');
   if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
   result.scrollIntoView({behavior:'auto',block:'start'});
@@ -1931,10 +2007,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     auth:'List visible authenticity clues, inconsistencies and manufacturer verification steps. Explain which evidence is missing. Do not certify authenticity from photographs.',
     auto:'If this is a vehicle or mechanical component, explain how to verify OEM part numbers, vehicle make/model/year/engine and fitment with manufacturer records. Do not guess fitment or advise unsafe installation. Otherwise explain why automotive research is not applicable.',
   };
-  function to(id){el(id).scrollIntoView({behavior:'smooth',block:'start'})}
+  function to(id){const node=el(id);for(let fold=node.closest('details.od-fold');fold;fold=fold.parentElement.closest('details.od-fold'))fold.open=true;node.scrollIntoView({behavior:'smooth',block:'start'})}
   el('pro-research-actions').addEventListener('click',event=>{
     const task=event.target.closest('button')?.dataset.proTask;if(!task||!active)return;
-    if(task==='repair'){el('pro-repair-guide').classList.remove('hidden');to('pro-repair-guide');el('pro-repair-symptom').focus();return;}
+    if(task==='repair'){el('pro-repair-guide').classList.remove('hidden');to('pro-repair-guide');return;}
     to('chat-card');const input=el('chat-question');input.focus();
     if(task==='ask')return;
     input.value=prompts[task];el('chat-form').requestSubmit();
@@ -2138,6 +2214,37 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   button.onclick=()=>{let saved='';try{saved=localStorage.getItem(keyName)||''}catch{};void verify(field.value||saved)};
   document.getElementById('founding-forget').onclick=()=>{++generation;button.disabled=false;try{localStorage.removeItem(keyName);field.value='';status.textContent='Local key removed. Your lifetime grant remains valid; keep your private recovery key.'}catch{status.textContent='Could not remove the local key.'}};
   try{const saved=localStorage.getItem(keyName);if(saved)void verify(saved)}catch{}
+})();
+
+/* Move existing nodes only: retain the original IDs, event listeners and data flow. */
+(()=>{
+  const el=id=>document.getElementById(id),r=el('result'),folds=[];
+  function fold(id,label,nodes){
+    const d=document.createElement('details');d.className='od-fold';d.id=id;
+    const summary=document.createElement('summary');summary.textContent=label;d.appendChild(summary);
+    const body=document.createElement('div');body.className='od-fold-body';d.appendChild(body);
+    for(const node of nodes){if(node)body.appendChild(node)}
+    r.appendChild(d);folds.push(d);return d;
+  }
+  // Safety warnings always visible; comparison follows the short summary.
+  r.insertBefore(el('warning'),el('visual-reference'));
+  r.appendChild(el('visual-reference'));
+  fold('od-fold-details','Identification evidence & details',[el('od-details-source'),el('explanation'),el('compatibility'),el('pro-dossier')]);
+  fold('od-fold-repair','AI Repair Assistant',[el('pro-repair-guide')]);
+  fold('od-fold-value','Value research & profit',[el('pro-research-links'),el('od-profit-section')]);
+  fold('od-fold-sell','Sell this item',[el('sell-card')]);
+  fold('od-fold-tools','More Pro tools & reports',[el('pro-toolkit')]);
+  fold('od-fold-ask','Ask the Detective',[el('chat-card')]);
+  fold('od-fold-buy','Shopping & vehicle details',[el('vehicle-details'),el('shops')]);
+  fold('od-fold-feedback','Was this identification right?',[el('accuracy-feedback')]);
+  function openFold(id){const d=el(id);d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}
+  function repair(){el('pro-repair-guide').classList.remove('hidden');openFold('od-fold-repair')}
+  el('od-quick-repair').onclick=repair;
+  el('od-quick-value').onclick=()=>openFold('od-fold-value');
+  el('od-quick-sell').onclick=()=>openFold('od-fold-sell');
+  el('od-quick-research').onclick=()=>openFold('od-fold-tools');
+  el('od-fold-repair').querySelector('summary').addEventListener('click',()=>el('pro-repair-guide').classList.remove('hidden'));
+  window.odResetResultFolds=()=>{folds.forEach(d=>d.open=false)};
 })();
 </script>
 </body>
