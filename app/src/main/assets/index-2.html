@@ -404,6 +404,13 @@ main{
     <div id="error" class="hidden"></div>
   </section>
 
+  <section class="card" id="pro-inventory">
+    <details><summary><strong>My Inventory · actual profits</strong></summary>
+      <p class="photo-guide">Private records on this device. Add items from Value &amp; profit; record actual selling prices and costs when sold.</p>
+      <p id="pro-inventory-total" role="status"></p><div id="pro-inventory-items"></div>
+      <button class="secondary" id="pro-inventory-clear" type="button">Delete inventory records</button>
+    </details>
+  </section>
   <section class="card" id="pro-collections">
     <h2>My Collections</h2><p>Private, on-device collection records. Values are your own estimates, not appraisals.</p>
     <div class="match-fields"><label>Collection name<input id="pro-collection-name" maxlength="60" value="My collection"></label></div>
@@ -566,6 +573,7 @@ main{
       <a id="pro-new-link" target="_blank" rel="noopener noreferrer">Compare new prices</a>
       <a id="pro-manual-link" target="_blank" rel="noopener noreferrer">Find manuals</a>
       <a id="pro-parts-link" target="_blank" rel="noopener noreferrer">Find replacement parts</a>
+      <a id="pro-price-link" target="_blank" rel="noopener noreferrer">Compare retailer prices</a>
     </div>
     <section id="pro-repair-guide" class="card hidden" aria-labelledby="pro-repair-heading">
       <h3 id="pro-repair-heading">AI Repair Assistant — How to fix it</h3>
@@ -600,6 +608,8 @@ main{
       <button class="primary" id="pro-repair-generate" type="button" disabled style="width:100%;margin-top:10px">Get my repair guide</button>
       <p id="pro-repair-status" role="status" aria-live="polite"></p>
       <div id="pro-repair-output" class="tip hidden" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
+      <div class="buttons hidden" id="pro-repair-audio"><button type="button" class="secondary" id="pro-repair-speak">Read latest guidance aloud</button><button type="button" class="secondary" id="pro-repair-quiet">Stop reading</button></div>
+      <p id="pro-repair-audio-status" role="status"></p>
       <section id="pro-repair-follow-panel" class="hidden" aria-label="Interactive troubleshooting">
         <h3>Continue with AI Repair</h3>
         <div id="pro-repair-thread" class="chat-thread" role="log" aria-live="polite"></div>
@@ -629,8 +639,9 @@ main{
       <div class="market-links">
         <a id="pro-repair-manual" target="_blank" rel="noopener noreferrer">Search manufacturer manuals</a>
         <a id="pro-repair-parts" target="_blank" rel="noopener noreferrer">Search replacement parts</a>
+      <a id="pro-repair-video" target="_blank" rel="noopener noreferrer">Find manufacturer video guides</a>
       </div>
-      <p class="photo-guide">Search links are research starting points, not verified manuals or compatible parts. AI advice is not an inspection or a confirmed diagnosis.</p>
+      <p class="photo-guide">Search links are research starting points, not verified manuals, video instructions or compatible parts. AI advice is not an inspection or a confirmed diagnosis.</p>
     </section>
     <section id="od-profit-section">
     <h3>Profit Detective</h3>
@@ -642,6 +653,13 @@ main{
       <label>Postage and other costs (£)<input id="pro-postage" type="number" min="0" step=".01" inputmode="decimal" value="0"></label>
     </div>
     <div class="tip" id="pro-profit-output" aria-live="polite">Enter a purchase cost and expected selling price.</div>
+    <details class="od-fold" id="pro-bargain"><summary>Bargain Detector · maximum buy price</summary><div class="od-fold-body">
+      <p>Use a realistic selling price from comparable sales, fees and all other costs above.</p>
+      <label>Target profit (£)<input id="pro-target-profit" type="number" min="0" step=".01" inputmode="decimal" value="20"></label>
+      <p class="tip" id="pro-bargain-output" aria-live="polite">Enter a selling price to calculate your maximum purchase price.</p>
+    </div></details>
+    <button type="button" class="secondary" id="pro-inventory-add" style="width:100%;margin-top:8px">Save purchase to My Inventory</button>
+    <p id="pro-inventory-add-status" role="status"></p>
     </section>
     <div class="buttons">
       <button type="button" class="secondary" id="pro-listing-jump">Sell My Item</button>
@@ -649,6 +667,8 @@ main{
       <button type="button" class="primary" id="pro-pdf-report">Save PDF report</button>
       <button type="button" class="secondary" id="pro-collections-jump">View My Collections</button>
     </div>
+    <div class="market-links"><a href="https://www.gov.uk/product-safety-alerts-reports-recalls" target="_blank" rel="noopener noreferrer">UK product recalls</a><a href="https://www.gov.uk/check-vehicle-recall" target="_blank" rel="noopener noreferrer">UK vehicle recalls</a></div>
+    <p class="photo-guide">Official recall search links: check the exact model and batch. No result does not prove safety.</p>
     <p id="pro-tool-status" role="status"></p>
   </section>
   <section class="card sell-card" id="sell-card">
@@ -873,7 +893,7 @@ galleryFile.onchange=()=>addSelectedFiles(galleryFile.files);
 async function addSelectedFiles(fileList){
   const incoming=Array.from(fileList||[]).slice(0,PRO_PHOTO_LIMIT-selectedFiles.length);
   if(!incoming.length)return;
-  cancelInvestigation();statusBox.classList.add('hidden');
+  cancelInvestigation();currentFeedbackData=null;window.odProRefresh?.(null);statusBox.classList.add('hidden');
   const generation=investigationGeneration;
   takePhoto.disabled=true;
   chooseGallery.disabled=true;
@@ -1928,6 +1948,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   move("match-helper",screens.tools);
   move("history-card",screens.history);
   move("pro-collections",screens.history);
+  move("pro-inventory",screens.history);
   move("app-settings",screens.settings);
   move("app-feedback",screens.help);
   const payment=document.getElementById("payment-promise-title");
@@ -1981,13 +2002,54 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const fees=Number(sale)*Number(fee)/100,net=Number(sale)-fees-Number(other)-Number(cost);
     return {net,fees,margin:Number(sale)>0?net/Number(sale)*100:null};
   }
+  function bargain(sale,fee,other,target){
+    if(![sale,fee,other,target].every(finite)||Number(fee)>100)return null;
+    const available=Number(sale)*(1-Number(fee)/100)-Number(other)-Number(target);
+    return {maximum:Math.max(0,Math.floor((available+1e-9)*100)/100),possible:available>=0};
+  }
+  function refreshBargain(){
+    const v=bargain(...['pro-sale','pro-fee','pro-postage','pro-target-profit'].map(id=>el(id).value));
+    el('pro-bargain-output').textContent=!v?'Enter a valid selling price, fee, costs and target profit.':!v.possible?'Target profit is not achievable at these assumptions, even if the item is free.':'Maximum buy price: '+money(v.maximum)+'. Based on your figures, not a guaranteed profit.';
+  }
   function refreshProfit(){
     const v=profit(...['pro-cost','pro-sale','pro-fee','pro-postage'].map(id=>el(id).value));
     el('pro-profit-output').textContent=v?'Estimated '+(v.net<0?'loss: ':'profit: ')+money(Math.abs(v.net))+' · selling fees '+money(v.fees)+(v.margin===null?'':' · margin '+v.margin.toFixed(1)+'%'):'Enter valid non-negative amounts and a fee between 0% and 100%.';
   }
-  ['pro-cost','pro-sale','pro-fee','pro-postage'].forEach(id=>el(id).addEventListener('input',refreshProfit));
+  ['pro-cost','pro-sale','pro-fee','pro-postage','pro-target-profit'].forEach(id=>el(id).addEventListener('input',()=>{refreshProfit();refreshBargain()}));
   function read(){try{const a=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(a)?a:[]}catch{return[]}}
   function write(a){try{localStorage.setItem(key,JSON.stringify(a));return true}catch{return false}}
+  const inventoryKey='od-pro-inventory-v1';
+  function readInventory(){try{const data=JSON.parse(localStorage.getItem(inventoryKey)||'[]');return Array.isArray(data)?data:[]}catch{return[]}}
+  function writeInventory(items){try{localStorage.setItem(inventoryKey,JSON.stringify(items));return true}catch{return false}}
+  function inventoryTotals(items){
+    const sold=items.filter(x=>x.sold!==null&&typeof x.sold==='number'&&finite(x.sold)&&finite(x.cost)&&finite(x.expenses));
+    const open=items.filter(x=>x.sold===null);
+    return {sold:sold.length,open:open.length,profit:sold.reduce((sum,x)=>sum+x.sold-x.cost-x.expenses,0),stock:open.reduce((sum,x)=>sum+(finite(x.cost)?Number(x.cost):0),0)};
+  }
+  function renderInventory(){
+    const items=readInventory(),totals=inventoryTotals(items),target=el('pro-inventory-items');target.replaceChildren();
+    el('pro-inventory-total').textContent=totals.open+' unsold · '+money(totals.stock)+' purchase costs · '+totals.sold+' sold · '+money(totals.profit)+' recorded profit/loss';
+    for(const item of items){
+      const d=document.createElement('details');d.className='tip';const summary=document.createElement('summary');summary.textContent=item.name+' · '+(item.sold===null?'Unsold':'Sold');d.append(summary);
+      const p=document.createElement('p');p.textContent='Purchase cost: '+money(item.cost);d.append(p);
+      const fields={};
+      for(const [k,label,value] of [['sold','Actual selling price (£), blank if unsold',item.sold],['expenses','Actual fees, postage, repair and other costs (£)',item.expenses]]){
+        const l=document.createElement('label');l.textContent=label;const f=document.createElement('input');f.type='number';f.min='0';f.step='.01';f.inputMode='decimal';f.value=value??'';f.style.width='100%';l.append(f);d.append(l);fields[k]=f;
+      }
+      const save=document.createElement('button');save.type='button';save.className='secondary';save.textContent='Save actual figures';
+      save.onclick=()=>{const s=fields.sold.value,e=fields.expenses.value;if((s!==''&&!finite(s))||!finite(e)){el('pro-inventory-total').textContent='Enter valid amounts.';return}if(writeInventory(readInventory().map(x=>x.id===item.id?{...x,sold:s===''?null:Number(s),expenses:Number(e)}:x)))renderInventory();else el('pro-inventory-total').textContent='Unable to save on this device.'};
+      const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='Remove';del.onclick=()=>{if(writeInventory(readInventory().filter(x=>x.id!==item.id)))renderInventory()};d.append(save,del);target.append(d);
+    }
+  }
+  el('pro-inventory-add').onclick=()=>{
+    const status=el('pro-inventory-add-status'),cost=el('pro-cost').value;
+    if(!active||!active.object||/^(unknown|unidentified)$/i.test(active.object)||!finite(cost)){status.textContent='Identify an item and enter its actual purchase cost first.';return}
+    const items=readInventory();if(items.length>=250){status.textContent='Inventory is full. Remove an item first.';return}
+    const item={id:Date.now()+'-'+Math.random().toString(36).slice(2),name:String(active.object).slice(0,160),cost:Number(cost),sold:null,expenses:0};
+    status.textContent=writeInventory([item,...items])?'Purchase saved locally. Find it under History → My Inventory.':'Could not save purchase.';
+    renderInventory();
+  };
+  el('pro-inventory-clear').onclick=()=>{if(confirm('Delete all inventory records on this device?')&&writeInventory([]))renderInventory()};
   function collections(){
     const items=read(),target=el('pro-collection-items');target.replaceChildren();
     const valued=items.filter(x=>typeof x.value==='number'&&Number.isFinite(x.value)&&x.value>=0);
@@ -2039,7 +2101,13 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   function updateRepairBudget(){
     el('pro-repair-budget').textContent=Math.max(0,REPAIR_REQUEST_LIMIT-repairRequests)+' AI requests remaining in this repair session. Photo analysis uses one additional request.';
   }
+  let latestRepairAudio='';
+  function stopReading(){try{window.speechSynthesis?.cancel()}catch{}}
+  function setRepairAudio(text){stopReading();latestRepairAudio=text;el('pro-repair-audio').classList.toggle('hidden',!text);el('pro-repair-audio-status').textContent='';}
+  el('pro-repair-speak').onclick=()=>{if(!latestRepairAudio||repairStopped||!el('pro-repair-ack').checked)return;try{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw Error('Unavailable');stopReading();const utterance=new window.SpeechSynthesisUtterance(latestRepairAudio);utterance.lang='en-GB';utterance.rate=.9;utterance.onerror=()=>{el('pro-repair-audio-status').textContent='Voice reading unavailable. Read the on-screen guidance.'};window.speechSynthesis.speak(utterance)}catch{el('pro-repair-audio-status').textContent='Voice reading is unavailable on this device.'}};
+  el('pro-repair-quiet').onclick=stopReading;
   function resetRepair(data){
+    setRepairAudio('');
     ++repairGeneration;repairController?.abort();repairController=null;repairMessages=[];repairRequests=0;repairStopped=false;repairStarted=false;repairInitialFault='';
     el('pro-repair-guide').classList.add('hidden');el('pro-repair-follow-panel').classList.add('hidden');
     el('pro-repair-ack').checked=false;el('pro-repair-risk').value='';
@@ -2053,6 +2121,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const query=[active?.brand,active?.model_number,active?.model,active?.object,el('pro-repair-model').value.trim()].filter(x=>typeof x==='string'&&x.trim()&&!/^(unknown|unconfirmed)$/i.test(x)).join(' ').slice(0,300);
     el('pro-repair-manual').href='https://www.google.com/search?q='+encodeURIComponent(query+' manufacturer official troubleshooting manual');
     el('pro-repair-parts').href='https://www.google.com/search?q='+encodeURIComponent(query+' OEM replacement parts');
+    el('pro-repair-video').href='https://www.youtube.com/results?search_query='+encodeURIComponent(query+' official manufacturer troubleshooting');
   }
   function repairQuestion(symptom,model){
     return 'Give a concise repair guide: possible causes, safe numbered checks, tools/parts to verify, and when to stop. For low-risk repairs give practical steps. If model uncertain ask for identifiers. No invented specifications, compatibility or links. Refer hazardous electrical, gas, battery or safety-critical work to a qualified professional. Fault: '+symptom.slice(0,240)+(model?' | Model/error code: '+model.slice(0,80):'');
@@ -2070,7 +2139,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     for(const id of ['pro-repair-symptom','pro-repair-model'])el(id).disabled=!!repairController||repairStopped||repairStarted;
   }
   function stopRepair(){
-    repairStopped=true;repairController?.abort();
+    setRepairAudio('');repairStopped=true;repairController?.abort();
     el('pro-repair-output').textContent='Stop: this may involve hazardous, uncertain or safety-critical work. Do not attempt disassembly or repair based on AI guidance. Stop using the item if unsafe, follow manufacturer safety instructions, and contact a qualified repairer.';
     el('pro-repair-output').classList.remove('hidden');el('pro-repair-follow-panel').classList.add('hidden');el('pro-repair-thread').replaceChildren();repairMessages=[];clearRepairPhoto();
     el('pro-repair-status').textContent='Professional assistance recommended. This repair session is closed.';repairReady();
@@ -2158,6 +2227,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         appendRepair('user',userReply+(photo?' [Follow-up photo checked]':''));
         appendRepair('assistant',answer);el('pro-repair-follow').value='';clearRepairPhoto();
       }
+      setRepairAudio(answer);
       el('pro-repair-status').textContent='Guidance ready. Check the manufacturer instructions before acting.';
     }catch(error){if(n===repairGeneration&&!repairStopped)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
     finally{clearTimeout(timer);if(n===repairGeneration){if(controller.signal.aborted&&!repairStopped)el('pro-repair-status').textContent='Repair request timed out. Try again or use the manufacturer manual search.';repairController=null;repairReady();updateRepairBudget();}}
@@ -2169,11 +2239,12 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     if(!data){el('pro-tool-context').textContent='Run an investigation first.';return;}
     el('pro-tool-context').textContent='Researching: '+(data.object||'Unconfirmed object');
     for(const id of ['pro-cost','pro-sale'])el(id).value='';
-    el('pro-fee').value='0';el('pro-postage').value='0';refreshProfit();
+    el('pro-fee').value='0';el('pro-postage').value='0';el('pro-target-profit').value='20';el('pro-inventory-add-status').textContent='';refreshProfit();refreshBargain();
     const query=[data.brand,data.model_number,data.part_number,data.model,data.object].filter(x=>typeof x==='string'&&x.trim()&&!/^(unknown|unconfirmed)$/i.test(x)).join(' ').slice(0,240);
     const q=encodeURIComponent(query);
     el('pro-sold-link').href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+q;
     el('pro-new-link').href='https://www.google.com/search?tbm=shop&q='+q;
+    el('pro-price-link').href='https://www.google.com/search?tbm=shop&q='+encodeURIComponent(query+' price compare');
     el('pro-manual-link').href='https://www.google.com/search?q='+encodeURIComponent(query+' manufacturer official manual');
     el('pro-parts-link').href='https://www.google.com/search?q='+encodeURIComponent(query+' OEM replacement parts');
     repairLinks();
@@ -2188,7 +2259,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       el('pro-tool-status').textContent='Choose Save as PDF in the Android print dialog.';
     }catch(e){el('pro-tool-status').textContent=e.message||'Report unavailable.'}finally{b.disabled=false}
   };
-  collections();
+  collections();renderInventory();
 })();
 
 
@@ -2244,7 +2315,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   el('od-quick-sell').onclick=()=>openFold('od-fold-sell');
   el('od-quick-research').onclick=()=>openFold('od-fold-tools');
   el('od-fold-repair').querySelector('summary').addEventListener('click',()=>el('pro-repair-guide').classList.remove('hidden'));
-  window.odResetResultFolds=()=>{folds.forEach(d=>d.open=false)};
+  window.odResetResultFolds=()=>{folds.forEach(d=>d.open=false);el('pro-bargain').open=false};
 })();
 </script>
 </body>
