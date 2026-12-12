@@ -1,11 +1,10 @@
-name: Build Object Detective Google Play AAB
+name: Build Object Detective INTERNAL candidate AAB
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
-      - release-candidate-1.30
+      - release-candidate-1.30.3-internal
 
 jobs:
   build:
@@ -26,27 +25,55 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Fail if refreshed layout or history-photo protection is missing
+      - name: Verify protected features and identification safeguards
+        run: |
+          bash scripts/verify-protected-app-features.sh
+          bash scripts/verify-identification-reliability.sh
+      - name: Point internal candidate at the same isolated Free service as the test APK
         run: |
           FILE="app/src/main/assets/index-2.html"
-          grep -q 'id="od-bottom-nav"' "$FILE"
-          if [ "$GITHUB_REF_NAME" = 'release-candidate-1.30' ]; then
-            grep -Fq 'el.id="od-screen-"+id' "$FILE"
-          else
-            grep -q 'class="od-screen' "$FILE"
-          fi
-          grep -q 'indexedDB.open(HISTORY_PHOTOS_DB' "$FILE"
-          grep -q 'restoreHistoryPhotos(item.id)' "$FILE"
-          grep -q 'async function saveInvestigation(data)' "$FILE"
-          grep -q 'applicationIdSuffix ".test"' app/build.gradle
-          grep -Fq 'functions/v1/investigate-object' "$FILE"
-          if [ "$GITHUB_REF_NAME" = 'release-candidate-1.30' ]; then
-            grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
-            grep -q 'versionCode 31' app/build.gradle
-          else
-            ! grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
-            grep -q 'versionCode 21' app/build.gradle
-          fi
+          SOURCE="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview"
+          TARGET="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-free-preview"
+          # Require the exact UI source that passed the isolated Free APK build.
+          test "$(git hash-object "$FILE")" = "56ec3522043dd2741bb4959e520ce5472fabde0b"
+          grep -Fq "$SOURCE" "$FILE"
+          sed -i "s|$SOURCE|$TARGET|g" "$FILE"
+          grep -Fq "$TARGET" "$FILE"
+          grep -Fq 'functions/v1/lookup-barcode-preview' "$FILE"
+          grep -Fq 'versionCode 34' app/build.gradle
+          grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
+          ! grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
+      - name: Check real public catalogues without AI calls
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, os, urllib.parse
+          summary = ["## Public catalogue smoke checks", "", "These checks do not establish device accuracy or production readiness."]
+          def request_json(url, body=None):
+              req=urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={"User-Agent":"ObjectDetective/1.30.3 (internal catalogue QA)","Content-Type":"application/json"})
+              with urllib.request.urlopen(req, timeout=22) as response:
+                  return json.load(response)
+          for code in ["3017620422003", "054130023002"]:
+              try:
+                  result=request_json("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview", {"code":code,"format":"EAN_13" if len(code)==13 else "UPC_A"})
+                  if result.get("found") and result.get("product",{}).get("name"):
+                      summary.append(f"- {code}: catalogue returned {result['product']['name']} ({result.get('source','unknown source')}); physical package comparison required.")
+                  else:
+                      summary.append(f"- {code}: no confirmed catalogue match ({result.get('message','no result')}).")
+              except Exception as e:
+                  summary.append(f"- {code}: lookup failed ({type(e).__name__}).")
+          try:
+              query=urllib.parse.urlencode({"action":"query","generator":"search","gsrnamespace":"6","gsrsearch":"TCL TV remote control","gsrlimit":"12","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"640","format":"json","origin":"*"})
+              result=request_json("https://commons.wikimedia.org/w/api.php?"+query)
+              count=len(result.get("query",{}).get("pages",{}))
+              summary.append(f"- TCL remote image catalogue returned {count} candidate records; a matching licensed photograph is not guaranteed.")
+          except Exception as e:
+              summary.append(f"- Image catalogue request failed ({type(e).__name__}).")
+          summary.extend(["","**Internal testing only.** Do not publish this candidate to production. Paid Pro and device acceptance checks are not part of this build."])
+          print("\n".join(summary))
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("\n".join(summary)+"\n")
+          PY
 
       - name: Restore signing keystore
         env:
@@ -80,51 +107,6 @@ jobs:
       - name: Upload Google Play AAB
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-${{ github.ref_name }}-AAB
+          name: Object-Detective-1.30.3-INTERNAL-TEST-ONLY-AAB
           path: app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-
-  build-installable-test-apk:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Restore signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: printf '%s' "$KEYSTORE_BASE64" | base64 --decode > signing-key.jks
-      - name: Put app icon in Android resources
-        run: |
-          mkdir -p app/src/main/res/drawable-nodpi
-          cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
-      - name: Build release APK
-        run: gradle --no-daemon assembleRelease -PtestInstall=true
-      - name: Sign installable APK
-        env:
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks signing-key.jks \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass "pass:$KEYSTORE_PASSWORD" \
-            --key-pass "pass:$KEYSTORE_PASSWORD" \
-            --out app/build/outputs/apk/release/object-detective-test.apk \
-            app/build/outputs/apk/release/app-release-unsigned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/release/object-detective-test.apk
-      - name: Upload installable test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Object-Detective-Separate-Test-APK
-          path: app/build/outputs/apk/release/object-detective-test.apk
           if-no-files-found: error
