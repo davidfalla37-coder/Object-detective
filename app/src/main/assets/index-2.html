@@ -698,9 +698,18 @@ async function restoreHistoryPhotos(id){
 }
 
 const CORRECTIONS_KEY='object-detective-photo-corrections-v1';
+const CONFIRMED_RESULTS_KEY='object-detective-confirmed-results-v1';
 const PRO_PHOTO_LIMIT=15;
 let selectedFiles=[];
 let photoChecks=[];
+let mainPreviewUrl="";
+let investigationGeneration=0,activeInvestigation=null,thumbUrls=[];
+function cancelInvestigation(){investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;}
+
+function fitMainPhoto(){if(!preview.naturalWidth||!preview.naturalHeight)return;const width=photoArea.clientWidth||320;const naturalHeight=width*preview.naturalHeight/preview.naturalWidth;photoArea.style.setProperty("--photo-height",Math.round(Math.max(140,Math.min(naturalHeight,window.innerHeight*.72)))+"px");photoArea.classList.add("has-photo")}
+preview.addEventListener("load",fitMainPhoto);window.addEventListener("resize",()=>{if(photoArea.classList.contains("has-photo"))fitMainPhoto()});
+function showMainPhoto(file){if(mainPreviewUrl)URL.revokeObjectURL(mainPreviewUrl);mainPreviewUrl=URL.createObjectURL(file);preview.src=mainPreviewUrl;preview.style.display="block";placeholder.classList.add("hidden")}
+function clearMainPhoto(){if(mainPreviewUrl)URL.revokeObjectURL(mainPreviewUrl);mainPreviewUrl="";preview.removeAttribute("src");preview.style.display="none";photoArea.classList.remove("has-photo");placeholder.classList.remove("hidden")}
 
 function openCamera(){
   if(selectedFiles.length>=PRO_PHOTO_LIMIT)return;
@@ -726,34 +735,36 @@ galleryFile.onchange=()=>addSelectedFiles(galleryFile.files);
 async function addSelectedFiles(fileList){
   const incoming=Array.from(fileList||[]).slice(0,PRO_PHOTO_LIMIT-selectedFiles.length);
   if(!incoming.length)return;
+  cancelInvestigation();statusBox.classList.add('hidden');
+  const generation=investigationGeneration;
   takePhoto.disabled=true;
   chooseGallery.disabled=true;
   identify.disabled=true;
   try{
     for(const selectedFile of incoming){
       const check=await inspectPhoto(selectedFile).catch(()=>({level:'warn',message:'Photo quality could not be checked.'}));
+      if(generation!==investigationGeneration)return;
       selectedFiles.push(selectedFile);
       photoChecks.push(check);
     }
-    const latest=selectedFiles[selectedFiles.length-1];
-    preview.src=URL.createObjectURL(latest);
-    preview.style.display='block';
-    placeholder.classList.add('hidden');
+    const mainPhoto=selectedFiles[0];
+    showMainPhoto(mainPhoto);
     result.classList.add('hidden');
     errorBox.classList.add('hidden');
   }finally{
-    updatePhotoGuide();
-    identify.disabled=selectedFiles.length===0;
+    if(generation===investigationGeneration){updatePhotoGuide();identify.disabled=selectedFiles.length===0;}
   }
 }
 
 clear.onclick=()=>{
+  cancelInvestigation();
+  currentFeedbackData=null;
+  window.odProRefresh?.(null);
   selectedFiles=[];
   photoChecks=[];
   cameraFile.value='';
   galleryFile.value='';
-  preview.removeAttribute('src');preview.style.display='none';
-  placeholder.classList.remove('hidden');
+  clearMainPhoto();
   identify.disabled=true;
   takePhoto.disabled=false;
   chooseGallery.disabled=false;
@@ -776,13 +787,15 @@ function updatePhotoGuide(){
   chooseGallery.disabled=count>=PRO_PHOTO_LIMIT;
   clear.classList.toggle('hidden',count===0);
   thumbs.classList.toggle('hidden',count===0);
+  thumbUrls.forEach(url=>URL.revokeObjectURL(url));thumbUrls=[];
   thumbs.innerHTML='';
   selectedFiles.forEach((item,index)=>{
     const wrap=document.createElement('div');wrap.className='thumb-wrap';
     const image=document.createElement('img');
-    image.className='thumb';image.alt=`Photograph ${index+1}`;image.src=URL.createObjectURL(item);
+    image.className='thumb';image.alt=`Photograph ${index+1}`;image.src=URL.createObjectURL(item);thumbUrls.push(image.src);
+    image.tabIndex=0;image.setAttribute('role','button');image.setAttribute('aria-label',`Show photograph ${index+1} in full`);image.onclick=()=>showMainPhoto(item);image.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();image.click()}};
     const remove=document.createElement('button');remove.className='thumb-remove';remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',`Remove photograph ${index+1}`);
-    remove.onclick=()=>{selectedFiles.splice(index,1);photoChecks.splice(index,1);if(selectedFiles.length){preview.src=URL.createObjectURL(selectedFiles[selectedFiles.length-1])}else{preview.removeAttribute('src');preview.style.display='none';placeholder.classList.remove('hidden')}result.classList.add('hidden');updatePhotoGuide()};
+    remove.onclick=()=>{cancelInvestigation();statusBox.classList.add("hidden");selectedFiles.splice(index,1);photoChecks.splice(index,1);if(selectedFiles.length){showMainPhoto(selectedFiles[0])}else{clearMainPhoto()}result.classList.add('hidden');updatePhotoGuide()};
     wrap.append(image,remove);thumbs.appendChild(wrap);
   });
   const warnings=photoChecks.map((check,index)=>check.level==='warn'?`Photo ${index+1}: ${check.message}`:'').filter(Boolean);
@@ -794,42 +807,42 @@ function updatePhotoGuide(){
 }
 
 identify.onclick=async()=>{
-  if(!selectedFiles.length)return;
+  if(!selectedFiles.length||activeInvestigation)return;
+  const generation=++investigationGeneration,files=selectedFiles.slice(),controller=new AbortController();
+  activeInvestigation=controller;
+  const timeout=setTimeout(()=>controller.abort(),120000);
   identify.disabled=true;takePhoto.disabled=true;chooseGallery.disabled=true;
   statusBox.classList.remove('hidden');errorBox.classList.add('hidden');result.classList.add('hidden');
   try{
-    const originalImages=await buildInvestigationImages(selectedFiles,selectedFiles.length>5?1200:1800,.86);
+    const photoKey=await fingerprintFiles(files);
+    if(generation!==investigationGeneration||controller.signal.aborted)return;
+    const locked=photoKey?readConfirmedResults()[photoKey]:null;
+    if(locked&&locked.engine_revision&&locked.engine_revision==='identity-v3'){
+      render({...locked,photo_set_key:photoKey,user_confirmed_result:true},false);
+      document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
+      return;
+    }
+    const originalImages=await buildInvestigationImages(files,files.length>5?1200:1800,.86);
+    if(generation!==investigationGeneration||controller.signal.aborted)return;
     const images=await proEvidenceSheets(originalImages);
+    if(generation!==investigationGeneration||controller.signal.aborted)return;
     statusBox.textContent='Reading labels and barcodes across your photos…';
-    const evidencePromise=analyzeNativeEvidence(originalImages).catch(()=>({available:false,photos:[]}));
-    const analysisPromise=(async()=>{
-      const nativeEvidence=await evidencePromise;
-      statusBox.textContent='Comparing visual evidence with product records…';
-      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:selectedFiles.length,mode:'multi-angle-accuracy',extractedEvidence:proGroupEvidence(nativeEvidence.photos||[],originalImages.length)})});
-      const data=await response.json().catch(()=>({}));
-      return{response,data};
-    })();
-    const metadataPromise=(async()=>{
-      const [photoKey,firstPhotoKey,thumb]=await Promise.all([
-        fingerprintFiles(selectedFiles),
-        selectedFiles[0]?fingerprintFiles([selectedFiles[0]]):Promise.resolve(null),
-        selectedFiles[0]?makeHistoryThumbnail(selectedFiles[0]).catch(()=>''):Promise.resolve('')
-      ]);
-      const thumbKey=await fingerprintDataUrl(thumb);
-      return{photoKey,firstPhotoKey,thumbKey};
-    })();
-    const [{response,data:responseData},{photoKey,firstPhotoKey,thumbKey}]=await Promise.all([analysisPromise,metadataPromise]);
-    let data=responseData;
-    if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
-    const corrections=readPhotoCorrections();
-    const savedCorrection=(photoKey&&corrections[photoKey])||(firstPhotoKey&&corrections[firstPhotoKey])||(thumbKey&&corrections[thumbKey]);
-    if(savedCorrection)data=applyCorrection(data,savedCorrection);
-    render(data);
+    const nativeEvidence=await analyzeNativeEvidence(originalImages).catch(()=>({available:false,photos:[]}));
+    if(generation!==investigationGeneration)return;
+    if(controller.signal.aborted)throw new DOMException('Timed out','AbortError');
+    statusBox.textContent='Comparing visual evidence with product records…';
+    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence:proGroupEvidence(nativeEvidence.photos||[],originalImages.length)})});
+    const data=await response.json().catch(()=>({}));
+    if(generation!==investigationGeneration)return;
+    if(!response.ok)throw new Error(data?.error?.message||data?.error||'Investigation failed');
+    const correction=photoKey?readPhotoCorrections()[photoKey]:null;
+    const resultData=correction?applyCorrection(data,correction):data;
+    if(photoKey)resultData.photo_set_key=photoKey;
+    render(resultData);
   }catch(error){
-    errorBox.textContent=error.message||'The investigation failed. Please try again.';
-    errorBox.classList.remove('hidden');
+    if(generation===investigationGeneration){errorBox.textContent=error.name==='AbortError'?'Investigation timed out. Please try again.':error.message||'The investigation failed. Please try again.';errorBox.classList.remove('hidden');}
   }finally{
-    statusBox.classList.add('hidden');updatePhotoGuide();identify.disabled=false;
+    clearTimeout(timeout);if(generation===investigationGeneration){activeInvestigation=null;statusBox.classList.add('hidden');updatePhotoGuide();}
   }
 };
 
@@ -934,7 +947,7 @@ async function loadVisualReference(data,targetContainer){
   const source=document.getElementById('visual-reference-source');
   const credit=document.getElementById('visual-reference-credit');
   const feedback=document.getElementById('visual-reference-feedback');
-  const requestId=++visualReferenceRequestId;
+  const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
   if(targetContainer)targetContainer.appendChild(panel);
   else{
     const evidence=document.getElementById('exact-match-evidence');
@@ -945,7 +958,7 @@ async function loadVisualReference(data,targetContainer){
   referenceImage.removeAttribute('src');
   if(visualUserPhotoUrl){URL.revokeObjectURL(visualUserPhotoUrl);visualUserPhotoUrl='';}
   userImage.removeAttribute('src');
-  referenceImage.style.display='block';userImage.style.display='block';
+  referenceImage.style.display='none';userImage.style.display='block';source.style.display='none';panel.querySelector('.feedback-actions').style.display='none';
   source.removeAttribute('href');source.setAttribute('aria-disabled','true');
   credit.textContent='';
   feedback.textContent='A reference photograph is a visual lead, not proof of an exact model. Compare distinctive details before accepting it.';
@@ -959,14 +972,14 @@ async function loadVisualReference(data,targetContainer){
   }else{
     userImage.alt='No original photograph is available to preview.';
   }
-  const queryParts=[data.brand,data.model,data.model_number,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
+  const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
   const query=[...new Set(queryParts)].join(' ').slice(0,180);
   if(!query){note.textContent='No clear product name was available to search for a reference photograph.';return;}
   note.textContent='Searching catalogues for a reference photograph…';
   try{
-    const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({mode:'reference-search',query})});
+    const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:AbortSignal.timeout(12000),body:JSON.stringify({mode:'reference-search',query})});
     const payload=await response.json().catch(()=>({}));
-    if(requestId!==visualReferenceRequestId)return;
+    if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
     if(!response.ok)throw new Error(payload?.error?.message||'Reference image search unavailable.');
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
     const remoteImage=typeof payload.imageUrl==='string'&&(()=>{try{const url=new URL(payload.imageUrl);return url.protocol==='https:'&&(url.hostname==='upload.wikimedia.org'||url.hostname.endsWith('.wikimedia.org')||url.hostname.endsWith('.wikipedia.org'));}catch{return false;}})();
@@ -976,14 +989,14 @@ async function loadVisualReference(data,targetContainer){
     }
     let triedRemoteFallback=false;
     referenceImage.onload=()=>{
-      if(requestId!==visualReferenceRequestId)return;
+      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
-      credit.textContent=payload.credit||'Reference source details available on the source page.';
+      referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';
       note.textContent='Reference photograph loaded: '+(payload.title||'Possible match')+'. Compare logos, markings and model details. It may be a similar item, not the exact model.';
     };
     referenceImage.onerror=()=>{
-      if(requestId!==visualReferenceRequestId)return;
+      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
       if(remoteImage&&!triedRemoteFallback&&referenceImage.src!==payload.imageUrl){
         triedRemoteFallback=true;
         referenceImage.src=payload.imageUrl;
@@ -994,7 +1007,7 @@ async function loadVisualReference(data,targetContainer){
     };
     referenceImage.src=embeddedImage?payload.imageDataUrl:payload.imageUrl;
   }catch(error){
-    if(requestId===visualReferenceRequestId)note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';
+    if(requestId===visualReferenceRequestId&&generation===investigationGeneration)note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';
   }
 }
 document.getElementById('visual-reference-match').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this reference as looking like the same item. This feedback stays on this device and is not sent automatically.';};
@@ -1159,15 +1172,17 @@ function render(data,saveResult=true){
   }
   document.getElementById('shops').classList.toggle('hidden',!query&&!isWholeVehicle);
   updateSellDraft(data);resetChat(data);
-  result.classList.remove('hidden');result.scrollIntoView({behavior:'smooth',block:'start'});
+  result.classList.remove('hidden');
+  if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
+  result.scrollIntoView({behavior:'auto',block:'start'});
   if(saveResult)saveInvestigation(data).catch(()=>{});
 }
 
 function isWholeVehicleResult(data){
   if(data.is_vehicle_part===true)return false;
-  const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
-  const words=clues.split(/[^a-z0-9]+/).filter(Boolean);
-  return ["car","vehicle","van","automobile","motorcycle","motorbike"].some(word=>words.includes(word));
+  const clues=[data.category,data.object].map(usefulText).join(" ").toLowerCase();
+  if(/\b(toys?|collectibles?|collectables?|miniatures?|die[ -]?cast|replicas?|scale models?|model cars?|model vehicles?|model motorcycles?|parts?|accessories|posters?|photographs?|pictures?|books?|manuals?|kits?|remote.controlled|rc cars?)\b/.test(clues))return false;
+  return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv)\b/.test(clues);
 }
 function buildVehicleSearchTerms(data){
   return{make:usefulText(data.brand),model:usefulText(data.model)};
@@ -1265,7 +1280,7 @@ async function saveInvestigation(data){
 
 const GUIDE_KEY='object-detective-guide-complete-v1',THEME_KEY='object-detective-theme-v1';
 const guideSteps=[
- {title:'Photograph the whole object',copy:'Take up to five clear photos. Start with the whole item, then add labels, model numbers, connectors or other useful details.'},
+ {title:'Photograph the whole object',copy:'Take up to fifteen clear photos. Start with the whole item, then add labels, model numbers, connectors or other useful details.'},
  {title:'Check what the photos support',copy:'The app gives a likely object identification and separate exact model certainty. An unconfirmed exact match means you should check a label or take another close-up.'},
  {title:'Treat values as estimates',copy:'Values, condition and compatibility may be wrong. Check important details yourself, especially before buying, selling, repairing or fitting a part.'}
 ];
@@ -1280,9 +1295,25 @@ const themeSelect=document.getElementById('theme-select');
 function applyTheme(theme){const allowed=['system','light','dark'].includes(theme)?theme:'system';document.documentElement.setAttribute('data-theme',allowed);themeSelect.value=allowed}
 try{applyTheme(localStorage.getItem(THEME_KEY)||'system')}catch{applyTheme('system')}
 themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem(THEME_KEY,themeSelect.value)}catch{}};
-document.getElementById('feedback-yes').onclick=()=>{document.getElementById('feedback-status').textContent='Thanks. Your answer has not been sent.'};
+document.getElementById('feedback-yes').onclick=async()=>{
+  const status=document.getElementById('feedback-status');
+  const current=currentFeedbackData,generation=investigationGeneration;if(!current)return;
+  const photoKey=current.photo_set_key||await fingerprintFiles(selectedFiles);
+  if(generation!==investigationGeneration||current!==currentFeedbackData)return;
+  if(!photoKey){status.textContent='This device could not save a photo-set lock. The result remains available in History.';return}
+  const locked={...currentFeedbackData,photo_set_key:photoKey,user_confirmed_result:true};
+  const saved=readConfirmedResults();saved[photoKey]=locked;
+  const keys=Object.keys(saved);if(keys.length>25)for(const oldKey of keys.slice(0,keys.length-25))delete saved[oldKey];
+  try{
+    localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(saved));
+    currentFeedbackData=locked;
+    status.textContent='Confirmed result saved. These exact photos will reuse it on this device.';
+    document.getElementById('feedback-yes').textContent='Saved for these photos';
+  }catch{status.textContent='Could not save this result on the device. It remains available in History.'}
+};
 document.getElementById('feedback-no').onclick=()=>{document.getElementById('feedback-correction').classList.remove('hidden');document.getElementById('correct-brand').focus()};
 function readPhotoCorrections(){try{return JSON.parse(localStorage.getItem(CORRECTIONS_KEY)||'{}')}catch{return{}}}
+function readConfirmedResults(){try{return JSON.parse(localStorage.getItem(CONFIRMED_RESULTS_KEY)||'{}')}catch{return{}}}
 async function fingerprintDataUrl(dataUrl){
   try{
     if(!dataUrl||!window.crypto||!crypto.subtle)return null;
@@ -1296,11 +1327,10 @@ async function fingerprintDataUrl(dataUrl){
 async function fingerprintFiles(files){
   try{
     if(!window.crypto||!crypto.subtle)return null;
-    const hashes=[];
-    for(const file of files){
+    const hashes=await Promise.all(files.map(async file=>{
       const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-      hashes.push(Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join(''));
-    }
+      return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    }));
     hashes.sort();
     const combined=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hashes.join(':')));
     return Array.from(new Uint8Array(combined),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -1310,10 +1340,12 @@ function applyCorrection(data,correction){
   const corrected={...data};
   const brand=(correction.brand||'').trim();
   const typedObject=(correction.object||'').trim();
-  const existingObject=(corrected.object||'item').replace(/^(Nothing|SoundPEATS|Soundpeats|Sony|Samsung|Apple|Bose)\s+/i,'');
+  const priorBrand=String(corrected.brand||'').trim(),priorObject=String(corrected.object||'item');
+  const existingObject=priorBrand&&priorObject.toLowerCase().startsWith(priorBrand.toLowerCase()+' ')?priorObject.slice(priorBrand.length).trim():priorObject;
   corrected.brand=brand||corrected.brand||'Unknown';
   corrected.object=typedObject||[brand,existingObject].filter(Boolean).join(' ');
-  corrected.model='Unknown';corrected.model_number='Unknown';corrected.variant='Unknown';
+  corrected.manufacturer=corrected.brand;
+  corrected.model='Unknown';corrected.model_number='Unknown';corrected.variant='Unknown';corrected.reported_model_code='';corrected.value_reasoning='A manual correction requires a fresh valuation.';corrected.compatibility='Compatibility is unverified after this correction.';corrected.user_confirmed_result=false;
   corrected.exact_match_status='not_confirmed';corrected.exact_match_confidence=0;
   corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
   corrected.value_estimate='Unconfirmed';
@@ -1329,7 +1361,9 @@ document.getElementById('apply-correction').onclick=async()=>{
   if(!brand&&!object){status.textContent='Enter the confirmed brand or corrected object first.';return}
   const correction={brand,object};
   const current=currentFeedbackData||{};
-  const keys=[await fingerprintFiles(selectedFiles),selectedFiles[0]?await fingerprintFiles([selectedFiles[0]]):null,await fingerprintDataUrl(current.history_thumbnail)].filter(Boolean);
+  const generation=investigationGeneration;
+  const photoKey=await fingerprintFiles(selectedFiles);if(generation!==investigationGeneration||current!==currentFeedbackData)return;const keys=photoKey?[photoKey]:[];
+  if(photoKey){const confirmed=readConfirmedResults();delete confirmed[photoKey];try{localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(confirmed))}catch{}}
   if(keys.length){
     const saved=readPhotoCorrections();for(const key of keys)saved[key]=correction;
     const savedKeys=Object.keys(saved);if(savedKeys.length>25)for(const oldKey of savedKeys.slice(0,savedKeys.length-25))delete saved[oldKey];
@@ -1427,7 +1461,7 @@ function suggestedAskPrice(value){
 }
 function suggestedMarketplace(data){
   const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
-  if(data.is_vehicle_part!==true&&/\\b(car|vehicle|van|automobile)\\b/.test(clues))
+  if(isWholeVehicleResult(data))
     return{key:"autotrader",name:"Auto Trader",reason:"a car-specific marketplace; MOTORS is also available below"};
   if(/clothing|fashion|garment|shoe|sneaker|handbag|bag|coat|dress|vintage wear/.test(clues))
     return{key:"vinted",name:"Vinted",reason:"a good first place for clothing, shoes and accessories"};
@@ -1713,7 +1747,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
             const line=document.createElement("p");line.textContent=label+": "+value;details.appendChild(line);
           });
           const note=document.createElement("p");note.textContent=data.disclaimer||"Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
-          if(typeof loadVisualReference==="function"){loadVisualReference({object:p.name||"Scanned product",brand:p.brand||"",model:p.type||"",model_number:"",category:p.type||""},details);}
+          // Scanner results have their own catalogue image; never move a previous investigation's comparison panel.
           if(data.sourceUrl){const link=document.createElement("a");link.href=data.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}
           status.textContent="Product details retrieved.";
         }else{
@@ -1835,6 +1869,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   el('pro-delete-collections').onclick=()=>{if(confirm('Delete all collection records from this device?')){if(write([]))collections()}};
   window.odProRefresh=data=>{
     active=data;el('pro-tool-status').textContent='';
+    if(!data){el('pro-tool-context').textContent='Run an investigation first.';return;}
     el('pro-tool-context').textContent='Researching: '+(data.object||'Unconfirmed object');
     for(const id of ['pro-cost','pro-sale'])el(id).value='';
     el('pro-fee').value='0';el('pro-postage').value='0';refreshProfit();
