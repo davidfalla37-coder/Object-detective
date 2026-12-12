@@ -645,6 +645,19 @@ main{
       <p class="photo-guide">Search links are research starting points, not verified manuals, video instructions or compatible parts. AI advice is not an inspection or a confirmed diagnosis.</p>
     </section>
     <section id="od-profit-section">
+    <details class="od-fold" id="pro-market-evidence"><summary>Compare actual sold prices</summary><div class="od-fold-body">
+      <p>Open comparable sold listings above. Enter up to five actual UK sale prices for the same model and condition. Exclude active listings, postage and unverified asking prices.</p>
+      <div class="match-fields">
+      <label>Sold price 1 (£)<input id="pro-comp-1" type="number" min="0.01" max="10000000" step=".01" inputmode="decimal" placeholder="Optional"></label>
+<label>Sold price 2 (£)<input id="pro-comp-2" type="number" min="0.01" max="10000000" step=".01" inputmode="decimal" placeholder="Optional"></label>
+<label>Sold price 3 (£)<input id="pro-comp-3" type="number" min="0.01" max="10000000" step=".01" inputmode="decimal" placeholder="Optional"></label>
+<label>Sold price 4 (£)<input id="pro-comp-4" type="number" min="0.01" max="10000000" step=".01" inputmode="decimal" placeholder="Optional"></label>
+<label>Sold price 5 (£)<input id="pro-comp-5" type="number" min="0.01" max="10000000" step=".01" inputmode="decimal" placeholder="Optional"></label>
+      </div>
+      <p id="pro-comps-result" class="tip" aria-live="polite">Enter at least three comparable sold prices.</p>
+      <button id="pro-comps-use" class="secondary" type="button" disabled>Use median in profit calculator</button>
+      <p class="photo-guide">Based only on prices you enter; Object Detective has not independently verified these sales. A median is not a guaranteed resale value.</p>
+    </div></details>
     <h3>Profit Detective</h3>
     <p>Enter realistic prices and fees to calculate potential resale profit in GBP.</p>
     <div class="match-fields">
@@ -2052,6 +2065,23 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const v=bargain(...['pro-sale','pro-fee','pro-postage','pro-target-profit'].map(id=>el(id).value));
     el('pro-bargain-output').textContent=!v?'Enter a valid selling price, fee, costs and target profit.':!v.possible?'Target profit is not achievable at these assumptions, even if the item is free.':'Maximum buy price: '+money(v.maximum)+'. Based on your figures, not a guaranteed profit.';
   }
+  function comparablePrices(values){
+    const entered=values.filter(v=>v!=='');
+    if(entered.some(v=>!finite(v)||Number(v)<=0||Number(v)>10000000))return null;
+    const a=entered.map(Number).sort((x,y)=>x-y);
+    if(a.length<3)return null;
+    const mid=Math.floor(a.length/2),median=a.length%2?a[mid]:(a[mid-1]+a[mid])/2;
+    return {count:a.length,median:Math.round(median*100)/100,min:a[0],max:a[a.length-1]};
+  }
+  const compIds=[1,2,3,4,5].map(i=>'pro-comp-'+i);
+  function refreshComps(){
+    const v=comparablePrices(compIds.map(id=>el(id).value));
+    el('pro-comps-use').disabled=!v;
+    el('pro-comps-result').textContent=v?v.count+' entered sales · median '+money(v.median)+' · range '+money(v.min)+'–'+money(v.max):'Enter at least three valid positive comparable sold prices.';
+    return v;
+  }
+  compIds.forEach(id=>el(id).addEventListener('input',refreshComps));
+  el('pro-comps-use').onclick=()=>{const v=refreshComps();if(v){el('pro-sale').value=v.median.toFixed(2);refreshProfit();refreshBargain()}};
   function refreshProfit(){
     const v=profit(...['pro-cost','pro-sale','pro-fee','pro-postage'].map(id=>el(id).value));
     el('pro-profit-output').textContent=v?'Estimated '+(v.net<0?'loss: ':'profit: ')+money(Math.abs(v.net))+' · selling fees '+money(v.fees)+(v.margin===null?'':' · margin '+v.margin.toFixed(1)+'%'):'Enter valid non-negative amounts and a fee between 0% and 100%.';
@@ -2280,6 +2310,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     if(!data){el('pro-tool-context').textContent='Run an investigation first.';return;}
     el('pro-tool-context').textContent='Researching: '+(data.object||'Unconfirmed object');
     for(const id of ['pro-cost','pro-sale'])el(id).value='';
+    compIds.forEach(id=>el(id).value='');refreshComps();el('pro-market-evidence').open=false;
     el('pro-fee').value='0';el('pro-postage').value='0';el('pro-target-profit').value='20';el('pro-inventory-add-status').textContent='';refreshProfit();refreshBargain();
     const query=[data.brand,data.model_number,data.part_number,data.model,data.object].filter(x=>typeof x==='string'&&x.trim()&&!/^(unknown|unconfirmed)$/i.test(x)).join(' ').slice(0,240);
     const q=encodeURIComponent(query);
