@@ -151,6 +151,13 @@ async function lookupProductGuru(gtin: string) {
   const notFound = data.found === false || data.status === "not_found" ||
     data.status === "not found" || data.error === "not_found";
   if (notFound || !name) return null;
+  // Reject explicit contradictory GTINs instead of trusting a fuzzy provider match.
+  const suppliedCodes = records.flatMap(record => ["gtin","ean","upc","barcode","gtin13","gtin14","ean13","upcA"].flatMap(key => {
+    const value=record[key];
+    const normalized=typeof value==="string"||typeof value==="number"?String(value).replace(/[-\s]/g,""):"";
+    return validGtin(normalized)?[normalized]:[];
+  }));
+  if (suppliedCodes.length && suppliedCodes.some(code => code.padStart(14,"0")!==gtin.padStart(14,"0"))) return null;
 
   const numericScore = score && Number.isFinite(Number(score)) ? Number(score) : null;
   return {
@@ -241,7 +248,14 @@ Deno.serve(async (req: Request) => {
       ...variants.map(code => lookupProductGuru(code)),
     ]);
     if (match) return json(match);
-    const directMatch = await firstMatch(["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)));
+    // Try the independent food v2 route as well: the v3 all-products route can miss an existing record.
+    // Limit fan-out; the original and zero-prefixed alternate are enough for ordinary retail UPC/EAN.
+    const foodCodes = variants.filter(code => code.length === 12 || code.length === 13).slice(0,2);
+    if (!foodCodes.length) foodCodes.push(gtin);
+    const directMatch = await firstMatch([
+      ...foodCodes.map(code => directLookup("world.openfoodfacts.org",code)),
+      ...["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)),
+    ]);
     if (directMatch) return json(directMatch);
     return json({found:false,code:gtin,format,message:unavailable?"Some catalogues were unavailable. Retry or identify the item using photographs of its packaging and barcode.":"No verified product match was returned. Try photographing the packaging and barcode.",catalogue_unavailable:unavailable});
   } catch (error) {
