@@ -484,7 +484,7 @@ main{
     <div class="buttons" id="pro-research-actions">
       <button class="secondary" type="button" data-pro-task="deep">Deep Detective</button>
       <button class="secondary" type="button" data-pro-task="value">Value research</button>
-      <button class="secondary" type="button" data-pro-task="repair">Repair Detective</button>
+      <button class="secondary" type="button" data-pro-task="repair">Repair Detective · How to fix it</button>
       <button class="secondary" type="button" data-pro-task="auth">Authenticity clues</button>
       <button class="secondary" type="button" data-pro-task="auto">Automotive research</button>
       <button class="secondary" type="button" data-pro-task="ask">Ask the Detective</button>
@@ -496,6 +496,28 @@ main{
       <a id="pro-manual-link" target="_blank" rel="noopener noreferrer">Find manuals</a>
       <a id="pro-parts-link" target="_blank" rel="noopener noreferrer">Find replacement parts</a>
     </div>
+    <section id="pro-repair-guide" class="card hidden" aria-labelledby="pro-repair-heading">
+      <h3 id="pro-repair-heading">Repair Detective — How to fix it</h3>
+      <p id="pro-repair-item" class="photo-guide"></p>
+      <p>Describe what is wrong. Get likely causes, safe checks in order, tools or parts to verify and advice on when to stop.</p>
+      <div class="match-fields">
+        <label>What is the problem?
+          <textarea id="pro-repair-symptom" rows="3" maxlength="240" placeholder="e.g. Won't turn on, leaking, unusual noise, error code"></textarea>
+        </label>
+        <label>Model or error code (optional)
+          <input id="pro-repair-model" maxlength="80" placeholder="From the item's label or display">
+        </label>
+      </div>
+      <div class="tip">Safety first: stop using damaged or overheating items. Do not open live electrical equipment, gas appliances, lithium battery packs or safety-critical assemblies. Follow the manufacturer's instructions and use a qualified repairer where necessary.</div>
+      <button class="primary" id="pro-repair-generate" type="button" style="width:100%;margin-top:10px">Get my repair guide</button>
+      <p id="pro-repair-status" role="status" aria-live="polite"></p>
+      <div id="pro-repair-output" class="tip hidden" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
+      <div class="market-links">
+        <a id="pro-repair-manual" target="_blank" rel="noopener noreferrer">Search manufacturer manuals</a>
+        <a id="pro-repair-parts" target="_blank" rel="noopener noreferrer">Search replacement parts</a>
+      </div>
+      <p class="photo-guide">Search links are research starting points, not verified manuals or compatible parts. AI advice is not an inspection or a confirmed diagnosis.</p>
+    </section>
     <h3>Profit Detective</h3>
     <p>Enter realistic prices and fees to calculate potential resale profit in GBP.</p>
     <div class="match-fields">
@@ -1863,13 +1885,13 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   const prompts={
     deep:'Re-examine this identification using the existing evidence. Separate observed clues from inferences; list exact model evidence, alternatives, missing identifiers and the best next photo. Do not invent details.',
     value:'Explain valuation factors and a method for checking comparable sold and new listings for the exact model and condition. Do not claim to have retrieved live prices or listings unless you actually have. Flag missing price evidence and distinguish asking from sold prices.',
-    repair:'Identify safe manufacturer manual search terms, exact replacement part identifiers to verify, and non-hazardous maintenance checks. Do not invent compatibility, instructions or source links. Recommend a qualified repairer for dangerous work.',
     auth:'List visible authenticity clues, inconsistencies and manufacturer verification steps. Explain which evidence is missing. Do not certify authenticity from photographs.',
     auto:'If this is a vehicle or mechanical component, explain how to verify OEM part numbers, vehicle make/model/year/engine and fitment with manufacturer records. Do not guess fitment or advise unsafe installation. Otherwise explain why automotive research is not applicable.',
   };
   function to(id){el(id).scrollIntoView({behavior:'smooth',block:'start'})}
   el('pro-research-actions').addEventListener('click',event=>{
     const task=event.target.closest('button')?.dataset.proTask;if(!task||!active)return;
+    if(task==='repair'){el('pro-repair-guide').classList.remove('hidden');to('pro-repair-guide');el('pro-repair-symptom').focus();return;}
     to('chat-card');const input=el('chat-question');input.focus();
     if(task==='ask')return;
     input.value=prompts[task];el('chat-form').requestSubmit();
@@ -1885,8 +1907,44 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     el('pro-tool-status').textContent=write([item,...items])?'Saved locally to '+collection+'.':'Could not save collection on this device.';collections();
   };
   el('pro-delete-collections').onclick=()=>{if(confirm('Delete all collection records from this device?')){if(write([]))collections()}};
+  let repairGeneration=0,repairController=null;
+  function resetRepair(data){
+    ++repairGeneration;repairController?.abort();repairController=null;
+    el('pro-repair-guide').classList.add('hidden');el('pro-repair-generate').disabled=false;
+    el('pro-repair-symptom').value='';el('pro-repair-model').value='';
+    el('pro-repair-status').textContent='';el('pro-repair-output').textContent='';el('pro-repair-output').classList.add('hidden');
+    el('pro-repair-item').textContent=data?'Investigated item: '+(data.object||'Unconfirmed object'):'';
+  }
+  function repairLinks(){
+    const query=[active?.brand,active?.model_number,active?.model,active?.object,el('pro-repair-model').value.trim()].filter(x=>typeof x==='string'&&x.trim()&&!/^(unknown|unconfirmed)$/i.test(x)).join(' ').slice(0,300);
+    el('pro-repair-manual').href='https://www.google.com/search?q='+encodeURIComponent(query+' manufacturer official troubleshooting manual');
+    el('pro-repair-parts').href='https://www.google.com/search?q='+encodeURIComponent(query+' OEM replacement parts');
+  }
+  function repairQuestion(symptom,model){
+    return 'Give a concise repair guide: possible causes, safe numbered checks, tools/parts to verify, and when to stop. For low-risk repairs give practical steps. If model uncertain ask for identifiers. No invented specifications, compatibility or links. Refer hazardous electrical, gas, battery or safety-critical work to a qualified professional. Fault: '+symptom.slice(0,240)+(model?' | Model/error code: '+model.slice(0,80):'');
+  }
+  el('pro-repair-model').addEventListener('input',repairLinks);
+  el('pro-repair-generate').onclick=async()=>{
+    if(!active)return;
+    const symptom=el('pro-repair-symptom').value.trim(),model=el('pro-repair-model').value.trim();
+    if(!symptom){el('pro-repair-status').textContent='Describe the fault or symptoms first.';el('pro-repair-symptom').focus();return;}
+    if(repairController)return;
+    repairLinks();
+    const n=++repairGeneration,context=active,controller=new AbortController();repairController=controller;
+    const timer=setTimeout(()=>controller.abort(),30000),button=el('pro-repair-generate'),output=el('pro-repair-output');
+    button.disabled=true;output.textContent='';output.classList.add('hidden');
+    el('pro-repair-status').textContent='Preparing repair guidance…';
+    try{
+      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({mode:'chat',question:repairQuestion(symptom,model),context,messages:[]})});
+      const data=await response.json().catch(()=>({}));
+      if(n!==repairGeneration||active!==context)return;
+      if(!response.ok||typeof data.answer!=='string'||!data.answer.trim())throw Error('Repair guidance unavailable.');
+      output.textContent=data.answer.trim();output.classList.remove('hidden');el('pro-repair-status').textContent='Repair guidance ready — verify the model and manufacturer instructions before acting.';
+    }catch(error){if(n===repairGeneration)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
+    finally{clearTimeout(timer);if(n===repairGeneration){repairController=null;button.disabled=false;}}
+  };
   window.odProRefresh=data=>{
-    active=data;el('pro-tool-status').textContent='';
+    active=data;resetRepair(data);el('pro-tool-status').textContent='';
     if(!data){el('pro-tool-context').textContent='Run an investigation first.';return;}
     el('pro-tool-context').textContent='Researching: '+(data.object||'Unconfirmed object');
     for(const id of ['pro-cost','pro-sale'])el(id).value='';
@@ -1897,6 +1955,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     el('pro-new-link').href='https://www.google.com/search?tbm=shop&q='+q;
     el('pro-manual-link').href='https://www.google.com/search?q='+encodeURIComponent(query+' manufacturer official manual');
     el('pro-parts-link').href='https://www.google.com/search?q='+encodeURIComponent(query+' OEM replacement parts');
+    repairLinks();
   };
   el('pro-pdf-report').onclick=async()=>{
     if(!active)return;const b=el('pro-pdf-report');b.disabled=true;
