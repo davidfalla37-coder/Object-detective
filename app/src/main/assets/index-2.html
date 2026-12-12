@@ -316,6 +316,27 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
 :root[data-theme="system"] .section-kicker{color:#526b84}
 }
 </style>
+<style id="od-compact-results-release">
+/* Compact results only: no changes to identification, history or navigation. */
+#result{padding:14px;min-width:0;overflow-wrap:anywhere}
+#result>h2{font-size:21px;margin:0 0 8px}
+#result>.row{padding:7px 0}
+#result>.row .label{font-size:11px;letter-spacing:.04em}
+#result>.row .value{font-size:15px;line-height:1.35;margin-top:3px}
+#result>.row:has(>#object) .value{font-size:21px;line-height:1.25}
+#result>.row:has(>#category),#result>.row:has(>#confidence),#result>.row:has(>#exact-match){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:8px}
+#result>.row:has(>#category) .value,#result>.row:has(>#confidence) .value,#result>.row:has(>#exact-match) .value{margin-top:0;text-align:right}
+#result>.explain,#result>.row .explain{font-size:13px;line-height:1.4;margin:6px 0}
+#result>.card,#result>#shops{margin-top:10px}
+#result>.card{padding:12px}
+#result>.card h2,#result>.card h3,#result>#shops h2{font-size:17px;margin:0 0 6px}
+#result>.card p,#result>#shops p{font-size:13px;line-height:1.45;margin:6px 0}
+#result .visual-comparison-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+#result .visual-comparison-grid img{height:132px}
+#result #accuracy-feedback.card{margin:10px 0 0!important;padding:10px 0!important}
+#result .feedback-actions button{min-height:44px}
+@media(max-width:340px){#result>.row:has(>#category),#result>.row:has(>#confidence),#result>.row:has(>#exact-match){grid-template-columns:minmax(0,1fr)}#result>.row:has(>#category) .value,#result>.row:has(>#confidence) .value,#result>.row:has(>#exact-match) .value{text-align:left}}
+</style>
 </head>
 <body>
 <main>
