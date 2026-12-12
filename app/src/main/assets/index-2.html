@@ -1937,7 +1937,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const code=String(scannerState.value||"").trim();if(!code||scannerState.isQr)return;
     const generation=++barcodeLookupGeneration;
     const status=scannerEl("scanner-status"),details=scannerEl("scanner-product-details"),button=scannerEl("scanner-search-product");
-    hideBarcodePhotoFallback();details.classList.add("hidden");details.textContent="";button.disabled=true;status.textContent="Checking product catalogues…";
+    hideBarcodePhotoFallback();details.classList.add("hidden");details.textContent="";button.disabled=true;button.classList.add("hidden");status.textContent="Checking product catalogues…";
     return (async()=>{
       try{
         const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format;
@@ -1963,7 +1963,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
               const booksUrl=new URL("https://www.googleapis.com/books/v1/volumes");
               booksUrl.searchParams.set("q","isbn:"+code);
               booksUrl.searchParams.set("maxResults","5");
-              const booksResponse=await fetch(booksUrl.toString());
+              const booksResponse=await fetch(booksUrl.toString(),{signal:AbortSignal.timeout(5000)});
               if(booksResponse.ok){
                 const booksData=await booksResponse.json();
                 if(generation!==barcodeLookupGeneration)return;
@@ -1994,14 +1994,16 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
           status.textContent="Product details retrieved.";
         }else{
           details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";
-          status.textContent="No catalogue match.";scannerEl("manual-code").value=code;showBarcodePhotoFallback();
+          status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";scannerEl("manual-code").value=code;showBarcodePhotoFallback();
+          const fallback=document.createElement("p");fallback.textContent="Photograph the front label and barcode to identify the product instead.";details.appendChild(fallback);
+          const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);
         }
       }catch(error){
         if(generation!==barcodeLookupGeneration)return;
         details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";
         status.textContent="Lookup could not be completed.";showBarcodePhotoFallback();
       }finally{
-        if(generation===barcodeLookupGeneration)button.disabled=false;
+        if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)details.scrollIntoView({block:"start",behavior:"smooth"});});}
       }
     })();
   }
