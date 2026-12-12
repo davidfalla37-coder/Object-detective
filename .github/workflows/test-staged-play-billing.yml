@@ -16,6 +16,7 @@ jobs:
           node-version: '22'
       - run: node --test server/play-subscription-verification.test.mjs
       - run: node --test server/complete-play-subscription.test.mjs
+      - run: node --test server/purchase-store.test.mjs
 
       - run: node --test scripts/pro-accessory-conflict.test.mjs
 
@@ -52,3 +53,28 @@ jobs:
           mkdir -p app/src/main/res/drawable-nodpi
           cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
           gradle --no-daemon :app:compileReleaseKotlin -PproInstall=true
+
+  verify-entitlement-database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test staged database in disposable PostgreSQL only
+        env:
+          PGPASSWORD: fixture
+        run: |
+          psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql
+          psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql
