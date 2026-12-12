@@ -42,7 +42,7 @@ class ObjectEvidenceBridge(private val webView: WebView) {
                 val barcodeClient = BarcodeScanning.getClient(options)
                 scanner = barcodeClient
 
-                for (index in 0 until minOf(images.length(), 5)) {
+                for (index in 0 until minOf(images.length(), 15)) {
                     val photo = JSONObject()
                     val barcodes = JSONArray()
                     photo.put("photoIndex", index)
