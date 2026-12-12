@@ -40,7 +40,7 @@ jobs:
           sed -i "s|$SOURCE|$TARGET|g" "$FILE"
           grep -Fq "$TARGET" "$FILE"
           grep -Fq 'functions/v1/lookup-barcode-preview' "$FILE"
-          grep -Fq 'versionCode 34' app/build.gradle
+          grep -Fq 'versionCode 48' app/build.gradle
           grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
           ! grep -Fq 'functions/v1/investigate-object-preview' "$FILE"
       - name: Check real public catalogues without AI calls
@@ -50,7 +50,7 @@ jobs:
           import urllib.request, json, os, urllib.parse
           summary = ["## Public catalogue smoke checks", "", "These checks do not establish device accuracy or production readiness."]
           def request_json(url, body=None):
-              req=urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={"User-Agent":"ObjectDetective/1.30.3 (internal catalogue QA)","Content-Type":"application/json"})
+              req=urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={"User-Agent":"ObjectDetective/1.30.4 (internal catalogue QA)","Content-Type":"application/json"})
               with urllib.request.urlopen(req, timeout=22) as response:
                   return json.load(response)
           for code in ["3017620422003", "054130023002"]:
@@ -107,6 +107,6 @@ jobs:
       - name: Upload Google Play AAB
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-1.30.3-INTERNAL-TEST-ONLY-AAB
+          name: Object-Detective-1.30.4-INTERNAL-TEST-ONLY-AAB
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error

@@ -54,3 +54,6 @@ NODE
 node --test scripts/valuation-range.test.mjs
 grep -Fq 'function fitMainPhoto()' "$app_file"
 grep -Fq 'const detailCrops=ocrInputs.filter' "$app_file"
+
+# Exercise the fast single-model response guard used by the deployed Free preview.
+node --test scripts/direct-output-guard.test.mjs
