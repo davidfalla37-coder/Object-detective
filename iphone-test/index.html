@@ -613,11 +613,14 @@ async function clearHistoryPhotos(){
   try{const db=await openHistoryPhotosDb();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch{}
 }
 async function restoreHistoryPhotos(id){
+  const generation=investigationGeneration;
   const saved=await readHistoryPhotos(id);
-  if(!saved.length)return false;
-  const files=saved.slice(0,5).map((photo,index)=>new File([photo.blob],photo.name||`investigation-photo-${index+1}.jpg`,{type:photo.type||photo.blob.type||'image/jpeg',lastModified:Date.now()}));
-  selectedFiles=[];photoChecks=[];
-  await addSelectedFiles(files);
+  if(generation!==investigationGeneration||!saved.length)return false;
+  const files=saved.slice(0,5).map((photo,index)=>new File([photo.blob],photo.name||'investigation-photo-'+(index+1)+'.jpg',{type:photo.type||photo.blob.type||'image/jpeg',lastModified:Date.now()}));
+  const checks=await Promise.all(files.map(file=>inspectPhoto(file).catch(()=>({level:'warn',message:'Photo quality could not be checked.'}))));
+  if(generation!==investigationGeneration)return false;
+  selectedFiles=files;photoChecks=checks;
+  showMainPhoto(files[0]);updatePhotoGuide();identify.disabled=false;
   return true;
 }
 
@@ -1345,6 +1348,7 @@ function renderHistory(){
     info.append(name,meta);
     openButton.append(image,info);
     openButton.addEventListener('click',async()=>{
+      let historyGeneration=investigationGeneration;
       try{
         if(!item.data||typeof item.data!=='object')throw new Error('This saved investigation has incomplete details.');
         // Keep the original working History sequence: show the saved result,
@@ -1352,7 +1356,7 @@ function renderHistory(){
         // The only refreshed-layout addition is switching to the Identify screen.
         if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
         clear.onclick();
-        render({...item.data,history_item_id:item.id,history_thumbnail:item.thumbnail||''},false);
+        historyGeneration=investigationGeneration;
         let restored=false;
         let photoRestoreFailed=false;
         try{
@@ -1361,6 +1365,7 @@ function renderHistory(){
           photoRestoreFailed=true;
           console.warn('Could not restore history photographs.',photoError);
         }
+        if(historyGeneration!==investigationGeneration)return;
         if(!restored){
           if(item.thumbnail){preview.src=item.thumbnail;preview.style.display='block';placeholder.classList.add('hidden');}
           photoCount.textContent='Original photos unavailable for this older investigation';
@@ -1368,9 +1373,11 @@ function renderHistory(){
             ?'The result is saved, but its original photographs could not be loaded on this device.'
             :'This investigation was saved before full-photo history was available. Its result and thumbnail are retained, but the original photographs cannot be recovered.';
         }
+        render({...item.data,history_item_id:item.id,history_thumbnail:item.thumbnail||''},false);
         result.classList.remove('hidden');
-        requestAnimationFrame(()=>result.scrollIntoView({behavior:'smooth',block:'start'}));
+        requestAnimationFrame(()=>{if(historyGeneration===investigationGeneration)result.scrollIntoView({behavior:'smooth',block:'start'});});
       }catch(error){
+        if(historyGeneration!==investigationGeneration)return;
         errorBox.textContent=error.message||'This saved investigation could not be opened.';
         errorBox.classList.remove('hidden');
         errorBox.scrollIntoView({behavior:'smooth',block:'center'});
