@@ -580,6 +580,16 @@ main{
     <button class="secondary" type="button" id="replay-guide" style="width:100%">Show how to use the app</button>
     <p class="photo-guide">Saved photo corrections stay on this device to improve future matching. You can delete them at any time.</p>
     <button class="secondary" type="button" id="clear-photo-corrections" style="width:100%;margin-top:10px">Delete saved photo corrections</button>
+    <section class="tip" aria-labelledby="founding-title">
+      <h3 id="founding-title">Founding tester · Lifetime Pro</h3>
+      <p>Our approved original testers receive Pro for life, including future Pro features. No payment or account is required.</p>
+      <label for="founding-key">Private recovery key</label>
+      <input class="setting-select" id="founding-key" type="password" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter your 64-character key" style="width:100%">
+      <button class="primary" type="button" id="founding-verify" style="width:100%;margin-top:8px">Verify / restore lifetime Pro</button>
+      <button class="secondary" type="button" id="founding-forget" style="width:100%;margin-top:8px">Forget key on this device</button>
+      <p id="founding-status" role="status" aria-live="polite">Keep your private key safe for a new phone or reinstall.</p>
+      <p class="photo-guide">Successful verification saves your key in this app's local storage. The Pro test app remains available while founding tester access is being set up.</p>
+    </section>
     <a class="link-button" id="rate-app" href="https://play.google.com/store/apps/details?id=com.objectdetective.app" rel="noopener">Open Object Detective on Google Play</a>
     <p class="photo-guide">The Play Store rating option depends on the app and testing track available to your account.</p>
   </section>
@@ -1848,6 +1858,30 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   collections();
 })();
 
+
+(()=>{
+  const keyName='od-founding-tester-recovery-v1';
+  const field=document.getElementById('founding-key'), status=document.getElementById('founding-status'), button=document.getElementById('founding-verify');
+  let generation=0;
+  async function verify(key){
+    const n=++generation;key=key.trim().toLowerCase();
+    if(!/^[0-9a-f]{64}$/.test(key)){button.disabled=false;status.textContent='Enter the complete 64-character key supplied privately by Object Detective.';return}
+    button.disabled=true;status.textContent='Checking lifetime entitlement…';
+    try{
+      const response=await fetch('https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/founding-tester-entitlement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key}),signal:AbortSignal.timeout(10000)});
+      const data=await response.json();if(n!==generation)return;
+      if(!response.ok)throw Error('Verification is temporarily unavailable.');
+      if(data.entitled===true&&data.plan==='founding_tester_lifetime_pro'&&data.expires_at===null){
+        let saved=true;try{localStorage.setItem(keyName,key)}catch{saved=false}
+        field.value='';status.textContent='Lifetime Pro verified — no expiry, no subscription.'+(saved?'':' Keep your recovery key: this device could not save it.');
+      }else{status.textContent='Key not recognised. Check it or contact Object Detective for private recovery.'}
+    }catch{if(n===generation)status.textContent='Unable to verify right now. Your lifetime grant is not cancelled. Please retry.'}
+    finally{if(n===generation)button.disabled=false}
+  }
+  button.onclick=()=>{let saved='';try{saved=localStorage.getItem(keyName)||''}catch{};void verify(field.value||saved)};
+  document.getElementById('founding-forget').onclick=()=>{++generation;button.disabled=false;try{localStorage.removeItem(keyName);field.value='';status.textContent='Local key removed. Your lifetime grant remains valid; keep your private recovery key.'}catch{status.textContent='Could not remove the local key.'}};
+  try{const saved=localStorage.getItem(keyName);if(saved)void verify(saved)}catch{}
+})();
 </script>
 </body>
 </html>
