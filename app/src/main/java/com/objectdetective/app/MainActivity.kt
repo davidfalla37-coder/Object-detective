@@ -34,6 +34,7 @@ import java.io.IOException
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private val playCatalogue by lazy { PlayCatalogue(this) }
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
     private lateinit var appUpdateManager: AppUpdateManager
@@ -61,6 +62,15 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
         webView.addJavascriptInterface(ObjectEvidenceBridge(webView), "AndroidEvidence")
         webView.addJavascriptInterface(ProReportBridge(), "AndroidReport")
+        webView.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun showPlans() {
+                runOnUiThread {
+                    if (webView.url == "file:///android_asset/index-2.html" && !isFinishing && !isDestroyed)
+                        playCatalogue.showPlans()
+                }
+            }
+        }, "AndroidPlayCatalogue")
         val appRoot = FrameLayout(this)
         appRoot.clipToPadding = true
         appRoot.addView(
@@ -287,6 +297,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        playCatalogue.close()
         reportWebView?.destroy()
         reportWebView = null
         if (::appUpdateManager.isInitialized) {
