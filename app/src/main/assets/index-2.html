@@ -509,7 +509,24 @@ main{
         </label>
       </div>
       <div class="tip">Safety first: stop using damaged or overheating items. Do not open live electrical equipment, gas appliances, lithium battery packs or safety-critical assemblies. Follow the manufacturer's instructions and use a qualified repairer where necessary.</div>
-      <button class="primary" id="pro-repair-generate" type="button" style="width:100%;margin-top:10px">Get my repair guide</button>
+      <details open class="tip" id="pro-repair-disclaimer">
+        <summary><strong>Repair safety disclaimer</strong></summary>
+        <p>Object Detective provides AI-assisted identification and repair information for general informational purposes. It can be inaccurate or incomplete and is not a substitute for professional advice, physical inspection or official manufacturer instructions.</p>
+        <p>Verify the exact make, model, specifications and compatibility. Do not attempt work beyond your skills or qualifications. Seek professional assistance for hazardous or safety-critical repairs. You are responsible for your decision to attempt a repair and for following appropriate safety procedures.</p>
+        <p>To the extent permitted by applicable law, Object Detective is not responsible for loss or damage caused by misuse of its guidance or failure to follow appropriate safety instructions. Nothing in this notice excludes liability that cannot lawfully be excluded or affects your statutory consumer rights.</p>
+      </details>
+      <label class="setting-row" for="pro-repair-risk">Is the work hazardous, safety-critical or uncertain?
+        <select class="setting-select" id="pro-repair-risk">
+          <option value="">Choose before continuing</option>
+          <option value="low">Only low-risk external checks or routine maintenance</option>
+          <option value="high">Hazardous, safety-critical or unsure</option>
+        </select>
+      </label>
+      <label for="pro-repair-ack" style="display:flex;align-items:flex-start;gap:10px;margin:12px 0">
+        <input id="pro-repair-ack" type="checkbox" style="width:22px;height:22px;flex-shrink:0">
+        <span>I understand the limitations and will verify the manufacturer's instructions and seek professional help when needed.</span>
+      </label>
+      <button class="primary" id="pro-repair-generate" type="button" disabled style="width:100%;margin-top:10px">Get my repair guide</button>
       <p id="pro-repair-status" role="status" aria-live="polite"></p>
       <div id="pro-repair-output" class="tip hidden" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
       <div class="market-links">
@@ -1910,7 +1927,8 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   let repairGeneration=0,repairController=null;
   function resetRepair(data){
     ++repairGeneration;repairController?.abort();repairController=null;
-    el('pro-repair-guide').classList.add('hidden');el('pro-repair-generate').disabled=false;
+    el('pro-repair-guide').classList.add('hidden');el('pro-repair-generate').disabled=true;
+    el('pro-repair-ack').checked=false;el('pro-repair-risk').value='';
     el('pro-repair-symptom').value='';el('pro-repair-model').value='';
     el('pro-repair-status').textContent='';el('pro-repair-output').textContent='';el('pro-repair-output').classList.add('hidden');
     el('pro-repair-item').textContent=data?'Investigated item: '+(data.object||'Unconfirmed object'):'';
@@ -1923,13 +1941,26 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   function repairQuestion(symptom,model){
     return 'Give a concise repair guide: possible causes, safe numbered checks, tools/parts to verify, and when to stop. For low-risk repairs give practical steps. If model uncertain ask for identifiers. No invented specifications, compatibility or links. Refer hazardous electrical, gas, battery or safety-critical work to a qualified professional. Fault: '+symptom.slice(0,240)+(model?' | Model/error code: '+model.slice(0,80):'');
   }
+  function repairRisk(data,symptom,model,risk){
+    if(risk!=='low')return true;
+    const text=[data?.object,data?.category,data?.purpose,symptom,model].join(' ');
+    return /\b(gas|propane|butane|boiler|mains|live wires?|high voltage|electrocution|electric shock|sparks?|smoke|burning|overheat\w*|swollen|lithium|battery pack|microwave|airbags?|brakes?|steering|suspension|fuel system|refrigerant|asbestos|structural|firearm|explosive|pressure vessel|safety.critical)\b/i.test(text);
+  }
+  function repairReady(){el('pro-repair-generate').disabled=!!repairController||!el('pro-repair-ack').checked||!el('pro-repair-risk').value;}
+  el('pro-repair-ack').addEventListener('change',repairReady);
+  el('pro-repair-risk').addEventListener('change',repairReady);
   el('pro-repair-model').addEventListener('input',repairLinks);
   el('pro-repair-generate').onclick=async()=>{
     if(!active)return;
+    if(!el('pro-repair-ack').checked||!el('pro-repair-risk').value){el('pro-repair-status').textContent='Read and acknowledge the safety notice and choose the risk level first.';return;}
     const symptom=el('pro-repair-symptom').value.trim(),model=el('pro-repair-model').value.trim();
     if(!symptom){el('pro-repair-status').textContent='Describe the fault or symptoms first.';el('pro-repair-symptom').focus();return;}
     if(repairController)return;
     repairLinks();
+    if(repairRisk(active,symptom,model,el('pro-repair-risk').value)){
+      el('pro-repair-output').textContent='Stop: this may involve hazardous or safety-critical work. Do not attempt disassembly or repair based on AI guidance. Stop using the item if unsafe, follow manufacturer safety instructions, and contact a qualified repairer. Use the manual search only to find official safety and service information.';
+      el('pro-repair-output').classList.remove('hidden');el('pro-repair-status').textContent='Professional assistance recommended. No AI repair instructions requested.';return;
+    }
     const n=++repairGeneration,context=active,controller=new AbortController();repairController=controller;
     const timer=setTimeout(()=>controller.abort(),30000),button=el('pro-repair-generate'),output=el('pro-repair-output');
     button.disabled=true;output.textContent='';output.classList.add('hidden');
@@ -1941,7 +1972,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       if(!response.ok||typeof data.answer!=='string'||!data.answer.trim())throw Error('Repair guidance unavailable.');
       output.textContent=data.answer.trim();output.classList.remove('hidden');el('pro-repair-status').textContent='Repair guidance ready — verify the model and manufacturer instructions before acting.';
     }catch(error){if(n===repairGeneration)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
-    finally{clearTimeout(timer);if(n===repairGeneration){repairController=null;button.disabled=false;}}
+    finally{clearTimeout(timer);if(n===repairGeneration){repairController=null;repairReady();}}
   };
   window.odProRefresh=data=>{
     active=data;resetRepair(data);el('pro-tool-status').textContent='';
