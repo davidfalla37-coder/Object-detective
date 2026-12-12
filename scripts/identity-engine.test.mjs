@@ -20,3 +20,23 @@ test("unbranded objects remain identifiable without a fabricated model",()=>{con
 test("label specifications and incidental evidence do not defeat agreed printed model",()=>{const a={...p,exact_match_evidence:"Drill label reads DCD776 TYPE 20 18V N536552."};const d=resolveFinalIdentity(a,v,ocr("DEWALT DCD776 TYPE 20 18V 13mm N536552"),null);assert.equal(d.result.exact_match_status,"exact");});
 test("explicit serial with same prefix is not a competing model",()=>{assert.equal(strictOcrIdentity(p,v,ocr("DEWALT DCD776 SERIAL DCD123456")).code,"DCD776");});
 test("explicit model agreement still rejects another unlabelled model",()=>{assert.equal(strictOcrIdentity(p,v,ocr("DEWALT DCD776 DCD780")),null);});
+
+test("host and accessory are distinct even with a shared name",()=>{
+  for(const [a,b] of [["Samsung TV remote control","Samsung smart TV"],["Casio watch strap","Casio wristwatch"],["Samsung phone case","Samsung smartphone"],["DeWalt drill battery pack","DeWalt cordless drill"],["Samsung earbuds charging case","Samsung earbuds"]]){
+    assert.equal(compareObjectTypes({brand:a.split(" ")[0],object:a},{brand:b.split(" ")[0],object:b,verdict:"agree"}),"disagree",a+" vs "+b);
+  }
+});
+test("complete items with accessories remain the same object type",()=>{
+  for(const [a,b] of [["DeWalt cordless drill with battery pack","DeWalt drill"],["Samsung earbuds with charging case","Samsung wireless earbuds"],["Casio watch with strap","Casio wristwatch"]]){
+    assert.notEqual(compareObjectTypes({brand:a.split(" ")[0],object:a},{brand:b.split(" ")[0],object:b,verdict:"agree"}),"disagree",a+" vs "+b);
+  }
+});
+test("readable label does not confirm a model when photos depict conflicting object types",()=>{
+  const d=resolveFinalIdentity({...p,value_estimate:"£50",value_reasoning:"old valuation"},{...v,object:"DeWalt drill battery pack",verdict:"agree"},ocr("DEWALT DCD776"),null);
+  assert.equal(d.verdict,"disagree");
+  assert.equal(d.result.exact_match_status,"not_confirmed");
+  assert.equal(d.result.model_number,"Unknown");
+  assert.equal(d.result.value_estimate,"Unknown (GBP)");
+  assert.equal(d.modelPriceSupported,false);
+  assert.match(d.result.next_photo,/main item on its own/);
+});
