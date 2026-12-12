@@ -649,7 +649,7 @@ let selectedFiles=[];
 let photoChecks=[];
 let mainPreviewUrl="";
 let investigationGeneration=0,activeInvestigation=null,thumbUrls=[];
-function cancelInvestigation(){investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;}
+function cancelInvestigation(){investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;resetChat(null);window.odProRefresh?.(null);}
 
 function fitMainPhoto(){if(!preview.naturalWidth||!preview.naturalHeight)return;const width=photoArea.clientWidth||320;const naturalHeight=width*preview.naturalHeight/preview.naturalWidth;photoArea.style.setProperty("--photo-height",Math.round(Math.max(140,Math.min(naturalHeight,window.innerHeight*.72)))+"px");photoArea.classList.add("has-photo")}
 preview.addEventListener("load",fitMainPhoto);window.addEventListener("resize",()=>{if(photoArea.classList.contains("has-photo"))fitMainPhoto()});
@@ -929,9 +929,9 @@ function refCandidate(data,page){
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title))return null;
   const words=refWords(title),brand=refWords(data.brand),object=refWords(data.object),norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const ids=[data.model_number,data.reported_model_code,data.part_number,data.model].filter(x=>typeof x==='string'&&/[a-z]/i.test(x)&&/\d/.test(x)&&norm(x).length>=4);
-  const exact=ids.some(id=>norm(title).includes(norm(id))),types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
+  const exact=ids.some(id=>{const chunks=id.toLowerCase().match(/[a-z0-9]+/g)||[];return chunks.length>0&&new RegExp('(?:^|[^a-z0-9])'+chunks.join('[^a-z0-9]*')+'(?:$|[^a-z0-9])','i').test(title)}),types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
   const hits=types.filter(w=>words.includes(w)||words.includes(w+'s')||w.endsWith('s')&&words.includes(w.slice(0,-1))).length;
-  if(ids.length&&!exact)return null;
+  if(ids.length&&(!exact||(types.length>0&&!hits)))return null;
   if(brand.length&&!brand.every(w=>words.includes(w)))return null;
   if(!exact&&(brand.length?(!hits||hits<Math.ceil(types.length*.6)):(object.length<2||!object.every(w=>words.includes(w)))))return null;
   if(/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon)\b/i.test(title)&&!/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon)\b/i.test(String(data.object)))return null;
@@ -1421,6 +1421,7 @@ renderHistory();
 
 let currentChatContext={};
 let chatMessages=[];
+let chatGeneration=0,chatController=null;
 function usefulText(value){return typeof value==="string"&&value.trim()&&!/^unknown(?:\s*\([^)]*\))?$/i.test(value.trim())?value.trim():"";}
 function suggestedAskPrice(value){
   const text=typeof value==="string"?value.trim():"";
@@ -1521,24 +1522,32 @@ function appendChatMessage(role,text){
   const thread=document.getElementById("chat-thread");thread.appendChild(bubble);thread.scrollTop=thread.scrollHeight;
 }
 function resetChat(data){
+  ++chatGeneration;chatController?.abort();chatController=null;
   currentChatContext=data||{};chatMessages=[];
-  document.getElementById("chat-thread").innerHTML="";
-  appendChatMessage("assistant","I’ve got this investigation. Ask me what a visible clue means or what to check next.");
+  document.getElementById("chat-thread").replaceChildren();
+  document.getElementById("chat-question").value="";
+  document.getElementById("chat-question").disabled=!data;
+  document.getElementById("chat-send").disabled=!data;
   document.getElementById("chat-status").textContent="";
+  if(data)appendChatMessage("assistant","I’ve got this investigation. Ask me what a visible clue means or what to check next.");
 }
 document.getElementById("chat-form").onsubmit=async(event)=>{
   event.preventDefault();
   const input=document.getElementById("chat-question"),button=document.getElementById("chat-send"),status=document.getElementById("chat-status");
-  const question=input.value.trim();if(!question)return;
+  const question=input.value.trim();if(!question||!currentChatContext.object||chatController)return;
+  const n=++chatGeneration,context=currentChatContext,controller=new AbortController();chatController=controller;
+  const timer=setTimeout(()=>controller.abort(),30000);
   input.value="";appendChatMessage("user",question);chatMessages.push({role:"user",content:question});chatMessages=chatMessages.slice(-8);
   button.disabled=true;input.disabled=true;status.textContent="Detective is thinking…";
   try{
-    const response=await fetch(FUNCTION_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({mode:"chat",question,context:currentChatContext,messages:chatMessages})});
+    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({mode:"chat",question,context,messages:chatMessages})});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok||typeof data.answer!=="string")throw new Error(data?.error?.message||"The follow-up assistant is unavailable right now.");
+    if(n!==chatGeneration||context!==currentChatContext)return;
+    if(controller.signal.aborted)throw Error("Request timed out. Please retry.");
+    if(!response.ok||typeof data.answer!=="string"||!data.answer.trim())throw Error("The follow-up assistant is unavailable right now.");
     appendChatMessage("assistant",data.answer);chatMessages.push({role:"assistant",content:data.answer});chatMessages=chatMessages.slice(-8);status.textContent="";
-  }catch(error){status.textContent=error.message||"Please try again in a moment.";}
-  finally{button.disabled=false;input.disabled=false;input.focus();}
+  }catch(error){if(n===chatGeneration)status.textContent=controller.signal.aborted?"Request timed out. Please retry.":(error.message||"Please try again.");}
+  finally{clearTimeout(timer);if(n===chatGeneration){chatController=null;button.disabled=false;input.disabled=false;}}
 };
 
 /* Organise the existing working app into real, switchable screens.
