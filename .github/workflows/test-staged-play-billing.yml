@@ -17,6 +17,7 @@ jobs:
       - run: node --test server/play-subscription-verification.test.mjs
       - run: node --test server/complete-play-subscription.test.mjs
       - run: node --test server/purchase-store.test.mjs
+      - run: node --test server/billing-handler.test.mjs
 
       - run: node --test scripts/pro-accessory-conflict.test.mjs
 
