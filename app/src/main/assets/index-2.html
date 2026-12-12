@@ -497,7 +497,7 @@ main{
       <a id="pro-parts-link" target="_blank" rel="noopener noreferrer">Find replacement parts</a>
     </div>
     <section id="pro-repair-guide" class="card hidden" aria-labelledby="pro-repair-heading">
-      <h3 id="pro-repair-heading">Repair Detective — How to fix it</h3>
+      <h3 id="pro-repair-heading">AI Repair Assistant — How to fix it</h3>
       <p id="pro-repair-item" class="photo-guide"></p>
       <p>Describe what is wrong. Get likely causes, safe checks in order, tools or parts to verify and advice on when to stop.</p>
       <div class="match-fields">
@@ -529,6 +529,32 @@ main{
       <button class="primary" id="pro-repair-generate" type="button" disabled style="width:100%;margin-top:10px">Get my repair guide</button>
       <p id="pro-repair-status" role="status" aria-live="polite"></p>
       <div id="pro-repair-output" class="tip hidden" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
+      <section id="pro-repair-follow-panel" class="hidden" aria-label="Interactive troubleshooting">
+        <h3>Continue with AI Repair</h3>
+        <div id="pro-repair-thread" class="chat-thread" role="log" aria-live="polite"></div>
+        <label class="draft-label" for="pro-repair-follow">What happened after the last check?</label>
+        <textarea id="pro-repair-follow" class="chat-input" maxlength="240" rows="3" placeholder="Describe what you noticed or ask the next question"></textarea>
+        <div class="buttons">
+          <button class="secondary" id="pro-repair-camera" type="button">Take a photo</button>
+          <button class="secondary" id="pro-repair-gallery" type="button">Choose a photo</button>
+        </div>
+        <input id="pro-repair-camera-file" type="file" accept="image/*" capture="environment" class="hidden">
+        <input id="pro-repair-gallery-file" type="file" accept="image/*" class="hidden">
+        <p id="pro-repair-photo-status" class="photo-guide">Optional: show only the safe, external condition. Do not expose live or hazardous components.</p>
+        <img id="pro-repair-photo-preview" class="hidden" alt="Selected follow-up photograph" style="max-width:100%;max-height:180px;object-fit:contain">
+        <button class="secondary hidden" id="pro-repair-remove-photo" type="button">Remove photo</button>
+        <p class="photo-guide">Sending a photo uses a separate AI visual check before troubleshooting; only send what you want analysed. No automatic requests.</p>
+        <button class="primary" id="pro-repair-next" type="button" style="width:100%;margin-top:10px">Continue troubleshooting</button>
+        <p id="pro-repair-budget" class="photo-guide"></p>
+      </section>
+      <section class="card" id="pro-repair-costs">
+        <h3>Repair or replace?</h3><p>Compare your own quotes and prices. This does not estimate live repair costs.</p>
+        <div class="match-fields">
+          <label>Parts (£)<input id="pro-repair-cost-parts" type="number" min="0" step=".01" inputmode="decimal" value="0"></label>
+          <label>Labour and other costs (£)<input id="pro-repair-cost-labour" type="number" min="0" step=".01" inputmode="decimal" value="0"></label>
+          <label>Replacement price (£)<input id="pro-repair-cost-replacement" type="number" min="0" step=".01" inputmode="decimal" placeholder="Enter a quote"></label>
+        </div><p id="pro-repair-cost-result" class="tip" aria-live="polite">Enter your replacement price to compare costs.</p>
+      </section>
       <div class="market-links">
         <a id="pro-repair-manual" target="_blank" rel="noopener noreferrer">Search manufacturer manuals</a>
         <a id="pro-repair-parts" target="_blank" rel="noopener noreferrer">Search replacement parts</a>
@@ -1924,14 +1950,28 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     el('pro-tool-status').textContent=write([item,...items])?'Saved locally to '+collection+'.':'Could not save collection on this device.';collections();
   };
   el('pro-delete-collections').onclick=()=>{if(confirm('Delete all collection records from this device?')){if(write([]))collections()}};
-  let repairGeneration=0,repairController=null;
+  const REPAIR_REQUEST_LIMIT=6;
+  let repairGeneration=0,repairController=null,repairMessages=[],repairRequests=0,repairPhoto=null,repairPhotoUrl='',repairStopped=false,repairStarted=false,repairInitialFault='';
+  function clearRepairPhoto(){
+    if(repairPhotoUrl)URL.revokeObjectURL(repairPhotoUrl);
+    repairPhotoUrl='';repairPhoto=null;
+    const img=el('pro-repair-photo-preview');img.removeAttribute('src');img.classList.add('hidden');
+    el('pro-repair-remove-photo').classList.add('hidden');
+    el('pro-repair-photo-status').textContent='Optional: show only the safe, external condition. Do not expose live or hazardous components.';
+    el('pro-repair-camera-file').value='';el('pro-repair-gallery-file').value='';
+  }
+  function updateRepairBudget(){
+    el('pro-repair-budget').textContent=Math.max(0,REPAIR_REQUEST_LIMIT-repairRequests)+' AI requests remaining in this repair session. Photo analysis uses one additional request.';
+  }
   function resetRepair(data){
-    ++repairGeneration;repairController?.abort();repairController=null;
-    el('pro-repair-guide').classList.add('hidden');el('pro-repair-generate').disabled=true;
+    ++repairGeneration;repairController?.abort();repairController=null;repairMessages=[];repairRequests=0;repairStopped=false;repairStarted=false;repairInitialFault='';
+    el('pro-repair-guide').classList.add('hidden');el('pro-repair-follow-panel').classList.add('hidden');
     el('pro-repair-ack').checked=false;el('pro-repair-risk').value='';
-    el('pro-repair-symptom').value='';el('pro-repair-model').value='';
-    el('pro-repair-status').textContent='';el('pro-repair-output').textContent='';el('pro-repair-output').classList.add('hidden');
+    el('pro-repair-symptom').value='';el('pro-repair-model').value='';el('pro-repair-follow').value='';
+    el('pro-repair-status').textContent='';el('pro-repair-output').textContent='';el('pro-repair-output').classList.add('hidden');el('pro-repair-thread').replaceChildren();
     el('pro-repair-item').textContent=data?'Investigated item: '+(data.object||'Unconfirmed object'):'';
+    for(const id of ['pro-repair-cost-parts','pro-repair-cost-labour'])el(id).value='0';
+    el('pro-repair-cost-replacement').value='';refreshRepairCost();clearRepairPhoto();updateRepairBudget();repairReady();
   }
   function repairLinks(){
     const query=[active?.brand,active?.model_number,active?.model,active?.object,el('pro-repair-model').value.trim()].filter(x=>typeof x==='string'&&x.trim()&&!/^(unknown|unconfirmed)$/i.test(x)).join(' ').slice(0,300);
@@ -1946,34 +1986,107 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     const text=[data?.object,data?.category,data?.purpose,symptom,model].join(' ');
     return /\b(gas|propane|butane|boiler|mains|live wires?|high voltage|electrocution|electric shock|sparks?|smoke|burning|overheat\w*|swollen|lithium|battery pack|microwave|airbags?|brakes?|steering|suspension|fuel system|refrigerant|asbestos|structural|firearm|explosive|pressure vessel|safety.critical)\b/i.test(text);
   }
-  function repairReady(){el('pro-repair-generate').disabled=!!repairController||!el('pro-repair-ack').checked||!el('pro-repair-risk').value;}
-  el('pro-repair-ack').addEventListener('change',repairReady);
-  el('pro-repair-risk').addEventListener('change',repairReady);
+  function repairReady(){
+    const blocked=!!repairController||repairStopped||!el('pro-repair-ack').checked||!el('pro-repair-risk').value||repairRequests>=REPAIR_REQUEST_LIMIT;
+    el('pro-repair-generate').disabled=blocked||repairStarted;
+    el('pro-repair-next').disabled=blocked||!repairStarted;
+    for(const id of ['pro-repair-camera','pro-repair-gallery','pro-repair-remove-photo','pro-repair-follow','pro-repair-symptom','pro-repair-model'])el(id).disabled=!!repairController||repairStopped;
+  }
+  function stopRepair(){
+    repairStopped=true;repairController?.abort();
+    el('pro-repair-output').textContent='Stop: this may involve hazardous, uncertain or safety-critical work. Do not attempt disassembly or repair based on AI guidance. Stop using the item if unsafe, follow manufacturer safety instructions, and contact a qualified repairer.';
+    el('pro-repair-output').classList.remove('hidden');el('pro-repair-follow-panel').classList.add('hidden');el('pro-repair-thread').replaceChildren();repairMessages=[];clearRepairPhoto();
+    el('pro-repair-status').textContent='Professional assistance recommended. This repair session is closed.';repairReady();
+  }
+  function safetyChanged(){
+    if(repairStarted&&(!el('pro-repair-ack').checked||el('pro-repair-risk').value!=='low')){
+      ++repairGeneration;repairController?.abort();repairController=null;stopRepair();
+    }else repairReady();
+  }
+  el('pro-repair-ack').addEventListener('change',safetyChanged);
+  el('pro-repair-risk').addEventListener('change',safetyChanged);
   el('pro-repair-model').addEventListener('input',repairLinks);
-  el('pro-repair-generate').onclick=async()=>{
-    if(!active)return;
+  function appendRepair(role,content){
+    const n=document.createElement('div');n.className='chat-message '+role;n.textContent=content;
+    el('pro-repair-thread').appendChild(n);
+    repairMessages.push({role,content:content.slice(0,700)});repairMessages=repairMessages.slice(-6);
+  }
+  function followQuestion(fault,reply,model){
+    return 'Continue one low-risk troubleshooting step at a time. Give one safe external check and ask what happens next. Stop for uncertain or hazardous work. No disassembly of powered equipment, guessed parts, specifications or links. Original fault: '+fault.slice(0,140)+' | Latest observation: '+reply.slice(0,240)+(model?' | User supplied code: '+model.slice(0,60):'');
+  }
+  function repairCost(parts,labour,replacement){
+    if(![parts,labour,replacement].every(finite))return null;
+    const repair=Number(parts)+Number(labour),replace=Number(replacement);
+    return {repair,replace,difference:replace-repair};
+  }
+  function refreshRepairCost(){
+    const r=repairCost(...['pro-repair-cost-parts','pro-repair-cost-labour','pro-repair-cost-replacement'].map(id=>el(id).value));
+    el('pro-repair-cost-result').textContent=r?'Repair '+money(r.repair)+' · Replacement '+money(r.replace)+' · '+(r.difference===0?'Same estimated cost':(r.difference>0?'Repair costs ':'Replacement costs ')+money(Math.abs(r.difference))+' less')+'. Consider safety, reliability and warranty as well.':'Enter valid non-negative quotes to compare costs.';
+  }
+  ['pro-repair-cost-parts','pro-repair-cost-labour','pro-repair-cost-replacement'].forEach(id=>el(id).addEventListener('input',refreshRepairCost));
+  function selectRepairPhoto(input){
+    const file=input.files?.[0];if(!file||repairController||repairStopped)return;
+    if(!/^image\//i.test(file.type)||file.size>20*1024*1024){el('pro-repair-photo-status').textContent='Choose an image of 20 MB or less.';return;}
+    clearRepairPhoto();repairPhoto=file;repairPhotoUrl=URL.createObjectURL(file);
+    const img=el('pro-repair-photo-preview');img.src=repairPhotoUrl;img.classList.remove('hidden');el('pro-repair-remove-photo').classList.remove('hidden');
+    el('pro-repair-photo-status').textContent='Photo selected. It will be sent only when you continue troubleshooting.';
+  }
+  el('pro-repair-camera').onclick=()=>el('pro-repair-camera-file').click();
+  el('pro-repair-gallery').onclick=()=>el('pro-repair-gallery-file').click();
+  for(const id of ['pro-repair-camera-file','pro-repair-gallery-file'])el(id).onchange=()=>selectRepairPhoto(el(id));
+  el('pro-repair-remove-photo').onclick=clearRepairPhoto;
+  async function runRepair(follow){
+    if(!active||repairController||repairStopped||follow!==repairStarted)return;
     if(!el('pro-repair-ack').checked||!el('pro-repair-risk').value){el('pro-repair-status').textContent='Read and acknowledge the safety notice and choose the risk level first.';return;}
-    const symptom=el('pro-repair-symptom').value.trim(),model=el('pro-repair-model').value.trim();
-    if(!symptom){el('pro-repair-status').textContent='Describe the fault or symptoms first.';el('pro-repair-symptom').focus();return;}
-    if(repairController)return;
+    const symptom=el('pro-repair-symptom').value.trim(),model=el('pro-repair-model').value.trim(),reply=follow?el('pro-repair-follow').value.trim():symptom;
+    if(!reply&&!(follow&&repairPhoto)){el('pro-repair-status').textContent='Describe the fault or latest observation first.';el(follow?'pro-repair-follow':'pro-repair-symptom').focus();return;}
+    if(repairRisk(active,[symptom,reply,repairInitialFault,...repairMessages.filter(m=>m.role==='user').map(m=>m.content)].join(' '),model,el('pro-repair-risk').value)){stopRepair();return;}
+    const photo=follow?repairPhoto:null,needed=photo?2:1;
+    if(repairRequests+needed>REPAIR_REQUEST_LIMIT){el('pro-repair-status').textContent='Not enough AI requests remain for this action. Remove the photo or use the manufacturer manual.';return;}
     repairLinks();
-    if(repairRisk(active,symptom,model,el('pro-repair-risk').value)){
-      el('pro-repair-output').textContent='Stop: this may involve hazardous or safety-critical work. Do not attempt disassembly or repair based on AI guidance. Stop using the item if unsafe, follow manufacturer safety instructions, and contact a qualified repairer. Use the manual search only to find official safety and service information.';
-      el('pro-repair-output').classList.remove('hidden');el('pro-repair-status').textContent='Professional assistance recommended. No AI repair instructions requested.';return;
-    }
     const n=++repairGeneration,context=active,controller=new AbortController();repairController=controller;
-    const timer=setTimeout(()=>controller.abort(),30000),button=el('pro-repair-generate'),output=el('pro-repair-output');
-    button.disabled=true;output.textContent='';output.classList.add('hidden');
-    el('pro-repair-status').textContent='Preparing repair guidance…';
+    const timer=setTimeout(()=>controller.abort(),photo?90000:30000);
+    const valid=()=>n===repairGeneration&&active===context&&!repairStopped&&!controller.signal.aborted&&el('pro-repair-ack').checked&&el('pro-repair-risk').value==='low';
+    repairReady();el('pro-repair-status').textContent=photo?'Checking your follow-up photo…':'Preparing repair guidance…';
     try{
-      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({mode:'chat',question:repairQuestion(symptom,model),context,messages:[]})});
+      let chatContext=context;
+      if(photo){
+        const images=await buildInvestigationImages([photo],1200,.8);
+        if(!valid())return;
+        repairRequests++;updateRepairBudget();
+        const visualResponse=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({images,photoCount:1,mode:'multi-angle-accuracy',extractedEvidence:[]})});
+        const visual=await visualResponse.json().catch(()=>({}));
+        if(!valid())return;
+        if(!visualResponse.ok||!visual.object)throw Error('Photo check unavailable');
+        if(repairRisk(visual,[visual.warning,visual.condition,visual.condition_evidence,visual.explanation,visual.identifying_clues].join(' '),model,'low')){stopRepair();return;}
+        const clue=[visual.object,visual.condition_evidence,visual.identifying_clues,visual.explanation].filter(x=>typeof x==='string').join(' ').slice(0,650);
+        chatContext={...context,identifying_clues:(String(context.identifying_clues||'').slice(0,350)+' | Unverified follow-up photo observations (may be a different item): '+clue).slice(0,1200)};
+      }
+      if(!valid())return;
+      const userReply=reply||'Review the new external photograph.';
+      const question=follow?followQuestion(repairInitialFault,userReply,model):repairQuestion(symptom,model);
+      repairRequests++;updateRepairBudget();
+      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({mode:'chat',question,context:chatContext,messages:repairMessages})});
       const data=await response.json().catch(()=>({}));
-      if(n!==repairGeneration||active!==context)return;
+      if(!valid())return;
       if(!response.ok||typeof data.answer!=='string'||!data.answer.trim())throw Error('Repair guidance unavailable.');
-      output.textContent=data.answer.trim();output.classList.remove('hidden');el('pro-repair-status').textContent='Repair guidance ready — verify the model and manufacturer instructions before acting.';
-    }catch(error){if(n===repairGeneration)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
-    finally{clearTimeout(timer);if(n===repairGeneration){repairController=null;repairReady();}}
-  };
+      const answer=data.answer.trim();
+      // Conservative additional screen: withhold potential hazardous output; not a complete safety guarantee.
+      if(repairRisk({},answer,'','low')){stopRepair();return;}
+      if(!follow){
+        repairInitialFault=symptom;repairStarted=true;
+        el('pro-repair-output').textContent=answer;el('pro-repair-output').classList.remove('hidden');el('pro-repair-follow-panel').classList.remove('hidden');
+        repairMessages=[{role:'user',content:symptom},{role:'assistant',content:answer.slice(0,700)}];
+      }else{
+        appendRepair('user',userReply+(photo?' [Follow-up photo checked]':''));
+        appendRepair('assistant',answer);el('pro-repair-follow').value='';clearRepairPhoto();
+      }
+      el('pro-repair-status').textContent='Guidance ready. Check the manufacturer instructions before acting.';
+    }catch(error){if(n===repairGeneration&&!repairStopped)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
+    finally{clearTimeout(timer);if(n===repairGeneration){repairController=null;repairReady();updateRepairBudget();}}
+  }
+  el('pro-repair-generate').onclick=()=>runRepair(false);
+  el('pro-repair-next').onclick=()=>runRepair(true);
   window.odProRefresh=data=>{
     active=data;resetRepair(data);el('pro-tool-status').textContent='';
     if(!data){el('pro-tool-context').textContent='Run an investigation first.';return;}
