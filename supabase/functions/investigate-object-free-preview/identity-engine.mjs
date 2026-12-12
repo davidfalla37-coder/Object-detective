@@ -39,7 +39,7 @@ export function compareObjectTypes(primary,verification) {
   if(kindA&&kindB&&kindA!==kindB)return "disagree";
   const a=objectTerms(primary),b=objectTerms(verification);
   if(!a.size||!b.size)return "insufficient";
-  if(![...a].some(w=>b.has(w)))return "disagree";
+  if(![...a].some(w=>b.has(w))&&!(kindA&&kindA===kindB))return "disagree";
   if(known(primary.brand)&&known(verification.brand)&&!sameMaker(primary.brand,verification.brand))return "partial";
   if(known(primary.model_number)&&known(verification.model_number)&&!same(primary.model_number,verification.model_number))return "partial";
   return verification.verdict==="partial"?"partial":"agree";
