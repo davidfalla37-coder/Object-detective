@@ -627,7 +627,7 @@ let selectedFiles=[];
 let photoChecks=[];
 let mainPreviewUrl="";
 let investigationGeneration=0,activeInvestigation=null,thumbUrls=[];
-function cancelInvestigation(){investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;resetChat(null);window.odProRefresh?.(null);}
+function cancelInvestigation(){investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;currentFeedbackData=null;resetChat(null);window.odProRefresh?.(null);}
 
 function fitMainPhoto(){if(!preview.naturalWidth||!preview.naturalHeight)return;const width=photoArea.clientWidth||320;const naturalHeight=width*preview.naturalHeight/preview.naturalWidth;photoArea.style.setProperty("--photo-height",Math.round(Math.max(140,Math.min(naturalHeight,window.innerHeight*.72)))+"px");photoArea.classList.add("has-photo")}
 preview.addEventListener("load",fitMainPhoto);window.addEventListener("resize",()=>{if(photoArea.classList.contains("has-photo"))fitMainPhoto()});
@@ -1241,9 +1241,11 @@ try{applyTheme(localStorage.getItem(THEME_KEY)||'system')}catch{applyTheme('syst
 themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem(THEME_KEY,themeSelect.value)}catch{}};
 document.getElementById('feedback-yes').onclick=async()=>{
   const status=document.getElementById('feedback-status');
-  const photoKey=currentFeedbackData?.photo_set_key||await fingerprintFiles(selectedFiles);
+  const current=currentFeedbackData,generation=investigationGeneration;if(!current)return;
+  const photoKey=current.photo_set_key||await fingerprintFiles(selectedFiles.slice());
+  if(generation!==investigationGeneration||current!==currentFeedbackData)return;
   if(!photoKey){status.textContent='This device could not save a photo-set lock. The result remains available in History.';return}
-  const locked={...currentFeedbackData,photo_set_key:photoKey,user_confirmed_result:true};
+  const locked={...current,photo_set_key:photoKey,user_confirmed_result:true};
   const saved=readConfirmedResults();saved[photoKey]=locked;
   const keys=Object.keys(saved);if(keys.length>25)for(const oldKey of keys.slice(0,keys.length-25))delete saved[oldKey];
   try{
@@ -1267,6 +1269,7 @@ async function fingerprintDataUrl(dataUrl){
   }catch{return null}
 }
 async function fingerprintFiles(files){
+  if(!files||!files.length)return null;
   try{
     if(!window.crypto||!crypto.subtle)return null;
     const hashes=await Promise.all(files.map(async file=>{
@@ -1302,8 +1305,8 @@ document.getElementById('apply-correction').onclick=async()=>{
   const status=document.getElementById('feedback-status');
   if(!brand&&!object){status.textContent='Enter the confirmed brand or corrected object first.';return}
   const correction={brand,object};
-  const current=currentFeedbackData||{};
-  const photoKey=await fingerprintFiles(selectedFiles);const keys=photoKey?[photoKey]:[];
+  const current=currentFeedbackData,generation=investigationGeneration;if(!current)return;
+  const photoKey=current.photo_set_key||await fingerprintFiles(selectedFiles.slice());if(generation!==investigationGeneration||current!==currentFeedbackData)return;const keys=photoKey?[photoKey]:[];
   if(photoKey){const confirmed=readConfirmedResults();delete confirmed[photoKey];try{localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(confirmed))}catch{}}
   if(keys.length){
     const saved=readPhotoCorrections();for(const key of keys)saved[key]=correction;
