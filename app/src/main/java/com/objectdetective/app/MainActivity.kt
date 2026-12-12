@@ -60,6 +60,7 @@ class MainActivity : Activity() {
         webView = WebView(this)
         webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
         webView.addJavascriptInterface(ObjectEvidenceBridge(webView), "AndroidEvidence")
+        webView.addJavascriptInterface(ProReportBridge(), "AndroidReport")
         val appRoot = FrameLayout(this)
         appRoot.clipToPadding = true
         appRoot.addView(
@@ -180,6 +181,56 @@ class MainActivity : Activity() {
         webView.post { checkForAppUpdate() }
     }
 
+    private var reportWebView: WebView? = null
+
+    private inner class ProReportBridge {
+        @android.webkit.JavascriptInterface
+        fun printReport(payload: String) {
+            if (payload.length > 20_000_000) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Report is too large.", Toast.LENGTH_LONG).show() }
+                return
+            }
+            runOnUiThread {
+                if (webView.url != "file:///android_asset/index-2.html" || isFinishing || isDestroyed) return@runOnUiThread
+                try {
+                    val data = org.json.JSONObject(payload)
+                    val report = android.text.TextUtils.htmlEncode(data.optString("report").take(30000))
+                    val photos = data.optJSONArray("photos")
+                    val html = StringBuilder("<!doctype html><html><head><meta charset='utf-8'><style>body{font-family:sans-serif;color:#17243a;margin:32px}h1{color:#075f80}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px sans-serif;line-height:1.5}figure{break-inside:avoid;margin:18px 0}img{max-width:100%;max-height:520px;object-fit:contain}</style></head><body><h1>Object Detective PRO</h1><pre>")
+                    html.append(report).append("</pre><h2>Investigation photographs</h2>")
+                    if (photos != null) {
+                        for (i in 0 until minOf(photos.length(),15)) {
+                            val image = photos.optString(i)
+                            if (image.length < 2_000_000 && image.matches(Regex("^data:image/jpeg;base64,[A-Za-z0-9+/=]+$"))) {
+                                html.append("<figure><figcaption>Photo ").append(i+1).append("</figcaption><img src='").append(image).append("'></figure>")
+                            }
+                        }
+                    }
+                    html.append("</body></html>")
+                    reportWebView?.destroy()
+                    val printView = WebView(this@MainActivity)
+                    reportWebView = printView
+                    printView.settings.javaScriptEnabled = false
+                    printView.settings.allowFileAccess = false
+                    printView.settings.allowContentAccess = false
+                    printView.settings.blockNetworkLoads = true
+                    printView.webViewClient = object : WebViewClient() {
+                        private var printed = false
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            if (printed || isFinishing || isDestroyed) return
+                            printed = true
+                            val manager = getSystemService(PRINT_SERVICE) as android.print.PrintManager
+                            manager.print("Object Detective PRO report", view.createPrintDocumentAdapter("Object Detective PRO report"), android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build())
+                        }
+                    }
+                    printView.loadDataWithBaseURL(null, html.toString(), "text/html", "UTF-8", null)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Could not prepare the PDF report.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     private fun checkForAppUpdate() {
         appUpdateManager.appUpdateInfo
             .addOnSuccessListener { updateInfo ->
@@ -236,6 +287,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        reportWebView?.destroy()
+        reportWebView = null
         if (::appUpdateManager.isInitialized) {
             appUpdateManager.unregisterListener(updateListener)
         }
