@@ -321,7 +321,7 @@ main{
     <p>Let Object Detective investigate it. Discover what it is, what it does and what it could be worth.</p>
     <div class="hero-points">
       <span><b>✦</b> AI-powered insights</span>
-      <span><b>✦</b> Up to 5 photos</span>
+      <span><b>✦</b> Up to 15 photos</span>
     </div>
     <div class="hero-glow" aria-hidden="true"></div>
   </section>
@@ -329,7 +329,7 @@ main{
   <section class="card capture-card">
     <div class="section-kicker"><span>01</span> START YOUR INVESTIGATION</div>
     <div class="photo" id="photo-area" role="button" tabindex="0" aria-label="Take a photo with the camera"><div id="placeholder"><span class="emoji">📷</span><span id="photo-prompt">Tap here to take a photo</span></div><img id="preview" alt="Selected object"></div>
-    <p class="photo-guide"><span class="photo-count" id="photo-count">0 of 5 photos</span> — <span id="photo-step">Start with the whole item; add a close-up of its brand or model label if present.</span></p>
+    <p class="photo-guide"><span class="photo-count" id="photo-count">0 of 15 photos</span> — <span id="photo-step">Start with the whole item; add a close-up of its brand or model label if present.</span></p>
     <div class="thumbs hidden" id="thumbs" aria-label="Selected photographs"></div>
     <div class="quality hidden" id="quality" role="status"></div>
     <div class="tip" id="photo-tip">Show the whole object. Add a close-up of any label or model number. For watch straps, include the connector and the back of the watch; a ruler beside the strap helps show its width.</div>
@@ -345,6 +345,12 @@ main{
     <div id="error" class="hidden"></div>
   </section>
 
+  <section class="card" id="pro-collections">
+    <h2>My Collections</h2><p>Private, on-device collection records. Values are your own estimates, not appraisals.</p>
+    <div class="match-fields"><label>Collection name<input id="pro-collection-name" maxlength="60" value="My collection"></label></div>
+    <p id="pro-collection-total" role="status"></p><div id="pro-collection-items"></div>
+    <button class="secondary" id="pro-delete-collections" type="button">Delete all collection records</button>
+  </section>
   <section class="card" id="history-card">
     <div class="history-head"><h2>Recent investigations</h2><button class="secondary hidden" id="clear-history" type="button">Clear</button></div>
     <p class="empty-history" id="empty-history">No saved investigations yet.</p>
@@ -471,7 +477,43 @@ main{
         <a id="shop-google" href="#">Google Shopping</a>
       </div>
     </div>
-    <section class="card sell-card" id="sell-card">
+    <section class="card" id="pro-toolkit">
+    <p class="pro-dossier-kicker">OBJECT DETECTIVE PRO · PREMIUM TOOLKIT</p>
+    <h3>Research, value, repair and sell</h3>
+    <p id="pro-tool-context" class="photo-guide">Run an investigation first.</p>
+    <div class="buttons" id="pro-research-actions">
+      <button class="secondary" type="button" data-pro-task="deep">Deep Detective</button>
+      <button class="secondary" type="button" data-pro-task="value">Value research</button>
+      <button class="secondary" type="button" data-pro-task="repair">Repair Detective</button>
+      <button class="secondary" type="button" data-pro-task="auth">Authenticity clues</button>
+      <button class="secondary" type="button" data-pro-task="auto">Automotive research</button>
+      <button class="secondary" type="button" data-pro-task="ask">Ask the Detective</button>
+    </div>
+    <p class="photo-guide">Research uses the existing assistant only when you request it. Check manufacturer documentation and sources; AI cannot certify authenticity, safety or compatibility.</p>
+    <div class="market-links" id="pro-research-links">
+      <a id="pro-sold-link" target="_blank" rel="noopener noreferrer">Comparable sold listings</a>
+      <a id="pro-new-link" target="_blank" rel="noopener noreferrer">Compare new prices</a>
+      <a id="pro-manual-link" target="_blank" rel="noopener noreferrer">Find manuals</a>
+      <a id="pro-parts-link" target="_blank" rel="noopener noreferrer">Find replacement parts</a>
+    </div>
+    <h3>Profit Detective</h3>
+    <p>Enter realistic prices and fees to calculate potential resale profit in GBP.</p>
+    <div class="match-fields">
+      <label>Purchase cost (£)<input id="pro-cost" type="number" min="0" step=".01" inputmode="decimal" placeholder="0.00"></label>
+      <label>Expected selling price (£)<input id="pro-sale" type="number" min="0" step=".01" inputmode="decimal" placeholder="0.00"></label>
+      <label>Selling fee (%)<input id="pro-fee" type="number" min="0" max="100" step=".01" inputmode="decimal" value="0"></label>
+      <label>Postage and other costs (£)<input id="pro-postage" type="number" min="0" step=".01" inputmode="decimal" value="0"></label>
+    </div>
+    <div class="tip" id="pro-profit-output" aria-live="polite">Enter a purchase cost and expected selling price.</div>
+    <div class="buttons">
+      <button type="button" class="secondary" id="pro-listing-jump">Sell My Item</button>
+      <button type="button" class="secondary" id="pro-save-collection">Save to My Collections</button>
+      <button type="button" class="primary" id="pro-pdf-report">Save PDF report</button>
+      <button type="button" class="secondary" id="pro-collections-jump">View My Collections</button>
+    </div>
+    <p id="pro-tool-status" role="status"></p>
+  </section>
+  <section class="card sell-card" id="sell-card">
     <h2>Sell this item</h2>
     <p>Turn the investigation into a draft listing. Check the details, add your own photos and finish the listing on the marketplace you choose.</p>
     <label class="draft-label" for="sell-title">Suggested title (editable)</label>
@@ -646,24 +688,25 @@ async function restoreHistoryPhotos(id){
 }
 
 const CORRECTIONS_KEY='object-detective-photo-corrections-v1';
+const PRO_PHOTO_LIMIT=15;
 let selectedFiles=[];
 let photoChecks=[];
 
 function openCamera(){
-  if(selectedFiles.length>=5)return;
+  if(selectedFiles.length>=PRO_PHOTO_LIMIT)return;
   cameraFile.value='';
   cameraFile.click();
 }
 takePhoto.onclick=openCamera;
 photoArea.addEventListener('click',openCamera);
 photoArea.addEventListener('keydown',event=>{
-  if((event.key==='Enter'||event.key===' ')&&selectedFiles.length<5){
+  if((event.key==='Enter'||event.key===' ')&&selectedFiles.length<PRO_PHOTO_LIMIT){
     event.preventDefault();
     openCamera();
   }
 });
 chooseGallery.onclick=()=>{
-  if(selectedFiles.length>=5)return;
+  if(selectedFiles.length>=PRO_PHOTO_LIMIT)return;
   galleryFile.value='';
   galleryFile.click();
 };
@@ -671,7 +714,7 @@ cameraFile.onchange=()=>addSelectedFiles(cameraFile.files);
 galleryFile.onchange=()=>addSelectedFiles(galleryFile.files);
 
 async function addSelectedFiles(fileList){
-  const incoming=Array.from(fileList||[]).slice(0,5-selectedFiles.length);
+  const incoming=Array.from(fileList||[]).slice(0,PRO_PHOTO_LIMIT-selectedFiles.length);
   if(!incoming.length)return;
   takePhoto.disabled=true;
   chooseGallery.disabled=true;
@@ -712,15 +755,15 @@ clear.onclick=()=>{
 
 function updatePhotoGuide(){
   const count=selectedFiles.length;
-  photoCount.textContent=`${count} of 5 photo${count===1?'':'s'}`;
+  photoCount.textContent=`${count} of ${PRO_PHOTO_LIMIT} photo${count===1?'':'s'}`;
   const photoStep=document.getElementById('photo-step');
   if(photoStep)photoStep.textContent=count===0?'Start with the whole item; add a close-up of its brand or model label if present.':count===1?'Next, show the maker/model label or the underside.':count===2?'More views are optional; add one that shows a useful detail.':'Extra views are optional. Avoid repeating the same angle.';
-  takePhoto.textContent=count===0?'📷 Take first photo':count<5?'📷 Add another angle':'5 photos added';
-  photoPrompt.textContent=count===0?'Tap here to take a photo':count<5?'Tap here to add another angle':'Photo limit reached';
-  photoArea.setAttribute('aria-label',count===0?'Take a photo with the camera':count<5?'Add another photo with the camera':'Photo limit reached');
-  photoArea.setAttribute('aria-disabled',count>=5?'true':'false');
-  takePhoto.disabled=count>=5;
-  chooseGallery.disabled=count>=5;
+  takePhoto.textContent=count===0?'📷 Take first photo':count<PRO_PHOTO_LIMIT?'📷 Add another angle':'15 photos added';
+  photoPrompt.textContent=count===0?'Tap here to take a photo':count<PRO_PHOTO_LIMIT?'Tap here to add another angle':'Photo limit reached';
+  photoArea.setAttribute('aria-label',count===0?'Take a photo with the camera':count<PRO_PHOTO_LIMIT?'Add another photo with the camera':'Photo limit reached');
+  photoArea.setAttribute('aria-disabled',count>=PRO_PHOTO_LIMIT?'true':'false');
+  takePhoto.disabled=count>=PRO_PHOTO_LIMIT;
+  chooseGallery.disabled=count>=PRO_PHOTO_LIMIT;
   clear.classList.toggle('hidden',count===0);
   thumbs.classList.toggle('hidden',count===0);
   thumbs.innerHTML='';
@@ -745,13 +788,14 @@ identify.onclick=async()=>{
   identify.disabled=true;takePhoto.disabled=true;chooseGallery.disabled=true;
   statusBox.classList.remove('hidden');errorBox.classList.add('hidden');result.classList.add('hidden');
   try{
-    const images=await buildInvestigationImages(selectedFiles,1800,.86);
+    const originalImages=await buildInvestigationImages(selectedFiles,selectedFiles.length>5?1200:1800,.86);
+    const images=await proEvidenceSheets(originalImages);
     statusBox.textContent='Reading labels and barcodes across your photos…';
-    const evidencePromise=analyzeNativeEvidence(images).catch(()=>({available:false,photos:[]}));
+    const evidencePromise=analyzeNativeEvidence(originalImages).catch(()=>({available:false,photos:[]}));
     const analysisPromise=(async()=>{
       const nativeEvidence=await evidencePromise;
       statusBox.textContent='Comparing visual evidence with product records…';
-      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:selectedFiles.length,mode:'multi-angle-accuracy',extractedEvidence:nativeEvidence.photos||[]})});
+      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:selectedFiles.length,mode:'multi-angle-accuracy',extractedEvidence:proGroupEvidence(nativeEvidence.photos||[],originalImages.length)})});
       const data=await response.json().catch(()=>({}));
       return{response,data};
     })();
@@ -826,13 +870,38 @@ async function analyzeNativeEvidence(images){
   return new Promise(resolve=>{
     let settled=false;
     const finish=value=>{if(settled)return;settled=true;clearTimeout(timeout);nativeEvidenceRequests.delete(requestId);resolve(value)};
-    const timeout=setTimeout(()=>finish({available:false,photos:[],error:'On-device evidence scan timed out'}),18000);
+    const timeout=setTimeout(()=>finish({available:false,photos:[],error:'On-device evidence scan timed out'}),images.length>5?45000:18000);
     nativeEvidenceRequests.set(requestId,finish);
     try{window.AndroidEvidence.analyzeImages(JSON.stringify(images),requestId)}
     catch(error){finish({available:false,photos:[],error:String(error&&error.message||error)})}
   });
 }
 
+// Keep the existing five-image server contract; every selected photo is included.
+async function proEvidenceSheets(images){
+  if(images.length<=5)return images;
+  const out=[];
+  for(let i=0;i<images.length;i+=3){
+    const group=images.slice(i,i+3), canvas=document.createElement('canvas');
+    canvas.width=2400;canvas.height=2400;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,2400,2400);
+    for(let j=0;j<group.length;j++){
+      const img=await new Promise((resolve,reject)=>{const x=new Image();x.onload=()=>resolve(x);x.onerror=reject;x.src=group[j]});
+      const x=(j%2)*1200,y=Math.floor(j/2)*1200,scale=Math.min(1160/img.width,1120/img.height);
+      ctx.drawImage(img,x+(1200-img.width*scale)/2,y+40,img.width*scale,img.height*scale);
+      ctx.fillStyle='#111';ctx.font='30px sans-serif';ctx.fillText('Photo '+(i+j+1),x+20,y+32);
+    }
+    out.push(canvas.toDataURL('image/jpeg',.86));
+  }
+  return out;
+}
+function proGroupEvidence(photos,count){
+  if(count<=5)return photos;
+  return Array.from({length:Math.ceil(count/3)},(_,i)=>{
+    const group=photos.filter(p=>Math.floor(Number(p.photoIndex)/3)===i);
+    return {photoIndex:i,text:group.map(p=>'Photo '+(Number(p.photoIndex)+1)+': '+String(p.text||'')).join('\n').slice(0,5000),barcodes:group.flatMap(p=>Array.isArray(p.barcodes)?p.barcodes:[]).slice(0,10)};
+  });
+}
 async function buildInvestigationImages(inputs,maxSide,quality){
   return Promise.all(inputs.map(async input=>{
     const image=await loadImage(input);
@@ -966,9 +1035,9 @@ function buildProReportText(data){
     'Warnings: '+(data.warning||'None reported'),
     '',
     'Important: AI-assisted identification and values are estimates, not proof, authentication, a formal appraisal or guaranteed sold prices. Verify exact identifiers, condition, compatibility and safety before relying on the result.',
-    'No photographs are included in this report.'
+    'Text export does not include photographs; use the PDF report option to include selected photos.'
   ];
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 document.getElementById('pro-share-report').addEventListener('click',async()=>{
   const data=currentFeedbackData||{};
@@ -1017,6 +1086,7 @@ function render(data,saveResult=true){
   document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   populateProDossier(data);
   currentFeedbackData=data;
+  window.odProRefresh?.(data);
   document.getElementById('feedback-correction').classList.add('hidden');
   document.getElementById('feedback-vote').classList.remove('hidden');
   document.getElementById('feedback-status').textContent=data.user_correction?'Your correction is saved for this photo set on this device.':'';
@@ -1654,6 +1724,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
 
   move("match-helper",screens.tools);
   move("history-card",screens.history);
+  move("pro-collections",screens.history);
   move("app-settings",screens.settings);
   move("app-feedback",screens.help);
   const payment=document.getElementById("payment-promise-title");
@@ -1696,6 +1767,85 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     button.addEventListener("click",()=>showScreen(page));
   });
   showScreen("home");
+})();
+(()=>{
+  const el=id=>document.getElementById(id), key='od-pro-collections-v1';
+  let active=null;
+  const money=n=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(n);
+  const finite=(v)=>v!==''&&Number.isFinite(Number(v))&&Number(v)>=0;
+  function profit(cost,sale,fee,other){
+    if(![cost,sale,fee,other].every(finite)||Number(fee)>100)return null;
+    const fees=Number(sale)*Number(fee)/100,net=Number(sale)-fees-Number(other)-Number(cost);
+    return {net,fees,margin:Number(sale)>0?net/Number(sale)*100:null};
+  }
+  function refreshProfit(){
+    const v=profit(...['pro-cost','pro-sale','pro-fee','pro-postage'].map(id=>el(id).value));
+    el('pro-profit-output').textContent=v?'Estimated '+(v.net<0?'loss: ':'profit: ')+money(Math.abs(v.net))+' · selling fees '+money(v.fees)+(v.margin===null?'':' · margin '+v.margin.toFixed(1)+'%'):'Enter valid non-negative amounts and a fee between 0% and 100%.';
+  }
+  ['pro-cost','pro-sale','pro-fee','pro-postage'].forEach(id=>el(id).addEventListener('input',refreshProfit));
+  function read(){try{const a=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(a)?a:[]}catch{return[]}}
+  function write(a){try{localStorage.setItem(key,JSON.stringify(a));return true}catch{return false}}
+  function collections(){
+    const items=read(),target=el('pro-collection-items');target.replaceChildren();
+    const valued=items.filter(x=>typeof x.value==='number'&&Number.isFinite(x.value)&&x.value>=0);
+    el('pro-collection-total').textContent=items.length+' items · '+money(valued.reduce((s,x)=>s+x.value,0))+' entered value · '+(items.length-valued.length)+' unvalued';
+    for(const item of items){
+      const box=document.createElement('div');box.className='tip';
+      const name=document.createElement('strong');name.textContent=item.name+' · '+item.collection;box.append(name);
+      const info=document.createElement('p');info.textContent=item.estimate?'AI estimate: '+item.estimate:'No estimate';box.append(info);
+      const field=document.createElement('input');field.type='number';field.min='0';field.step='.01';field.inputMode='decimal';field.placeholder='Your value (£)';field.setAttribute('aria-label','Your value for '+item.name);field.value=item.value??'';
+      field.onchange=()=>{const value=field.value;if(value!==''&&!finite(value)){field.value=item.value??'';return}if(write(read().map(x=>x.id===item.id?{...x,value:value===''?null:Number(value)}:x)))collections();else el('pro-collection-total').textContent='Could not save value on this device.'};
+      const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='Remove';del.onclick=()=>{if(write(read().filter(x=>x.id!==item.id)))collections()};box.append(field,del);target.append(box);
+    }
+  }
+  const prompts={
+    deep:'Re-examine this identification using the existing evidence. Separate observed clues from inferences; list exact model evidence, alternatives, missing identifiers and the best next photo. Do not invent details.',
+    value:'Explain valuation factors and a method for checking comparable sold and new listings for the exact model and condition. Do not claim to have retrieved live prices or listings unless you actually have. Flag missing price evidence and distinguish asking from sold prices.',
+    repair:'Identify safe manufacturer manual search terms, exact replacement part identifiers to verify, and non-hazardous maintenance checks. Do not invent compatibility, instructions or source links. Recommend a qualified repairer for dangerous work.',
+    auth:'List visible authenticity clues, inconsistencies and manufacturer verification steps. Explain which evidence is missing. Do not certify authenticity from photographs.',
+    auto:'If this is a vehicle or mechanical component, explain how to verify OEM part numbers, vehicle make/model/year/engine and fitment with manufacturer records. Do not guess fitment or advise unsafe installation. Otherwise explain why automotive research is not applicable.',
+  };
+  function to(id){el(id).scrollIntoView({behavior:'smooth',block:'start'})}
+  el('pro-research-actions').addEventListener('click',event=>{
+    const task=event.target.closest('button')?.dataset.proTask;if(!task||!active)return;
+    to('chat-card');const input=el('chat-question');input.focus();
+    if(task==='ask')return;
+    input.value=prompts[task];el('chat-form').requestSubmit();
+  });
+  el('pro-listing-jump').onclick=()=>to('sell-card');
+  el('pro-collections-jump').onclick=()=>window.odShowScreen('history');
+  el('pro-save-collection').onclick=()=>{
+    if(!active||!active.object||/^(unknown|unidentified)$/i.test(active.object))return;
+    const items=read();
+    if(items.length>=250){el('pro-tool-status').textContent='Collection limit reached. Remove an item first.';return}
+    const collection=el('pro-collection-name').value.trim()||'My collection';
+    const item={id:Date.now()+'-'+Math.random().toString(36).slice(2),name:String(active.object).slice(0,160),collection,estimate:String(active.value_estimate||'').slice(0,200),value:null};
+    el('pro-tool-status').textContent=write([item,...items])?'Saved locally to '+collection+'.':'Could not save collection on this device.';collections();
+  };
+  el('pro-delete-collections').onclick=()=>{if(confirm('Delete all collection records from this device?')){if(write([]))collections()}};
+  window.odProRefresh=data=>{
+    active=data;el('pro-tool-status').textContent='';
+    el('pro-tool-context').textContent='Researching: '+(data.object||'Unconfirmed object');
+    for(const id of ['pro-cost','pro-sale'])el(id).value='';
+    el('pro-fee').value='0';el('pro-postage').value='0';refreshProfit();
+    const query=[data.brand,data.model_number,data.part_number,data.model,data.object].filter(x=>typeof x==='string'&&x.trim()&&!/^(unknown|unconfirmed)$/i.test(x)).join(' ').slice(0,240);
+    const q=encodeURIComponent(query);
+    el('pro-sold-link').href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+q;
+    el('pro-new-link').href='https://www.google.com/search?tbm=shop&q='+q;
+    el('pro-manual-link').href='https://www.google.com/search?q='+encodeURIComponent(query+' manufacturer official manual');
+    el('pro-parts-link').href='https://www.google.com/search?q='+encodeURIComponent(query+' OEM replacement parts');
+  };
+  el('pro-pdf-report').onclick=async()=>{
+    if(!active)return;const b=el('pro-pdf-report');b.disabled=true;
+    try{
+      const report=buildProReportText(active);
+      const photos=await buildInvestigationImages(selectedFiles.slice(0,15),900,.72);
+      if(!window.AndroidReport||typeof window.AndroidReport.printReport!=='function')throw Error('PDF printing is available in the installed PRO app.');
+      window.AndroidReport.printReport(JSON.stringify({report,photos}));
+      el('pro-tool-status').textContent='Choose Save as PDF in the Android print dialog.';
+    }catch(e){el('pro-tool-status').textContent=e.message||'Report unavailable.'}finally{b.disabled=false}
+  };
+  collections();
 })();
 
 </script>
