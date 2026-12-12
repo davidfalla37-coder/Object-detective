@@ -14,9 +14,29 @@ function objectTerms(r) {
   for(const t of [r?.brand,r?.model,r?.model_number,r?.variant])s=remove(s,t);
   return new Set(s.toLowerCase().replace(/[^a-z0-9]+/g," ").split(/\s+/).map(w=>w.length>3&&w.endsWith("s")?w.slice(0,-1):w).filter(w=>w.length>2&&!ignored.has(w)));
 }
+// A shared host-device word is not evidence that its accessory is the same object.
+// Only classify explicit, high-signal object names; leave other categories to the existing comparator.
+function distinctObjectKind(r) {
+  let title=String(r?.object??"").toLowerCase();
+  for(const t of [r?.brand,r?.model,r?.model_number,r?.variant])title=remove(title,t);
+  title=title.split(/\b(?:with|including|alongside|and its)\b/)[0].trim();
+  if(/\b(?:remote control|remote controller|tv remote|television remote|remote handset)\b/.test(title))return "remote";
+  if(/\b(?:watch strap|watch band|watch bracelet|replacement strap)\b/.test(title))return "watch-strap";
+  if(/\b(?:phone case|smartphone case|phone cover|mobile phone cover)\b/.test(title))return "phone-case";
+  if(/\b(?:battery charger|charging dock|charging cradle|charging case)\b/.test(title)&&!/\b(?:earbuds?|headphones?)\b.*\b(?:and|plus)\b/.test(title))return "charger";
+  if(/\b(?:battery pack|replacement battery|battery)\b/.test(title)&&!/\b(?:drill|driver|saw|phone|watch|camera)\b.*\b(?:and|plus)\b/.test(title)&&!/\bbattery[- ]powered\b/.test(title))return "battery";
+  if(/\b(?:earbuds?|earphones?|in-ear headphones?)\b/.test(title))return "earbuds";
+  if(/\b(?:television|tv set|smart tv|tv)\b/.test(title))return "television";
+  if(/\b(?:wristwatch|smartwatch|watch)\b/.test(title))return "watch";
+  if(/\b(?:smartphone|mobile phone|cell phone|phone)\b/.test(title))return "phone";
+  if(/\b(?:drill|drill driver|impact driver)\b/.test(title))return "drill";
+  return "";
+}
 export function compareObjectTypes(primary,verification) {
   if(!verification||verification.verdict==="insufficient")return "insufficient";
   if(verification.verdict==="disagree")return "disagree";
+  const kindA=distinctObjectKind(primary),kindB=distinctObjectKind(verification);
+  if(kindA&&kindB&&kindA!==kindB)return "disagree";
   const a=objectTerms(primary),b=objectTerms(verification);
   if(!a.size||!b.size)return "insufficient";
   if(![...a].some(w=>b.has(w)))return "disagree";
@@ -87,6 +107,8 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
     if(contradicts){identity=null;source="conflicting label readings";}
     else exact=!!corroborates&&verdict==="agree"&&!disputedOcr;
   }else if(visual&&verdict==="agree"){identity=visual;source="agreeing visual label readings";}
+  // Even a readable model label may belong to a different item in mixed photographs.
+  if(verdict==="disagree"){identity=null;exact=false;source="conflicting object types";}
   const sharedBrand=sameMaker(primary?.brand,verification?.brand)?primary.brand:"";
   // Brand-only OCR is independent of exact model confirmation.
   let rows=[];try{rows=JSON.parse(ocrEvidence)}catch{}
@@ -116,11 +138,14 @@ export function resolveFinalIdentity(primary,verification,ocrEvidence,mark) {
   }
   if(identity&&!modelAgreesWithPrimary){out.purpose="Use depends on the confirmed item type and manufacturer instructions.";out.completeness_check="Check the photographed components against the manufacturer specification.";out.buyer_seller_check="Verify the printed model identifier and condition before buying or selling.";}
   if(verdict==="disagree"){
+    out.value_estimate="Unknown (GBP)";
+    out.value_reasoning="Object type is disputed; a defensible valuation is not available.";
     out.purpose="Object type needs further confirmation.";
     out.warning="The visual checks disagree about the type of object. Do not rely on model-specific details.";
   }else out.warning=known(primary.warning)?primary.warning:"";
+  if(verdict==="disagree")out.exact_match_evidence="The visual checks disagree about the object type. Photograph one item at a time; no model is confirmed.";
   if(disputedOcr&&!exact)out.exact_match_evidence+=" The OCR text contains an ambiguous or nonmatching identifier.";
-  out.next_photo=exact?"No additional photo needed for the printed model identifier.":identity?"Verify the candidate model against the manufacturer's label or manual.":known(brand)?"Brand identified; photograph the main item model or capacity marking if available.":"Check the main item's maker and model label, rather than accessory or serial numbers.";
+  out.next_photo=verdict==="disagree"?"Photograph the main item on its own, then add its label.":exact?"No additional photo needed for the printed model identifier.":identity?"Verify the candidate model against the manufacturer's label or manual.":known(brand)?"Brand identified; photograph the main item model or capacity marking if available.":"Check the main item's maker and model label, rather than accessory or serial numbers.";
   out.identifying_clues=[out.exact_match_evidence,verdict==="agree"&&modelAgreesWithPrimary?primary.identifying_clues:"",printed&&identity&&same(printed.code,identity.code)?mark.evidence:""].filter(known).join(" ");out.case_file_summary=out.object+". "+out.exact_match_evidence;out.explanation=out.exact_match_evidence;
   return {result:out,verdict,modelPriceSupported:!!(exact&&modelAgreesWithPrimary&&modelAgreesWithVerifier)};
 }
