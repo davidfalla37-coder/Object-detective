@@ -11,11 +11,18 @@ dependencies {
     implementation 'com.google.mlkit:barcode-scanning:17.3.0'
 }
 
+def playProProductId = (project.findProperty('playProProductId') ?: '').toString()
+if (playProProductId && !(playProProductId ==~ /[a-z0-9][a-z0-9._]{0,99}/)) {
+    throw new GradleException('Invalid Google Play subscription product ID')
+}
+
 android {
+    buildFeatures { buildConfig true }
     namespace 'com.objectdetective.app'
     compileSdk 36
 
     defaultConfig {
+        buildConfigField 'String', 'PLAY_PRO_PRODUCT_ID', '"' + playProProductId + '"'
         applicationId "com.objectdetective.app"
         minSdk 26
         targetSdk 36
