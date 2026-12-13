@@ -53,3 +53,13 @@ test('manual entry clears prior scan and invalidates outstanding request before 
   assert.match(code,/scannerState\.value=""/);
   assert.match(code,/scannerEl\("scanner-result"\)\.classList\.add\("hidden"\)/);
 });
+
+test('compatible accessory is not a reference photograph of the host',()=>{
+ const buds={brand:'Samsung',object:'Samsung wireless earbuds with charging case',model_number:'SM-R630'};
+ assert.equal(ref.refCandidate(buds,page('Samsung SM-R630 charging case')),null);
+ assert.ok(ref.refCandidate(buds,page('Samsung SM-R630 wireless earbuds with charging case')));
+ const tv={brand:'TCL',object:'TCL television',model_number:'55C745'};
+ assert.equal(ref.refCandidate(tv,page('TCL 55C745 remote control')),null);
+ const remote={brand:'TCL',object:'TCL remote control',model_number:'RC802'};
+ assert.ok(ref.refCandidate(remote,page('TCL RC802 remote control')));
+});

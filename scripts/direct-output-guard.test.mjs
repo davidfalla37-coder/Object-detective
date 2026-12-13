@@ -22,3 +22,16 @@ test("uncertain component keeps evidence request but no speculative price",()=>{
 test("unsupported exact match cannot retain a no-further-check instruction",()=>{
  const r=guardDirectResult({...result,next_photo:"No additional photo needed."},null);assert.match(r.next_photo,/label/);
 });
+
+test("likely visual-only model cannot claim near-certain exact confidence",()=>{
+ const r=guardDirectResult({...result,exact_match_status:"likely",exact_match_confidence:.99},null);
+ assert.equal(r.exact_match_confidence,.74);
+});
+test("no named candidate means model is unconfirmed without losing broad identification",()=>{
+ const r=guardDirectResult({...result,object:"Decorative ceramic jug",model:"Unknown",model_number:"Unknown",exact_match_status:"likely"},null);
+ assert.equal(r.object,"Decorative ceramic jug");assert.equal(r.exact_match_status,"not_confirmed");assert.equal(r.exact_match_confidence,0);assert.equal(r.confidence,.94);
+});
+test("uncertain object cannot retain contradictory exact-match evidence",()=>{
+ const r=guardDirectResult({...result,confidence:.4,exact_match_evidence:"Definitely the exact model",case_file_summary:"Exact model proven"}, {brand:"Samsung",code:"SM-R630"});
+ assert.equal(r.exact_match_status,"not_confirmed");assert.match(r.exact_match_evidence,/not identified/);assert.doesNotMatch(r.case_file_summary,/proven/);
+});

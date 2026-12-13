@@ -1023,6 +1023,19 @@ function refCandidate(data,page){
   const text=title+' '+desc,words=refWords(text+' '+categories);
   const exact=ids.some(id=>refHasId(title,id)),descriptionMatch=ids.some(id=>refHasId(desc,id));
   const vehicleFamily=refVehicleFamilyMatch(data,title,desc,categories);
+  // A catalogue caption may mention a compatible host without depicting it.
+  // Reject explicit accessory-only titles for a whole object, even with matching IDs.
+  const accessoryKind=value=>{
+    const head=String(value||'').toLowerCase().split(/\b(?:with|including|alongside|and its)\b/)[0];
+    if(/\b(?:earbuds?\s+charging case|charging case|charging cradle|charging dock)\b/.test(head)&&!/\bearbuds?\b.*\b(?:and|plus)\b/.test(head))return 'case';
+    if(/\b(?:watch strap|watch band|replacement strap)\b/.test(head))return 'strap';
+    if(/\b(?:battery pack|replacement battery)\b/.test(head)&&!/\b(?:drill|driver|saw)\b.*\b(?:and|plus)\b/.test(head))return 'battery';
+    if(/\b(?:remote control|tv remote|television remote|remote handset)\b/.test(head))return 'remote';
+    if(/\b(?:phone case|smartphone case|phone cover)\b/.test(head))return 'phone-case';
+    return '';
+  };
+  const titleAccessory=accessoryKind(title),objectAccessory=accessoryKind(data.object);
+  if(titleAccessory&&titleAccessory!==objectAccessory)return null;
   const types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
   const hits=types.filter(w=>words.includes(w)||words.includes(w+'s')||w.endsWith('s')&&words.includes(w.slice(0,-1))).length;
   const brandMatch=brand.length>0&&brand.every(w=>words.includes(w));

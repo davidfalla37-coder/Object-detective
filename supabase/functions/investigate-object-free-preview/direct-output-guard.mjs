@@ -21,9 +21,20 @@ export function guardDirectResult(result,confirmedOcr){
     out.compatibility="Exact fitment or compatibility is not confirmed; check manufacturer specifications.";
     out.value_reasoning="AI estimate only; the exact model and completed-sale prices are not verified.";
   }
+  // A broad object identification can be useful without a named exact candidate.
+  // Never present a high model confidence for an unconfirmed or visual-only match.
+  if(out.exact_match_status==="likely"&&!known(out.model)&&!known(out.model_number)&&!known(out.part_number)){
+    out.exact_match_status="not_confirmed";
+    out.exact_match_evidence="The object type may be identifiable, but no unique model or reference has been established.";
+  }
+  if(out.exact_match_status==="likely")out.exact_match_confidence=Math.min(out.exact_match_confidence,.74);
+  if(out.exact_match_status==="not_confirmed")out.exact_match_confidence=0;
   if(!known(out.object)||out.confidence<.55){
     out.exact_match_status="not_confirmed";
     out.exact_match_confidence=0;
+    out.exact_match_evidence="The photographed object is not identified with enough certainty to establish a model or reference.";
+    out.explanation=out.exact_match_evidence;
+    out.case_file_summary=out.exact_match_evidence;
     out.value_estimate="Unknown (GBP)";
     out.value_reasoning="Object identity is too uncertain for a useful estimate.";
     out.compatibility="Compatibility is not verified.";
