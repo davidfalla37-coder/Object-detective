@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - pro/identification-foundation-preview
+      - pro-billing-release-staging
   workflow_dispatch:
 
 permissions:
@@ -17,6 +18,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Verify protected layout and history features
         run: bash scripts/verify-protected-app-features.sh
+      - name: Verify commercial and specialist research safeguards
+        run: node --test scripts/pro-toolkit-regression.test.mjs
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:

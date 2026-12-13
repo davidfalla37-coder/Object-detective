@@ -21,7 +21,7 @@ jobs:
       - run: node --test server/google-play-config.test.mjs server/supabase-authenticator.test.mjs
       - run: node --check server/configure-billing.mjs
 
-      - run: node --test scripts/pro-accessory-conflict.test.mjs
+      - run: node --test scripts/pro-accessory-conflict.test.mjs scripts/pro-toolkit-regression.test.mjs
 
       - name: Smoke test deployed preview services without consuming AI credits
         run: |

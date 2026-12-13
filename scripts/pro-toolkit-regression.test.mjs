@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
+const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return html.slice(i,j)};
+const prices=vm.runInNewContext(between('  const finite=(v)', '  function refreshBargain(')+'\n'+between('  function comparablePrices(', '  const compIds=')+'\n({profit,bargain,comparablePrices})');
+test('profit accounts for fees and other costs; invalid fee rejected',()=>{
+ const p=prices.profit('20','70','10','5');assert.equal(p.net,38);assert.equal(p.fees,7);
+ assert.equal(prices.profit('20','70','101','5'),null);
+ assert.equal(prices.profit('100','70','0','0').net,-30);
+});
+test('maximum purchase price never rounds above available profit',()=>{
+ assert.equal(prices.bargain('70','10','5','20').maximum,38);
+ assert.equal(prices.bargain('10','10','5','20').possible,false);
+});
+test('sold-price comparison requires three positive sales and calculates median',()=>{
+ assert.equal(prices.comparablePrices(['20','30','','','']),null);
+ assert.equal(prices.comparablePrices(['20','100','30','','']).median,30);
+ assert.equal(prices.comparablePrices(['20','0','30','','']),null);
+ assert.equal(prices.comparablePrices(['10','20','30','40','']).median,25);
+});
+const prompts=vm.runInNewContext(between('  const prompts={','  function to(id)')+'\nprompts');
+test('specialist prompts are complete within the assistant request limit',()=>{
+ for(const k of ['deep','heritage','auto','value','auth']){assert.ok(prompts[k].length>30&&prompts[k].length<=700,k);assert.ok(html.includes('data-pro-task="'+k+'"'),k)}
+ assert.match(prompts.heritage,/Do not invent provenance/);
+ assert.match(prompts.auto,/Do not infer dimensions/);
+ assert.match(prompts.value,/Do not claim to have fetched live listings/);
+});
+test('standalone mechanical research is not hidden by a vehicle-only gate',()=>{
+ assert.doesNotMatch(html,/querySelector\('\[data-pro-task="auto"\]'\)\.classList\.toggle\('hidden'/);
+});
+const grouping=vm.runInNewContext(between('function proGroupEvidence(', 'async function buildInvestigationImages(')+'\nproGroupEvidence');
+test('all fifteen original photo evidence records survive five groups',()=>{
+ const photos=Array.from({length:15},(_,i)=>({photoIndex:i,text:'evidence-'+i,barcodes:[]}));
+ const grouped=grouping(photos,15);assert.equal(grouped.length,5);
+ for(let i=0;i<15;i++)assert.ok(grouped[Math.floor(i/3)].text.includes('Photo '+(i+1)+': evidence-'+i));
+ assert.match(html,/const PRO_PHOTO_LIMIT=15;/);
+});
+test('existing repair, inventory, report and collection controls remain',()=>{
+ for(const id of ['pro-repair-generate','pro-repair-risk','pro-repair-ack','pro-inventory-add','pro-pdf-report','pro-share-report','pro-save-collection','pro-comps-use'])assert.ok(html.includes('id="'+id+'"'),id);
+});

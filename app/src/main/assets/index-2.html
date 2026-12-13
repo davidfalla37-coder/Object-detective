@@ -595,10 +595,11 @@ main{
     <p id="pro-tool-context" class="photo-guide">Run an investigation first.</p>
     <div class="buttons" id="pro-research-actions">
       <button class="secondary" type="button" data-pro-task="deep">Deep Detective</button>
+      <button class="secondary" type="button" data-pro-task="heritage">Antiques &amp; collectables research</button>
       <button class="secondary" type="button" data-pro-task="value">Value research</button>
       <button class="secondary" type="button" data-pro-task="repair">Repair Detective · How to fix it</button>
       <button class="secondary" type="button" data-pro-task="auth">Authenticity clues</button>
-      <button class="secondary" type="button" data-pro-task="auto">Automotive research</button>
+      <button class="secondary" type="button" data-pro-task="auto">Mechanical parts &amp; fitment</button>
       <button class="secondary" type="button" data-pro-task="ask">Ask the Detective</button>
     </div>
     <p class="photo-guide">Research uses the existing assistant only when you request it. Check manufacturer documentation and sources; AI cannot certify authenticity, safety or compatibility.</p>
@@ -1167,7 +1168,7 @@ function refVehicleFamilyMatch(data,title,description,categories){
   if(!refVehicleFamily(data))return false;
   const raw=[title,description,categories].join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
   const titleWords=refWords(title);
-  return titleWords.includes('renault')&&titleWords.includes('megane')&&/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw)&&!/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car)\b/i.test(title);
+  return titleWords.includes('renault')&&titleWords.includes('megane')&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(title.normalize('NFKD').replace(/[\u0300-\u036f]/g,''))&&/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw)&&!/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car)\b/i.test(title);
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
@@ -1427,7 +1428,7 @@ function render(data,saveResult=true){
   populateProDossier(data);
   currentFeedbackData=data;
   window.odProRefresh?.(data);
-  document.querySelector('[data-pro-task="auto"]').classList.toggle('hidden',!(data.is_vehicle_part===true||isWholeVehicleResult(data)));
+  // Mechanical research also applies to standalone industrial components, not just road vehicles.
   document.getElementById('feedback-correction').classList.add('hidden');
   document.getElementById('feedback-vote').classList.remove('hidden');
   document.getElementById('feedback-status').textContent=data.user_correction?'Your correction is saved for this photo set on this device.':'';
@@ -2017,10 +2018,24 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   scannerEl("scanner-open-qr").addEventListener("click",()=>{
     if(scannerState.isUrl&&scannerState.isQr)window.open(scannerState.value,"_blank","noopener");
   });
+  function normalizeManualBarcode(value){
+    const input=String(value||"").trim();
+    if(!input||input.length>120)return "";
+    // Keep all leading zeros; strip visual separators only from numeric GTINs or ISBN-10.
+    const compact=input.replace(/[\s-]/g,"");
+    if(/^\d+$/.test(compact)||/^\d{9}[Xx]$/.test(compact))return compact.toUpperCase();
+    return /^[0-9A-Za-z-]{4,120}$/.test(input)?input:"";
+  }
   function prepareBarcodeSearch(value){
-    const code=String(value||"").trim();
-    if(!code){scannerEl("scanner-status").textContent="Enter a barcode number or identify using a photo.";showBarcodePhotoFallback();return;}
-    if(!/^[0-9A-Za-z-]{4,120}$/.test(code)){scannerEl("scanner-status").textContent="Please check the printed barcode or identify using a photo.";showBarcodePhotoFallback();return;}
+    // Cancel any older result, including an in-flight request, even for invalid input.
+    ++barcodeLookupGeneration;
+    scannerState.value="";scannerState.format="";scannerState.isQr=false;scannerState.isUrl=false;
+    scannerEl("scanner-product-details").classList.add("hidden");
+    scannerEl("scanner-product-details").textContent="";
+    scannerEl("scanner-result").classList.add("hidden");
+    scannerEl("scanner-search-product").disabled=false;
+    const code=normalizeManualBarcode(value);
+    if(!code||code.length<4){scannerEl("scanner-status").textContent="Please enter the printed barcode or identify using a photo.";showBarcodePhotoFallback();return;}
     hideBarcodePhotoFallback();
     ++barcodeLookupGeneration;scannerEl("scanner-search-product").disabled=false;
     scannerState.value=code;scannerState.format="Manual entry";scannerState.isQr=false;
@@ -2247,10 +2262,11 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     }
   }
   const prompts={
-    deep:'Re-examine this identification using the existing evidence. Separate observed clues from inferences; list exact model evidence, alternatives, missing identifiers and the best next photo. Do not invent details.',
-    value:'Explain valuation factors and a method for checking comparable sold and new listings for the exact model and condition. Do not claim to have retrieved live prices or listings unless you actually have. Flag missing price evidence and distinguish asking from sold prices.',
+    deep:'Re-examine this identification using the existing case evidence. Separate observed clues from inferences; rank plausible alternatives and explain how to distinguish them. For antiques use construction, maker marks and era; for collectables use edition, reverse and authenticity clues; for components use geometry, ports and part markings. Suggest the single best next photo and specific sources to consult. Do not claim to have seen new images or searched sources. Never invent identifiers or provenance.',
+    heritage:'If this is an antique or collectable, assess likely object type, period, material, construction, maker marks, edition or mint marks and condition using existing case evidence. Distinguish observation from inference; explain competing possibilities, authentication limits and how to check museum, specialist catalogue or auction records. Do not invent provenance, rarity, authenticity or sold prices. Recommend the most useful additional photograph. If not applicable, say why.',
+    value:'Explain a UK valuation method for the identified item as shown. Separate new retail, asking price and completed sales. Account for condition, untested operation, missing parts, edition and authenticity uncertainty. For rare items explain specialist auction comparisons and fees. Give search terms for matching sold examples and explain when a price range is too speculative. Do not claim to have fetched live listings or invent sold prices. Include costs and uncertainty, not guaranteed profit.',
     auth:'List visible authenticity clues, inconsistencies and manufacturer verification steps. Explain which evidence is missing. Do not certify authenticity from photographs.',
-    auto:'If this is a vehicle or mechanical component, explain how to verify OEM part numbers, vehicle make/model/year/engine and fitment with manufacturer records. Do not guess fitment or advise unsafe installation. Otherwise explain why automotive research is not applicable.',
+    auto:'For vehicle, mechanical or industrial components, distinguish part, assembly and host. Explain which casting, batch, serial or OEM reference needs checking; list relevant mounting points, bore, ports, threads, ratings and measurements to verify in manufacturer documentation. For vehicle parts include vehicle identifiers where relevant. Do not infer dimensions, load, voltage, pressure or fitment from appearance. No unsafe installation advice; recommend a specific next view. If not applicable, say why.',
   };
   function to(id){const node=el(id);for(let fold=node.closest('details.od-fold');fold;fold=fold.parentElement.closest('details.od-fold'))fold.open=true;node.scrollIntoView({behavior:'smooth',block:'start'})}
   el('pro-research-actions').addEventListener('click',event=>{
@@ -2258,6 +2274,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     if(task==='repair'){el('pro-repair-guide').classList.remove('hidden');to('pro-repair-guide');return;}
     to('chat-card');const input=el('chat-question');input.focus();
     if(task==='ask')return;
+    if(!Object.prototype.hasOwnProperty.call(prompts,task))return;
     input.value=prompts[task];el('chat-form').requestSubmit();
   });
   el('pro-listing-jump').onclick=()=>to('sell-card');
