@@ -931,8 +931,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       [primaryResult.model, primaryResult.model_number].filter(knownText).join(" "),
       [verification.model, verification.model_number].filter(knownText).join(" "),
     ));
+    const valuationVerdict = decision.verdict === "agree" || decision.verdict === "partial" || decision.verdict === "disagree" ? decision.verdict : "insufficient";
     const price = verification && !mismatchedModel && (decision.modelPriceSupported || (primaryResult.exact_match_status === "not_confirmed" && verification.exact_match_status === "not_confirmed"))
-      ? reconcileSecondhandValue(primaryResult, {...verification, verdict: decision.verdict}, brandConflict)
+      ? reconcileSecondhandValue(primaryResult, {...verification, verdict: valuationVerdict}, brandConflict)
       : {estimate:"Unknown (GBP)",reasoning:"A reliable price for the final identification is not established. Check comparable UK completed sales."};
     result.value_estimate = price.estimate;
     result.value_reasoning = price.reasoning;
