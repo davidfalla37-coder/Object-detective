@@ -1369,7 +1369,7 @@ function render(data,saveResult=true){
     const atParams=new URLSearchParams();
     if(vehicleQuery.make)atParams.set('make',vehicleQuery.make);
     if(vehicleQuery.model)atParams.set('model',vehicleQuery.model);
-    const atUrl='https://www.autotrader.co.uk/car-search'+(atParams.toString()?'?'+atParams.toString():'');
+    const atUrl=vehicleQuery.catalogueUrl||('https://www.autotrader.co.uk/car-search'+(atParams.toString()?'?'+atParams.toString():''));
     document.getElementById('shop-autotrader').href=atUrl;
     document.getElementById('shop-motors').href='https://www.motors.co.uk/';
   }else{
@@ -1408,7 +1408,9 @@ function isWholeVehicleResult(data){
   return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv)\b/.test(clues);
 }
 function buildVehicleSearchTerms(data){
-  return{make:usefulText(data.brand),model:usefulText(data.model)};
+  const make=usefulText(data.brand),model=usefulText(data.model);
+  if(/^renault$/i.test(make)&&/\bmegane\b/i.test([model,data.object].join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')))return {make:'Renault',model:'Megane',catalogueUrl:'https://www.autotrader.co.uk/cars/uk/renault/megane'};
+  return {make,model};
 }
 function isWatchStrap(data){
   const words=[data.object,data.category,data.purpose].map(usefulText).join(" ").toLowerCase();
