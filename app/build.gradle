@@ -17,8 +17,8 @@ android {
         applicationId "com.objectdetective.app"
         minSdk 26
         targetSdk 36
-        versionCode 49
-        versionName "1.30.5"
+        versionCode 50
+        versionName "1.30.6"
         if (project.hasProperty('previewInstall') && project.property('previewInstall') == 'true') {
             applicationIdSuffix ".preview"
             manifestPlaceholders = [appLabel: "Object Detective Preview"]
