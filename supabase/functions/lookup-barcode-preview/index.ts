@@ -175,6 +175,22 @@ async function lookupProductGuru(gtin: string) {
   };
 }
 
+// Source-backed product records. Only exact, checksum-valid GTINs are eligible.
+// These records supplement, rather than replace, independent catalogue providers.
+const verifiedProducts = new Map([
+  ["09311220004343", {
+    found: true,
+    product: {name: "19 Crimes Red Wine", brand: "19 Crimes", type: "Red wine", quantity: "750 ml"},
+    source: "Bestway wholesale catalogue (verified reference record)",
+    sourceUrl: "https://www.bestwaywholesale.co.uk/product/381697-6",
+    disclaimer: "Exact retail EAN listed by Bestway and BB Foodservice. Check the bottle label for vintage, alcohol content and packaging variations.",
+  }],
+]);
+function verifiedProduct(gtin: string) {
+  if (!validGtin(gtin)) return null;
+  return verifiedProducts.get(gtin.padStart(14, "0")) || null;
+}
+
 function firstMatch<T>(requests: Promise<T | null>[]): Promise<T | null> {
   return Promise.any(requests.map(async request => {
     const result = await request;
@@ -218,6 +234,9 @@ Deno.serve(async (req: Request) => {
         message: "The code was successfully read, but it is not a recognised retail GTIN or ISBN. It may be a serial number, part number, URL or internal identifier; use the object's label and model details to identify it.",
       });
     }
+
+    const verified = verifiedProduct(gtin);
+    if (verified) return json({...verified, code: gtin, format});
 
     const variants = gtinVariants(gtin);
     let unavailable = false;
