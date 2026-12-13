@@ -356,6 +356,17 @@ main{
 }
 @media(max-width:340px){#result .od-fold-body .market-links,#result #pro-repair-costs .match-fields{grid-template-columns:1fr}}
 </style>
+<style id="od-compact-final-pro">
+#result .od-new-investigation{width:100%;font-size:15px;min-height:44px;padding:10px;margin:6px 0}
+#result #accuracy-feedback{background:transparent!important;color:var(--text)!important;box-shadow:none!important}
+#result #accuracy-feedback h3,#result #accuracy-feedback p{color:var(--text)!important}
+#result .od-fold-body .buttons,#result .od-fold-body .market-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#result .od-fold-body .buttons>* ,#result .od-fold-body .market-links>*{min-width:0;max-width:100%;box-sizing:border-box}
+#result .od-fold-body #pro-repair-guide,#result .od-fold-body #pro-repair-costs{max-width:100%;box-sizing:border-box}
+#result .visual-comparison-grid img{height:112px}
+#result .od-fold{scroll-margin-top:12px}
+@media(max-width:360px){#result .od-fold-body .market-links{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
 <main>
@@ -1332,11 +1343,12 @@ function render(data,saveResult=true){
   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
   const exactStatus=data.exact_match_status||'not_confirmed';
   const exactLabels={exact:'AI reports an exact match',likely:'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
-  document.getElementById('exact-match').textContent=(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactPct===null?'':` (${exactPct}%)`);
+  document.getElementById('exact-match').textContent=(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
   document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   populateProDossier(data);
   currentFeedbackData=data;
   window.odProRefresh?.(data);
+  document.querySelector('[data-pro-task="auto"]').classList.toggle('hidden',!(data.is_vehicle_part===true||isWholeVehicleResult(data)));
   document.getElementById('feedback-correction').classList.add('hidden');
   document.getElementById('feedback-vote').classList.remove('hidden');
   document.getElementById('feedback-status').textContent=data.user_correction?'Your correction is saved for this photo set on this device.':'';
@@ -1469,6 +1481,7 @@ function updateShoppingSearches(data){
   };
   for(const [name,url] of Object.entries(shops))document.getElementById("shop-"+name).href=url+query;
   document.getElementById("shops").classList.remove("hidden");
+  const shoppingFold=document.getElementById("shops").closest("details");if(shoppingFold)shoppingFold.open=true;
   document.getElementById("shops").scrollIntoView({behavior:"smooth",block:"center"});
   const button=document.getElementById("update-match-search"),label=button.textContent;
   button.textContent="Searches updated";setTimeout(()=>button.textContent=label,1500);
@@ -2391,7 +2404,9 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   }
   // Safety warnings always visible; comparison follows the short summary.
   r.insertBefore(el('warning'),el('visual-reference'));
-  r.appendChild(el('visual-reference'));
+  r.insertBefore(el('visual-reference'),r.querySelector('.od-quick-actions'));
+  const start=document.createElement('button');start.type='button';start.className='primary od-new-investigation';start.textContent='Start new investigation';start.onclick=()=>{el('clear').click();window.odShowScreen?.('identify')};r.insertBefore(start,r.querySelector('.od-quick-actions'));
+  r.insertBefore(el('warning'),el('visual-reference'));
   fold('od-fold-details','Identification evidence & details',[el('od-details-source'),el('explanation'),el('compatibility'),el('pro-dossier')]);
   fold('od-fold-repair','AI Repair Assistant',[el('pro-repair-guide')]);
   fold('od-fold-value','Value research & profit',[el('pro-research-links'),el('od-profit-section')]);
