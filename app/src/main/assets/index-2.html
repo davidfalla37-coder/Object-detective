@@ -1014,7 +1014,7 @@ function refVehicleFamilyMatch(data,title,description,categories){
   if(!refVehicleFamily(data))return false;
   const raw=[title,description,categories].join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
   const titleWords=refWords(title);
-  return titleWords.includes('renault')&&titleWords.includes('megane')&&/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw)&&!/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car)\b/i.test(title);
+  return titleWords.includes('renault')&&titleWords.includes('megane')&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(title.normalize('NFKD').replace(/[\u0300-\u036f]/g,''))&&/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw)&&!/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car)\b/i.test(title);
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
@@ -1809,10 +1809,24 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   scannerEl("scanner-open-qr").addEventListener("click",()=>{
     if(scannerState.isUrl&&scannerState.isQr)window.open(scannerState.value,"_blank","noopener");
   });
+  function normalizeManualBarcode(value){
+    const input=String(value||"").trim();
+    if(!input||input.length>120)return "";
+    // Keep all leading zeros; strip visual separators only from numeric GTINs or ISBN-10.
+    const compact=input.replace(/[\s-]/g,"");
+    if(/^\d+$/.test(compact)||/^\d{9}[Xx]$/.test(compact))return compact.toUpperCase();
+    return /^[0-9A-Za-z-]{4,120}$/.test(input)?input:"";
+  }
   function prepareBarcodeSearch(value){
-    const code=String(value||"").trim();
-    if(!code){scannerEl("scanner-status").textContent="Enter a barcode number or identify using a photo.";showBarcodePhotoFallback();return;}
-    if(!/^[0-9A-Za-z-]{4,120}$/.test(code)){scannerEl("scanner-status").textContent="Please check the printed barcode or identify using a photo.";showBarcodePhotoFallback();return;}
+    // Cancel any older result, including an in-flight request, even for invalid input.
+    ++barcodeLookupGeneration;
+    scannerState.value="";scannerState.format="";scannerState.isQr=false;scannerState.isUrl=false;
+    scannerEl("scanner-product-details").classList.add("hidden");
+    scannerEl("scanner-product-details").textContent="";
+    scannerEl("scanner-result").classList.add("hidden");
+    scannerEl("scanner-search-product").disabled=false;
+    const code=normalizeManualBarcode(value);
+    if(!code||code.length<4){scannerEl("scanner-status").textContent="Please enter the printed barcode or identify using a photo.";showBarcodePhotoFallback();return;}
     hideBarcodePhotoFallback();
     ++barcodeLookupGeneration;scannerEl("scanner-search-product").disabled=false;
     scannerState.value=code;scannerState.format="Manual entry";scannerState.isQr=false;
@@ -1854,7 +1868,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
           const line=document.createElement("p");line.textContent=label+": "+value;details.appendChild(line);
         });
         const note=document.createElement("p");note.textContent="Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
-        if(data.sourceUrl){const link=document.createElement("a");link.href=data.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}
+        if(data.sourceUrl){try{const url=new URL(data.sourceUrl);if(url.protocol==="https:"){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}}catch{}}
         status.textContent="Product details retrieved.";
       }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
         const correction=document.createElement("p");correction.textContent="Compare the scanned digits with the number printed under the barcode. If different, correct the number below and use it to search again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);
