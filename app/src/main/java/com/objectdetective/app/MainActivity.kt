@@ -71,6 +71,19 @@ class MainActivity : Activity() {
             )
         )
         setContentView(appRoot)
+        // Keep the native system-bar contrast consistent with the light inset.
+        appRoot.setBackgroundColor(android.graphics.Color.WHITE)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = android.graphics.Color.WHITE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.setSystemBarsAppearance(
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
 
         // Apply Android's system-bar insets to the native root, not the WebView.
         // This makes the WebView's actual viewport end above the gesture/navigation
