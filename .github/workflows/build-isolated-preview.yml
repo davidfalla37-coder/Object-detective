@@ -19,6 +19,8 @@ jobs:
         run: bash scripts/verify-protected-app-features.sh
       - name: Verify identification reliability safeguards
         run: bash scripts/verify-identification-reliability.sh
+      - name: Verify shared reference family safeguards
+        run: node --test scripts/reference-family.test.mjs
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:

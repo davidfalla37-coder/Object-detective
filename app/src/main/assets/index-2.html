@@ -1109,19 +1109,47 @@ function refKnownCatalogue(data){
   if(ids.some(id=>/^GA[- ]?\d/i.test(id)&&!/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
   return {imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg/500px-G-Shock_GA-2000_Carbon_Core_Guard.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:G-Shock_GA-2000_Carbon_Core_Guard.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Casio G-Shock GA-2000 — yellow/black example',credit:'Maxquijano — CC BY-SA 4.0 · Wikimedia Commons · unmodified photo',score:200};
 }
+// A named product family can provide a useful comparison without claiming a model revision.
+// Require the brand, family and object type in the title itself, not just tags.
+function refFamilySpec(data){
+  const raw=[data.brand,data.object,data.model,data.model_number,data.reported_model_code].filter(Boolean).join(' ');
+  const title=String(data.object||'');
+  if(/\b(?:sony|playstation|ps5)\b/i.test(raw)&&/\bdualsense\b/i.test(raw)&&/\bcontroller\b/i.test(title)&&!/\b(?:edge|limited edition|anniversary|grand theft|astro bot|dock|station|replacement|shell|case|skin)\b/i.test(title))return {brand:/\b(?:sony|playstation|ps5)\b/i,family:/\bdualsense\b/i,type:/\bcontroller\b/i,query:'Sony DualSense controller',label:'DualSense controller family'};
+  if(/\bomron\b/i.test(raw)&&/\b(?:BF212|HBF[- ]?212[- ]?EW)\b/i.test(raw)&&/\bscales?\b/i.test(title))return {brand:/\bomron\b/i,family:/\b(?:BF[- ]?212|HBF[- ]?212(?:[- ]?EW)?)\b/i,type:/\b(?:scales?|body composition|body fat)\b/i,query:'Omron BF212 scale',label:'Omron BF212 range'};
+  if(/\bvax\b/i.test(raw)&&/\bspotwash\b/i.test(raw)&&/\bcleaner\b/i.test(title))return {brand:/\bvax\b/i,family:/\bspotwash\b/i,type:/\b(?:cleaner|carpet|upholstery)\b/i,query:'Vax SpotWash cleaner',label:'Vax SpotWash range'};
+  if(/\bvitrex\b/i.test(raw)&&/\bxtreme\b/i.test(raw)&&/\btrowel\b/i.test(title)&&/\b8\s*mm\b/i.test(raw))return {brand:/\bvitrex\b/i,family:/\bxtreme\b/i,type:/\btrowel\b/i,required:/\b8\s*mm\b/i,query:'Vitrex Xtreme 8mm trowel',label:'Vitrex Xtreme 8 mm range'};
+  // Generic fallback only for a distinct named product line, never a bare code or generic noun.
+  const brand=refWords(data.brand),model=refWords(data.model);
+  const generic=new Set(['standard','classic','professional','pro','series','model','digital','wireless','portable','unknown','unidentified','unconfirmed','manual','electric','universal','original','basic','deluxe','premium','version']);
+  const distinctive=model.filter(w=>w.length>=4&&!brand.includes(w)&&!generic.has(w)&&!/\d/.test(w));
+  const types=refWords(title).filter(w=>w.length>=4&&!brand.includes(w)&&!model.includes(w)&&!generic.has(w)&&!/\d/.test(w));
+  if(!brand.length||distinctive.length<2||!types.length||model.some(w=>/\d/.test(w)))return null;
+  const familyWords=[...new Set(distinctive)],brandWords=[...new Set(brand)];
+  const words=t=>refWords(t);
+  return {brand:{test:t=>brandWords.every(w=>words(t).includes(w))},family:{test:t=>familyWords.every(w=>words(t).includes(w))},type:{test:t=>types.some(w=>words(t).includes(w)||words(t).includes(w+'s'))},query:[data.brand,data.model,...types.slice(0,2)].join(' ').slice(0,100),label:String(data.model).slice(0,70)+' product family'};
+}
+function refFamilyCandidate(data,page){
+  const spec=refFamilySpec(data),title=String(page?.title||'').replace(/^File:/i,'');
+  if(!spec||!spec.brand.test(title)||!spec.family.test(title)||!spec.type.test(title)||spec.required&&!spec.required.test(title))return null;
+  if(/\b(?:accessory|accessories|replacement|compatible|spare|charger|charging|dock|station|hose|filter|nozzle|strap|shell|skin|case|box|packaging|manual|diagram|logo|poster|screenshot|edge|limited edition|anniversary|grand theft|astro bot|replica|toy|miniature)\b/i.test(title))return null;
+  // Check the ordinary source/credit/URL guard on the clearly identified family.
+  const hit=refCandidate({...data,model:'',model_number:'',reported_model_code:'',part_number:'',object:spec.query},page);
+  if(!hit)return null;
+  return {...hit,title:spec.label+' — '+title,score:Math.min(hit.score,8),familyOnly:true};
+}
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const ids=refIds(data),lead=odReferenceLead(data);
   const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
   const vehicle=refVehicleFamily(target);
-  const familyFallback=refDualSenseFamily(target);
-  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
+  const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target);
+  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',family?.query,ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
   const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('Reference catalogue unavailable');
     const payload=await response.json();
-    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)).filter(Boolean);
+    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)).filter(Boolean);
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
@@ -1147,7 +1175,7 @@ async function searchReferenceCatalogue(data,query){
     const verified=await fetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,{signal:AbortSignal.timeout(4000),credentials:'omit',referrerPolicy:'no-referrer'});
     if(!verified.ok)return [];
     const originals=await verified.json();
-    return Object.values(originals?.query?.pages||{}).map(page=>refCandidate(target,page)).filter(Boolean);
+    return Object.values(originals?.query?.pages||{}).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)).filter(Boolean);
     }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
@@ -1422,6 +1450,10 @@ function buildShopSearchTerms(data){
     return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
   }
   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
+  if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
+    const named=refFamilySpec(data);
+    if(named)return named.query;
+  }
   const detected=(exactCode?[data.brand,exactCode,data.exact_match_status==="exact"?"":data.model]:[data.brand,data.model,data.object])
     .map(usefulText).filter(Boolean);
   // Preserve explicit technical specifications without adding unrelated prose.
