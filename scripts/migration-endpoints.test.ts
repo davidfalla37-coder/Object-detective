@@ -42,6 +42,16 @@ for (const slug of endpoints) {
       equal((await run(new Request("http://localhost",{method:"POST",body:"{"}))).status,400,"bad JSON");
       equal((await run(request({mode:"chat",question:""}))).status,400,"missing chat question");
       equal((await run(request({}))).status,400,"missing image");
+      // Reject malformed and oversized image requests before any paid model call.
+      const validPhoto = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/h0AAAAASUVORK5CYII=";
+      const maxPhotos = slug === "investigate-object" || slug === "investigate-object-free-preview" ? 5 : 15;
+      equal((await run(request({images:["https://example.invalid/photo.png"]}))).status,400,"remote image rejected");
+      equal((await run(request({images:[null]}))).status,400,"non-string image rejected");
+      equal((await run(request({images:Array(maxPhotos+1).fill(validPhoto)}))).status,400,"photo limit");
+      equal((await run(new Request("http://localhost",{method:"POST",headers:{"Content-Type":"application/json","Content-Length":"1000000000"},body:"{}"}))).status,413,"oversized request");
+      if (slug === "investigate-object-preview" || slug === "investigate-object-preview-preview") {
+        equal((await run(request({mode:"reference-search",query:" "}))).status,400,"empty reference search");
+      }
       equal(calls,0,"validation must not consume API credits");
       const ok=await run(request({mode:"chat",question:"What is the object?"}));
       equal(ok.status,200,"chat result status");
