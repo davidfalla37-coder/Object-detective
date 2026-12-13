@@ -1,3 +1,4 @@
+import { readResponseText } from "../_shared/response-text.mjs";
 import { applyBrandConflictFallback } from "./identity-conflict.ts";
 
 const corsHeaders = {
@@ -7,8 +8,8 @@ const corsHeaders = {
   "Content-Type": "application/json; charset=utf-8",
 };
 
-const PRIMARY_MODEL = "gpt-4.1-mini";
-const VERIFICATION_MODEL = "gpt-4.1";
+const PRIMARY_MODEL = "gpt-6-luna";
+const VERIFICATION_MODEL = "gpt-6.1-terra";
 const MAX_IMAGE_DATA_URL_LENGTH = 20 * 1024 * 1024;
 const MAX_REQUEST_LENGTH = MAX_IMAGE_DATA_URL_LENGTH * 5 + 16 * 1024;
 
@@ -342,6 +343,7 @@ async function inspectManufacturerMark(
       },
       body: JSON.stringify({
         model: VERIFICATION_MODEL,
+        reasoning: { effort: "none" },
         store: false,
         input: [{
           role: "user",
@@ -389,7 +391,7 @@ async function inspectManufacturerMark(
     }
 
     const body = await response.json() as any;
-    const outputText = body.output_text ?? body.output?.[0]?.content?.[0]?.text;
+    const outputText = readResponseText(body);
     if (typeof outputText !== "string" || outputText.length === 0) return null;
     const parsed = JSON.parse(outputText) as Record<string, unknown>;
     const readable = parsed.readable === true;
@@ -727,6 +729,7 @@ async function verifyIdentification(
       },
       body: JSON.stringify({
         model: VERIFICATION_MODEL,
+        reasoning: { effort: "none" },
         store: false,
         input: [{
           role: "user",
@@ -824,7 +827,7 @@ async function verifyIdentification(
     }
 
     const body = await response.json() as any;
-    const outputText = body.output_text ?? body.output?.[0]?.content?.[0]?.text;
+    const outputText = readResponseText(body);
     if (typeof outputText !== "string" || outputText.length === 0) return null;
     return normalizeVerification(JSON.parse(outputText));
   } catch (error) {
@@ -922,6 +925,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         },
         body: JSON.stringify({
           model: PRIMARY_MODEL,
+          reasoning: { effort: "none" },
           store: false,
           instructions: developerInstructions,
           input: [{ role: "user", content: [{ type: "input_text", text: userPrompt }] }],
@@ -933,7 +937,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         return errorResponse("The follow-up assistant is unavailable right now. Please try again.", 502, "chat_upstream_error");
       }
       const result = await response.json() as any;
-      const answer = result.output_text ?? result.output?.[0]?.content?.[0]?.text;
+      const answer = readResponseText(result);
       if (typeof answer !== "string" || !answer.trim()) {
         return errorResponse("The follow-up assistant returned an empty reply. Please try again.", 502, "empty_chat_response");
       }
@@ -982,6 +986,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       },
       body: JSON.stringify({
         model: PRIMARY_MODEL,
+          reasoning: { effort: "none" },
           store: false,
         input: [{
           role: "user",
@@ -1131,7 +1136,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     const responseBody = await openAIResponse.json() as any;
-    const outputText = responseBody.output_text ?? responseBody.output?.[0]?.content?.[0]?.text;
+    const outputText = readResponseText(responseBody);
     responseBody.output_text = outputText;
     if (typeof responseBody.output_text !== "string" || responseBody.output_text.length === 0) {
       console.error("OpenAI response did not contain output_text");

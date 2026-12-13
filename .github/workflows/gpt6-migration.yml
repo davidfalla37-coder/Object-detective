@@ -1,0 +1,27 @@
+name: GPT-6 isolated migration checks
+on:
+  push:
+    branches: [gpt6-migration-preview-20261213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing Android and identification regression tests
+        run: |
+          bash scripts/verify-protected-app-features.sh
+          bash scripts/verify-identification-reliability.sh
+          node --test scripts/reference-family.test.mjs scripts/response-text.test.mjs
+      - name: Existing identity and barcode regression tests
+        run: deno test supabase/functions/investigate-object-preview/identity-conflict_test.ts supabase/functions/investigate-object/identity-conflict_test.ts supabase/functions/lookup-barcode-preview/gtin_test.ts
+      - name: Typecheck all candidate endpoints
+        run: deno check supabase/functions/investigate-object/index.ts supabase/functions/investigate-object-preview/index.ts supabase/functions/investigate-object-free-preview/index.ts supabase/functions/investigate-object-free-preview/direct-index.ts

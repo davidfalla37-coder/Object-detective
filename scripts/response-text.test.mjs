@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readResponseText } from "../supabase/functions/_shared/response-text.mjs";
+const message = text => ({type:"message",role:"assistant",content:[{type:"output_text",text}]});
+test("plain response",()=>assert.equal(readResponseText({status:"completed",output:[message('{"object":"watch"}')]}),'{"object":"watch"}'));
+test("reasoning and web search before answer",()=>assert.equal(readResponseText({status:"completed",output:[{type:"reasoning"},{type:"web_search_call"},message("result")]}),"result"));
+test("joined output text parts",()=>assert.equal(readResponseText({output:[message("a"),message("b")]}),"ab"));
+test("SDK text accepted",()=>assert.equal(readResponseText({output_text:"answer"}),"answer"));
+test("incomplete output is not an identification",()=>assert.equal(readResponseText({status:"incomplete",output:[message("partial")]}),""));
+test("refusal is not an identification",()=>assert.equal(readResponseText({output:[{type:"message",role:"assistant",content:[{type:"refusal",refusal:"no"}]}],output_text:"incorrect"}),""));
+test("missing answer is handled",()=>assert.equal(readResponseText({output:[{type:"reasoning"}]}),""));
