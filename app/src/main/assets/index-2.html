@@ -460,6 +460,8 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
         <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
       </div>
+      <p class="visual-reference-credit" style="font-size:13px">Reference search made using <a href="https://openverse.org/" target="_blank" rel="noopener noreferrer">Openverse</a>; not endorsed or certified by Openverse.</p>
+      <a id="visual-openverse-source" class="hidden" target="_blank" rel="noopener noreferrer">View possible reference at original source (licence not verified)</a>
       <a id="visual-manufacturer-source" class="hidden" target="_blank" rel="noopener noreferrer" style="display:block;margin-bottom:8px">View manufacturer photographs</a>
       <a id="visual-reference-search" class="hidden" target="_blank" rel="noopener noreferrer">Search reference images online (unverified)</a>
       <button type="button" class="secondary" id="reference-choose-photo" style="width:100%;margin-top:8px;min-height:44px;font-size:13px">Choose a comparison photo</button><input type="file" id="reference-local-file" accept="image/*" hidden>
@@ -1038,6 +1040,18 @@ function refOpenverseCandidate(data,item){
   return {...candidate,imageUrl:thumb,originalUrl:'',sourceUrl:source,licenseUrl:expected,title:refClean(item.title),credit:refClean(item.creator)+' — '+licence.toUpperCase()+' '+version+' · Openverse (check original licence)',score:candidate.score-1,openverseId:item.id};
 }
 // Verified manufacturer product pages are links only, not permission to republish their images.
+function refCommonsTitle(source){
+  try{const u=new URL(source);if(u.protocol!=='https:'||u.hostname!=='commons.wikimedia.org'||u.port||u.username||u.password||!u.pathname.startsWith('/wiki/'))return '';
+    const title=decodeURIComponent(u.pathname.slice(6)).replace(/_/g,' ');return /^File:[^\n\r]{1,240}\.(?:jpe?g|png|webp)$/i.test(title)?title:'';
+  }catch{return ''}
+}
+let refOpenverseBlockedUntil=0;
+let refOpenverseInFlight=false;
+function refRetryDelay(header,now=Date.now()){
+  const raw=String(header||'').trim();
+  const ms=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-now;
+  return Math.max(60000,Number.isFinite(ms)?ms:3600000);
+}
 function refManufacturerPage(data){
   const words=refWords([data.brand,data.object,data.model,data.model_number,data.reported_model_code].join(' ')), raw=[data.model,data.model_number,data.reported_model_code,data.object].join(' ');
   if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
@@ -1103,19 +1117,36 @@ async function searchReferenceCatalogue(data,query){
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
-  const publicQuery=[target.brand,ids[0]||target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
-  if(publicQuery)requests.push((async()=>{
+  const publicQuery=[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  let sourceLead='';
+  if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
+    refOpenverseInFlight=true;
+    // Limit to one search per minute on this running client; never retry around limits.
+    refOpenverseBlockedUntil=Date.now()+60000;
+    try{
     const params=new URLSearchParams({q:publicQuery,page_size:'20',license:'by,by-sa,cc0,pdm',category:'photograph'});
     const response=await fetch('https://api.openverse.org/v1/images/?'+params,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'no-referrer'});
+    if(response.status===429){refOpenverseBlockedUntil=Date.now()+refRetryDelay(response.headers.get('Retry-After'));return [];}
     if(!response.ok)throw Error('Openverse unavailable');
     const payload=await response.json();
-    return (Array.isArray(payload.results)?payload.results:[]).map(item=>refOpenverseCandidate(target,item)).filter(Boolean);
+    const leads=(Array.isArray(payload.results)?payload.results:[]).map(item=>refOpenverseCandidate(target,item)).filter(Boolean).sort((a,b)=>b.score-a.score);
+    sourceLead=leads[0]?.sourceUrl||'';
+    // The index is not a licence authority. Display only after obtaining the
+    // original Commons file metadata; other providers remain external links.
+    const titles=[...new Set(leads.map(item=>refCommonsTitle(item.sourceUrl)).filter(Boolean))].slice(0,3);
+    if(!titles.length)return [];
+    const verifyParams=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
+    const verified=await fetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,{signal:AbortSignal.timeout(4000),credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!verified.ok)return [];
+    const originals=await verified.json();
+    return Object.values(originals?.query?.pages||{}).map(page=>refCandidate(target,page)).filter(Boolean);
+    }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
   if(settled.every(x=>x.status==='rejected'))throw Error('Reference catalogue unavailable');
   const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score);
   const unique=[...new Map(candidates.reverse().map(item=>[item.imageUrl,item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
-  return unique.length?{...unique[0],alternatives:unique.slice(1)}:{};
+  return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead}:{sourceLead};
 
 }
 async function loadVisualReference(data,targetContainer){
@@ -1154,6 +1185,7 @@ async function loadVisualReference(data,targetContainer){
   }
   const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
   const query=[...new Set(queryParts)].join(' ').slice(0,180);
+  const openverseSource=document.getElementById('visual-openverse-source');openverseSource.classList.add('hidden');openverseSource.removeAttribute('href');
   const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
@@ -1164,8 +1196,9 @@ async function loadVisualReference(data,targetContainer){
     let payload=await searchReferenceCatalogue(data,query);
     if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
 
+    if(payload.sourceLead&&refPublicHttps(payload.sourceLead)){openverseSource.href=payload.sourceLead;openverseSource.classList.remove('hidden');}
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
-    const remoteImage=!!(refMediaUrl(payload.imageUrl)||refOpenverseThumb(payload.imageUrl,payload.openverseId));
+    const remoteImage=!!refMediaUrl(payload.imageUrl);
     if(!embeddedImage&&!remoteImage){
       note.textContent='No suitable reference photograph was found. Your own photograph is shown for comparison; the identification is still available.';
       return;
@@ -1186,7 +1219,7 @@ async function loadVisualReference(data,targetContainer){
         referenceImage.src=payload.originalUrl||payload.imageUrl;
         return;
       }
-      const next=alternatives.shift();if(next&&(refMediaUrl(next.imageUrl)||refOpenverseThumb(next.imageUrl,next.openverseId))){payload=next;triedRemoteFallback=false;referenceImage.src=payload.imageUrl;return;}
+      const next=alternatives.shift();if(next&&refMediaUrl(next.imageUrl)){payload=next;triedRemoteFallback=false;referenceImage.src=payload.imageUrl;return;}
       referenceImage.removeAttribute('src');
       note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
     };

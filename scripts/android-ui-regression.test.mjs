@@ -8,7 +8,7 @@ function between(start,end){
   assert.ok(a>=0&&b>a,'Missing bundled UI function: '+start);
   return html.slice(a,b);
 }
-const ref=vm.runInNewContext(between('function refWords(', '// Curated catalogue data is reference-only:')+'\n({refWords,refHasId,refVehicleFamily,refVehicleFamilyMatch,refCandidate,refOpenverseCandidate,refManufacturerPage})',{URL});
+const ref=vm.runInNewContext(between('function refWords(', '// Curated catalogue data is reference-only:')+'\n({refWords,refHasId,refVehicleFamily,refVehicleFamilyMatch,refCandidate,refOpenverseCandidate,refManufacturerPage,refCommonsTitle,refRetryDelay})',{URL});
 const normalize=vm.runInNewContext(between('function normalizeManualBarcode(', '  function prepareBarcodeSearch(')+'\nnormalizeManualBarcode');
 const car={brand:'Renault',object:'Renault Mégane III R.S.',model:'RS265'};
 function page(title,desc='',cats='',overrides={}){
@@ -75,4 +75,19 @@ test('manufacturer references cover the three device-test failures without imply
  assert.match(ref.refManufacturerPage({brand:'Vitrex',object:'Vitrex Xtreme 8 mm square-notch tile adhesive trowel'}).url,/professional-adhesive-trowels/);
  assert.match(ref.refManufacturerPage({brand:'Vax',object:'Vax SpotWash Home Pet-Design portable cleaner',model_number:'CDSW-MPXA'}).url,/spotwash-home-pet-design$/);
  assert.equal(ref.refManufacturerPage({brand:'Omron',object:'Omron BF214 bathroom scale'}),null);
+});
+
+test('source verification only accepts actual Commons file pages',()=>{
+ assert.equal(ref.refCommonsTitle('https://commons.wikimedia.org/wiki/File:Samsung_SM-R630.jpg'),'File:Samsung SM-R630.jpg');
+ for(const s of ['https://example.com/wiki/File:x.jpg','https://commons.wikimedia.org/wiki/Samsung','http://commons.wikimedia.org/wiki/File:x.jpg','https://commons.wikimedia.org/wiki/File:x.svg'])assert.equal(ref.refCommonsTitle(s),'');
+});
+test('rate limits enforce a cooldown including Retry-After',()=>{
+ assert.equal(ref.refRetryDelay('120',0),120000);assert.equal(ref.refRetryDelay('1',0),60000);assert.equal(ref.refRetryDelay(null,0),3600000);
+});
+test('unverified Openverse metadata is not displayed as an image',()=>{
+ const code=between('async function searchReferenceCatalogue(', 'let manualComparisonUrl=');
+ assert.match(code,/refCommonsTitle\(item.sourceUrl\)/);
+ assert.match(code,/originals\?\.query\?\.pages/);
+ assert.match(code,/const remoteImage=!!refMediaUrl\(payload.imageUrl\)/);
+ assert.match(code,/response.status===429/);
 });
