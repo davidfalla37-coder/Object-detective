@@ -1054,6 +1054,7 @@ function refRetryDelay(header,now=Date.now()){
 }
 function refManufacturerPage(data){
   const words=refWords([data.brand,data.object,data.model,data.model_number,data.reported_model_code].join(' ')), raw=[data.model,data.model_number,data.reported_model_code,data.object].join(' ');
+  if(words.includes('dualsense')&&words.includes('controller')&&refHasId(raw,'CFI-ZCT2W'))return {url:'https://www.playstation.com/en-gb/accessories/dualsense-wireless-controller/buy-now/',label:'View official PlayStation controller range'};
   if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
   if(words.includes('vax')&&words.includes('spotwash')&&(refHasId(raw,'CDSW-MPXA')||words.includes('pet')&&words.includes('design')))return {url:'https://www.vax.co.uk/spotwash-home-pet-design',label:'View Vax SpotWash manufacturer photographs'};
   if(words.includes('vitrex')&&words.includes('trowel')&&words.includes('xtreme'))return {url:'https://www.vitrex.co.uk/products/professional-adhesive-trowels/',label:'View Vitrex manufacturer photographs (range)'};
@@ -1096,6 +1097,12 @@ function refCandidate(data,page){
   return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
+function refDualSenseFamily(data){
+  const raw=[data.brand,data.object,data.model,data.model_number,data.variant].filter(Boolean).join(' ');
+  if(!/\bdualsense\b/i.test(raw)||!/\bcontroller\b/i.test(String(data.object||''))||/\b(?:edge|black edition|midnight|pink|red|blue|purple|camouflage|limited edition|anniversary|grand theft|astro bot|charging dock|charging station|replacement|shell|case|skin)\b/i.test(raw))return null;
+  if(!/\b(?:sony|playstation|ps5)\b/i.test(raw))return null;
+  return {imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playstation_DualSense_Controller.png/330px-Playstation_DualSense_Controller.png',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/3/3c/Playstation_DualSense_Controller.png',sourceUrl:'https://commons.wikimedia.org/wiki/File:Playstation_DualSense_Controller.png',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'DualSense white launch-generation example — revision and colour not verified',credit:'Alex Cochrane — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph (2021)',score:10,familyOnly:true};
+}
 function refKnownCatalogue(data){
   const ids=refIds(data),object=String(data.object||'');
   if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object)||!ids.some(id=>/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
@@ -1107,6 +1114,7 @@ async function searchReferenceCatalogue(data,query){
   const ids=refIds(data),lead=odReferenceLead(data);
   const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
   const vehicle=refVehicleFamily(target);
+  const familyFallback=refDualSenseFamily(target);
   const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
   const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
@@ -1143,8 +1151,8 @@ async function searchReferenceCatalogue(data,query){
     }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
-  if(settled.every(x=>x.status==='rejected'))throw Error('Reference catalogue unavailable');
-  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score);
+  if(settled.every(x=>x.status==='rejected')&&!familyFallback)throw Error('Reference catalogue unavailable');
+  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);candidates.sort((a,b)=>b.score-a.score);
   const unique=[...new Map(candidates.reverse().map(item=>[item.imageUrl,item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
   return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead}:{sourceLead};
 
@@ -1210,7 +1218,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent='Catalogue comparison: '+(payload.title||'Possible match')+'. Check model and colour; this is not independent identification.';
+      note.textContent=(payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+'. Check model and colour; this is not independent identification.';
     };
     referenceImage.onerror=()=>{
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;

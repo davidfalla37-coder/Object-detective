@@ -91,3 +91,10 @@ test('unverified Openverse metadata is not displayed as an image',()=>{
  assert.match(code,/const remoteImage=!!refMediaUrl\(payload.imageUrl\)/);
  assert.match(code,/response.status===429/);
 });
+
+const dual=vm.runInNewContext(between('function refDualSenseFamily(', 'async function searchReferenceCatalogue(')+'\nrefDualSenseFamily');
+test('DualSense family reference is attributed and never claims the newer model revision',()=>{
+ const data={brand:'Sony',object:'Sony DualSense CFI-ZCT2W wireless controller for PlayStation 5',model_number:'CFI-ZCT2W'};
+ const r=dual(data);assert.ok(r.familyOnly);assert.match(r.title,/revision and colour not verified/);assert.match(r.credit,/Alex Cochrane/);assert.match(r.licenseUrl,/by-sa/);
+ for(const object of ['Sony DualSense Edge controller','Sony DualSense limited edition controller','Sony DualSense controller charging dock','Sony DualSense controller red','Sony DualShock controller'])assert.equal(dual({...data,object}),null);
+});
