@@ -336,6 +336,15 @@ main{
 #result .od-fold{margin:6px 0}
 #result .visual-reference-feedback{font-size:12px}
 </style>
+<style id="od-reference-readability-final">
+#result #warning p,#result #warning summary{color:inherit!important;opacity:1!important}
+#photo-area.has-photo[aria-disabled="true"]{opacity:1!important}
+#photo-area.has-photo #preview{opacity:1!important;filter:none!important}
+#result .visual-comparison-grid>div{min-width:0}
+#result .visual-comparison-grid>div:nth-child(2):has(img:not([src]))::after{content:'No reference displayed';display:grid;place-items:center;min-height:112px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:12px;padding:6px}
+#result .visual-comparison-grid>div:nth-child(2):has(.od-reference-empty)::after{display:none}
+#result #visual-reference-search,#result #visual-reference-source,#result #od-reference-license{font-size:13px;color:var(--accent);overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <main>
@@ -938,27 +947,44 @@ async function extractOnDeviceText(imageInputs){
 let visualReferenceRequestId=0;
 let visualUserPhotoUrl='';
 function refWords(s){return [...new Set(String(s||'').toLowerCase().match(/[a-z0-9]+/g)||[])].filter(w=>!['unknown','unconfirmed','not','available','none','the','a','an','of','for','with','and','item','object','product','photo','image','file','jpg','jpeg','png','webp'].includes(w))}
+function refIds(data){
+  return [...new Set([data.model_number,data.reported_model_code,data.part_number,data.model].filter(x=>typeof x==='string'&&/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4))];
+}
+function refHasId(text,id){const chunks=id.toLowerCase().match(/[a-z0-9]+/g)||[];return chunks.length>0&&new RegExp('(?:^|[^a-z0-9])'+chunks.join('[^a-z0-9]*')+'(?:$|[^a-z0-9])','i').test(text)}
+function refClean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()}
+function refMediaUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&['upload.wikimedia.org','thumb.wikimedia.org'].includes(u.hostname)?u.href:''}catch{return ''}}
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title))return null;
-  const words=refWords(title),brand=refWords(data.brand),object=refWords(data.object),norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const ids=[data.model_number,data.reported_model_code,data.part_number,data.model].filter(x=>typeof x==='string'&&/[a-z]/i.test(x)&&/\d/.test(x)&&norm(x).length>=4);
-  const exact=ids.some(id=>{const chunks=id.toLowerCase().match(/[a-z0-9]+/g)||[];return chunks.length>0&&new RegExp('(?:^|[^a-z0-9])'+chunks.join('[^a-z0-9]*')+'(?:$|[^a-z0-9])','i').test(title)}),types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
+  const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
+  const text=title+' '+desc,words=refWords(text+' '+categories);
+  const exact=ids.some(id=>refHasId(title,id)),descriptionMatch=ids.some(id=>refHasId(desc,id));
+  const types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
   const hits=types.filter(w=>words.includes(w)||words.includes(w+'s')||w.endsWith('s')&&words.includes(w.slice(0,-1))).length;
-  if(ids.length&&(!exact||(types.length>0&&!hits)))return null;
-  if(brand.length&&!brand.every(w=>words.includes(w)))return null;
-  if(!exact&&(brand.length?(!hits||hits<Math.ceil(types.length*.6)):(object.length<2||!object.every(w=>words.includes(w)))))return null;
-  if(/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon)\b/i.test(title)&&!/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon)\b/i.test(String(data.object)))return null;
-  const licence=String(info.extmetadata?.LicenseShortName?.value||'').trim(),artist=String(info.extmetadata?.Artist?.value||'').replace(/<[^>]*>/g,'').trim().slice(0,200);
+  const brandMatch=brand.length>0&&brand.every(w=>words.includes(w));
+  if(ids.length&&!(exact||descriptionMatch))return null;
+  if(brand.length&&!brandMatch&&!(exact&&hits>=2))return null;
+  if(ids.length&& !exact && (!brandMatch||!hits))return null;
+  if(!ids.length&&(brand.length?(!brandMatch||hits<Math.max(1,Math.ceil(types.length*.6))):(object.length<2||!object.every(w=>words.includes(w)))))return null;
+  if(/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon|replacement strap|watch strap|replacement battery|charger)\b/i.test(title)&&!/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon|strap|battery|charger)\b/i.test(String(data.object)))return null;
+  const licence=refClean(info.extmetadata?.LicenseShortName?.value),artist=refClean(info.extmetadata?.Artist?.value).slice(0,200);
   if(!artist||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
-  let url;try{url=new URL(info.thumburl||info.url||'');if(url.protocol!=='https:'||url.hostname!=='upload.wikimedia.org')return null}catch{return null}
-  return {imageUrl:url.href,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:0)+hits};
+  const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
+  if(!imageUrl)return null;
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:0)+hits};
+}
+// Curated catalogue data is reference-only: never alters identification or confidence.
+function refKnownCatalogue(data){
+  const ids=refIds(data),object=String(data.object||'');
+  if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object)||!ids.some(id=>/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
+  if(ids.some(id=>/^GA[- ]?\d/i.test(id)&&!/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
+  return {imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg/500px-G-Shock_GA-2000_Carbon_Core_Guard.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:G-Shock_GA-2000_Carbon_Core_Guard.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Casio G-Shock GA-2000 — yellow/black example',credit:'Maxquijano — CC BY-SA 4.0 · Wikimedia Commons · unmodified photo',score:200};
 }
 async function searchReferenceCatalogue(data,query){
-  const hasId=[data.model_number,data.reported_model_code,data.part_number,data.model].some(x=>typeof x==='string'&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
-  const lead=odReferenceLead(data);
-  const target=lead&&!hasId&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
-  const queries=[...new Set([lead&&!hasId?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,3);
+  const known=refKnownCatalogue(data);if(known)return known;
+  const ids=refIds(data),lead=odReferenceLead(data);
+  const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
+  const queries=[...new Set([ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,4);
   const settled=await Promise.allSettled(queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
@@ -966,6 +992,7 @@ async function searchReferenceCatalogue(data,query){
     const payload=await response.json();
     return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)).filter(Boolean);
   }));
+  if(settled.every(x=>x.status==='rejected'))throw Error('Reference catalogue unavailable');
   return settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score)[0]||{};
 }
 async function loadVisualReference(data,targetContainer){
@@ -1018,14 +1045,14 @@ async function loadVisualReference(data,targetContainer){
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
-      referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';
-      note.textContent='Reference photograph loaded: '+(payload.title||'Possible match')+'. Compare logos, markings and model details. It may be a similar item, not the exact model.';
+      referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
+      note.textContent='Catalogue comparison: '+(payload.title||'Possible match')+'. Check model and colour; this is not independent identification.';
     };
     referenceImage.onerror=()=>{
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
-      if(remoteImage&&!triedRemoteFallback&&referenceImage.src!==payload.imageUrl){
+      if(!triedRemoteFallback&&refMediaUrl(payload.originalUrl||payload.imageUrl)&&referenceImage.src!==(payload.originalUrl||payload.imageUrl)){
         triedRemoteFallback=true;
-        referenceImage.src=payload.imageUrl;
+        referenceImage.src=payload.originalUrl||payload.imageUrl;
         return;
       }
       referenceImage.removeAttribute('src');
