@@ -40,3 +40,5 @@ test('all fifteen original photo evidence records survive five groups',()=>{
 test('existing repair, inventory, report and collection controls remain',()=>{
  for(const id of ['pro-repair-generate','pro-repair-risk','pro-repair-ack','pro-inventory-add','pro-pdf-report','pro-share-report','pro-save-collection','pro-comps-use'])assert.ok(html.includes('id="'+id+'"'),id);
 });
+
+test('primary identity uses shared fast Android route, preserving chat and the grouped photo contract',()=>{const body=between('identify.onclick=async()=>','async function inspectPhoto(');assert.match(html,/const PRIMARY_IDENTITY_URL='https:\/\/gboyflbwcobhzbvpdtat\.supabase\.co\/functions\/v1\/investigate-object-free-preview'/);assert.match(body,/fetch\(PRIMARY_IDENTITY_URL/);assert.match(body,/buildOcrInputs\(decoded\)/);assert.match(body,/proEvidenceSheets\(originalImages\)/);assert.match(body,/proGroupEvidence\(nativeEvidence,originalImages.length\)/);assert.match(body,/engine_revision!=='identity-v3'/);assert.match(html,/fetch\(FUNCTION_URL,\{signal:controller.signal,method:"POST"/);});

@@ -34,6 +34,7 @@ import java.io.IOException
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private var textRecognitionBridge: TextRecognitionBridge? = null
     private val playCatalogue by lazy { PlayCatalogue(this) }
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
@@ -61,6 +62,8 @@ class MainActivity : Activity() {
         webView = WebView(this)
         webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
         webView.addJavascriptInterface(ObjectEvidenceBridge(webView), "AndroidEvidence")
+        textRecognitionBridge = TextRecognitionBridge(webView)
+        webView.addJavascriptInterface(textRecognitionBridge!!, "AndroidOcr")
         webView.addJavascriptInterface(ProReportBridge(), "AndroidReport")
         webView.addJavascriptInterface(object {
             @android.webkit.JavascriptInterface
@@ -310,6 +313,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (::webView.isInitialized) webView.removeJavascriptInterface("AndroidOcr")
+        textRecognitionBridge?.close()
+        textRecognitionBridge = null
         playCatalogue.close()
         reportWebView?.destroy()
         reportWebView = null
