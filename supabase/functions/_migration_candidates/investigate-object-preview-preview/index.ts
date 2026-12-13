@@ -428,7 +428,7 @@ async function inspectManufacturerMark(
         "Authorization": "Bearer " + OPENAI_API_KEY,
         "Content-Type": "application/json",
       },
-      signal,
+      signal: AbortSignal.timeout(12000),
       body: JSON.stringify({
         model: VERIFICATION_MODEL,
         reasoning: { effort: "none" },
