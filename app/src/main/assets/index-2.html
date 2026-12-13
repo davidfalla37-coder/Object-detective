@@ -385,8 +385,8 @@ main{
 #photo-area.has-photo[aria-disabled="true"]{opacity:1!important}
 #photo-area.has-photo #preview{opacity:1!important;filter:none!important}
 #result .visual-comparison-grid>div{min-width:0}
-#result .visual-comparison-grid>div:nth-child(2):has(img:not([src]))::after{content:'No reference displayed';display:grid;place-items:center;min-height:112px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:12px;padding:6px}
-#result .visual-comparison-grid>div:nth-child(2):has(.od-reference-empty)::after{display:none}
+#result .visual-comparison-grid>div:nth-child(2)::after{content:none!important;display:none!important}
+#result .visual-comparison-grid .od-reference-empty.hidden{display:none!important}
 #result #visual-reference-search,#result #visual-reference-source,#result #od-reference-license{font-size:13px;color:var(--accent);overflow-wrap:anywhere}
 </style>
 </head>
@@ -1291,19 +1291,27 @@ function refFamilyCandidate(data,page){
   if(!hit)return null;
   return {...hit,title:spec.label+' — '+title,score:Math.min(hit.score,8),familyOnly:true};
 }
+function refProvisionalVehicleCandidate(data,page){
+  if(!data)return null;
+  const title=String(page?.title||'').replace(/^File:/i,'');
+  if(!/\brenault\b/i.test(title)||!/\bm[ée]gane\b/i.test(title)||!/\b(?:r\.?\s*s\.?|renault sport|rs\s*(?:250|265|275|280|300))\b/i.test(title)||/\b(?:interior|engine|wheel|badge|logo|diagram|poster|toy|model car|wreck|concept)\b/i.test(title))return null;
+  const hit=refCandidate({...data,object:'Renault Megane'},page);
+  return hit?{...hit,familyOnly:true,score:5,title:'Possible Renault Mégane R.S. family — generation and trim not verified — '+title}:null;
+}
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const ids=refIds(data),lead=odReferenceLead(data);
   const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
   const vehicle=refVehicleFamily(target);
+  const provisionalVehicle=target.pro_family_lead==='Renault Mégane Renault Sport'&&/\bcar\b/i.test(target.object)?{...target,brand:'Renault',object:'Renault Mégane Renault Sport',model:'',model_number:'',reported_model_code:'',part_number:''}:null;
   const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target);
-  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',family?.query,ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
+  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',family?.query,provisionalVehicle&&'Renault Megane Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
   const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('Reference catalogue unavailable');
     const payload=await response.json();
-    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)).filter(Boolean);
+    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refProvisionalVehicleCandidate(provisionalVehicle,p)).filter(Boolean);
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
@@ -1536,7 +1544,25 @@ function odCompactWarning(node,message){
   s.textContent=/manufacturer|brand/i.test(message)&&/disagree|conflict|unconfirmed/i.test(message)?'Brand / model not confirmed — view evidence':'Important check — view details';
   p.textContent=message;d.append(s,p);node.append(d);node.classList.remove('hidden');
 }
+// Keep a reported family lead separate from confirmed identity. This does not
+// reverse the backend's disagreement or certify a make, trim, price or fitment.
+function proPreserveIdentityLead(data){
+  if(!data||data.user_correction||data.user_confirmed_result)return data;
+  const conflict=/\b(?:manufacturer|brand|maker)\b/i.test(String(data.warning||'')+' '+String(data.exact_match_evidence||''))&&/\b(?:conflict|disagreed|disagree|unconfirmed|cannot confirm)\b/i.test(String(data.warning||'')+' '+String(data.exact_match_evidence||''));
+  if(data.exact_match_status!=='not_confirmed'||!conflict)return data;
+  const out={...data,value_estimate:'Unknown (GBP)',value_reasoning:'Manufacturer or model is unresolved. A reliable resale estimate requires confirming the identity and checking relevant completed sales.'};
+  const clues=String(data.identifying_clues||'');
+  // The family is a search lead, not a replacement for structured identity.
+  // Require a full-sized car and explicit maker badge plus model family.
+  if(!data.is_vehicle_part&&/^(?:car|vehicle|automobile)$/i.test(String(data.object||'').trim())&&/^(?:car|vehicle|automobile|automotive|motor vehicle)$/i.test(String(data.category||'').trim())&&!/\b(?:toy|replica|miniature|model car|diecast|die-cast|poster|not a renault|not renault|no renault|missing renault|unclear renault|possibly renault)\b/i.test(clues)&&/\brenault\s+(?:diamond\s+)?(?:logo|badge|emblem)\b/i.test(clues)&&/\brenault\s+m[ée]gane\s+(?:r\.?\s*s\.?|renault sport)\b/i.test(clues)&&/\b(?:r\.?\s*s\.?|renault sport)\s+badge\b/i.test(clues)){
+    out.pro_family_lead='Renault Mégane Renault Sport';
+    out.object='Car — possible Renault Mégane Renault Sport';
+    out.case_file_summary='Car; reported Renault and R.S. badges suggest the Mégane Renault Sport family. Manufacturer checks remain unresolved; generation, exact trim and value are not confirmed.';
+  }
+  return out;
+}
 function render(data,saveResult=true){
+  data=proPreserveIdentityLead(data);
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
   const objectNode=document.getElementById('object');let brandLead=document.getElementById('od-brand-lead');if(!brandLead){brandLead=document.createElement('p');brandLead.id='od-brand-lead';brandLead.className='od-brand-lead';objectNode.after(brandLead)}brandLead.textContent=odReferenceLead(data);brandLead.classList.toggle('hidden',!brandLead.textContent);
