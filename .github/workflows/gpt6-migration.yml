@@ -28,4 +28,4 @@ jobs:
       - name: Typecheck candidates based on deployed source
         run: deno check supabase/functions/_migration_candidates/*/index.ts
       - name: Exercise deployed-source candidate handlers without network or API credits
-        run: deno test --allow-env=OPENAI_API_KEY,OD_DIRECT_USE_SOL scripts/migration-endpoints.test.ts
+        run: deno test --allow-read=supabase/functions --allow-env=OPENAI_API_KEY,OD_DIRECT_USE_SOL scripts/migration-endpoints.test.ts
