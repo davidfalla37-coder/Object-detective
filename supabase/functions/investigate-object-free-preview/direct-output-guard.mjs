@@ -15,7 +15,9 @@ export function guardDirectResult(result,confirmedOcr){
     out.exact_match_evidence="Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.";
     out.explanation=out.exact_match_evidence;
     out.case_file_summary=out.exact_match_evidence;
-    out.next_photo="Photograph the main item's maker and model label, if available.";
+    if(!known(out.next_photo)||/^(?:no (?:additional|further)|none\b|not needed\b|not applicable\b)/i.test(out.next_photo.trim())){
+      out.next_photo="Photograph the main item's maker and model label, if available.";
+    }
     out.compatibility="Exact fitment or compatibility is not confirmed; check manufacturer specifications.";
     out.value_reasoning="AI estimate only; the exact model and completed-sale prices are not verified.";
   }
@@ -25,7 +27,7 @@ export function guardDirectResult(result,confirmedOcr){
     out.value_estimate="Unknown (GBP)";
     out.value_reasoning="Object identity is too uncertain for a useful estimate.";
     out.compatibility="Compatibility is not verified.";
-    out.next_photo="Photograph the main item clearly on its own and add a label photo if possible.";
+    if(!known(out.next_photo)||/^(?:no (?:additional|further)|none\b|not needed\b|not applicable\b)/i.test(out.next_photo.trim()))out.next_photo="Photograph the main item clearly on its own and add a label photo if possible.";
   }
   return out;
 }
