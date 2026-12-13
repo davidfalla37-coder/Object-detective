@@ -25,3 +25,7 @@ jobs:
         run: deno test supabase/functions/investigate-object-preview/identity-conflict_test.ts supabase/functions/investigate-object/identity-conflict_test.ts supabase/functions/lookup-barcode-preview/gtin_test.ts
       - name: Typecheck all candidate endpoints
         run: deno check supabase/functions/investigate-object/index.ts supabase/functions/investigate-object-preview/index.ts supabase/functions/investigate-object-free-preview/index.ts supabase/functions/investigate-object-free-preview/direct-index.ts
+      - name: Typecheck candidates based on deployed source
+        run: deno check supabase/functions/_migration_candidates/*/index.ts
+      - name: Exercise deployed-source candidate handlers without network or API credits
+        run: deno test --allow-env=OPENAI_API_KEY,OD_DIRECT_USE_SOL scripts/migration-endpoints.test.ts
