@@ -8,7 +8,7 @@ function between(start,end){
   assert.ok(a>=0&&b>a,'Missing bundled UI function: '+start);
   return html.slice(a,b);
 }
-const ref=vm.runInNewContext(between('function refWords(', '// Curated catalogue data is reference-only:')+'\n({refWords,refHasId,refVehicleFamily,refVehicleFamilyMatch,refCandidate})',{URL});
+const ref=vm.runInNewContext(between('function refWords(', '// Curated catalogue data is reference-only:')+'\n({refWords,refHasId,refVehicleFamily,refVehicleFamilyMatch,refCandidate,refOpenverseCandidate,refManufacturerPage})',{URL});
 const normalize=vm.runInNewContext(between('function normalizeManualBarcode(', '  function prepareBarcodeSearch(')+'\nnormalizeManualBarcode');
 const car={brand:'Renault',object:'Renault Mégane III R.S.',model:'RS265'};
 function page(title,desc='',cats='',overrides={}){
@@ -62,4 +62,17 @@ test('compatible accessory is not a reference photograph of the host',()=>{
  assert.equal(ref.refCandidate(tv,page('TCL 55C745 remote control')),null);
  const remote={brand:'TCL',object:'TCL remote control',model_number:'RC802'};
  assert.ok(ref.refCandidate(remote,page('TCL RC802 remote control')));
+});
+
+const ov={id:'4bc43a04-ef46-4544-a0c1-63c63f56e276',title:'Samsung SM-R630 wireless earbuds',category:'photograph',creator:'Example photographer',mature:false,license:'by',license_version:'4.0',license_url:'https://creativecommons.org/licenses/by/4.0/',thumbnail:'https://api.openverse.org/v1/images/4bc43a04-ef46-4544-a0c1-63c63f56e276/thumb/',foreign_landing_url:'https://example.org/photo'};
+test('additional photo catalogue requires matching model, usable licence, creator and approved thumbnail',()=>{
+ const data={brand:'Samsung',object:'Samsung wireless earbuds',model_number:'SM-R630'};
+ assert.ok(ref.refOpenverseCandidate(data,ov));
+ for(const patch of [{license:'by-nc'},{creator:''},{mature:true},{title:'Samsung SM-R530 earbuds'},{title:'Samsung SM-R630 charging case'},{thumbnail:'https://example.org/image.jpg'},{category:'illustration'},{license_url:'https://example.org/license'}])assert.equal(ref.refOpenverseCandidate(data,{...ov,...patch}),null);
+});
+test('manufacturer references cover the three device-test failures without implying image rights',()=>{
+ assert.match(ref.refManufacturerPage({brand:'Omron',object:'Omron BF212 bathroom scale',model_number:'HBF-212-EW'}).url,/bf212$/);
+ assert.match(ref.refManufacturerPage({brand:'Vitrex',object:'Vitrex Xtreme 8 mm square-notch tile adhesive trowel'}).url,/professional-adhesive-trowels/);
+ assert.match(ref.refManufacturerPage({brand:'Vax',object:'Vax SpotWash Home Pet-Design portable cleaner',model_number:'CDSW-MPXA'}).url,/spotwash-home-pet-design$/);
+ assert.equal(ref.refManufacturerPage({brand:'Omron',object:'Omron BF214 bathroom scale'}),null);
 });

@@ -460,6 +460,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
         <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
       </div>
+      <a id="visual-manufacturer-source" class="hidden" target="_blank" rel="noopener noreferrer" style="display:block;margin-bottom:8px">View manufacturer photographs</a>
       <a id="visual-reference-search" class="hidden" target="_blank" rel="noopener noreferrer">Search reference images online (unverified)</a>
       <button type="button" class="secondary" id="reference-choose-photo" style="width:100%;margin-top:8px;min-height:44px;font-size:13px">Choose a comparison photo</button><input type="file" id="reference-local-file" accept="image/*" hidden>
       <p class="visual-reference-credit" id="visual-reference-credit"></p>
@@ -1016,6 +1017,34 @@ function refVehicleFamilyMatch(data,title,description,categories){
   const titleWords=refWords(title);
   return titleWords.includes('renault')&&titleWords.includes('megane')&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(title.normalize('NFKD').replace(/[\u0300-\u036f]/g,''))&&/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw)&&!/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car)\b/i.test(title);
 }
+// External reference photos must be commercially reusable, credited and relevant.
+// Openverse thumbnail URLs are restricted to its documented image endpoint.
+function refOpenverseThumb(value,id){
+  try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='api.openverse.org'&&!u.port&&!u.username&&!u.password&&/^[0-9a-f-]{36}$/i.test(id)&&u.pathname==='/v1/images/'+id+'/thumb/'?u.href:''}catch{return ''}
+}
+function refPublicHttps(value){
+  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.hostname.includes('.')&&!/^(?:\d|localhost)/i.test(u.hostname)?u.href:''}catch{return ''}
+}
+function refOpenverseCandidate(data,item){
+  if(item?.mature!==false||item.category!=='photograph'||!item.creator||!item.title)return null;
+  const licence=String(item.license||'').toLowerCase(),version=String(item.license_version||'');
+  const expected=licence==='cc0'?'https://creativecommons.org/publicdomain/zero/1.0/':licence==='pdm'?'https://creativecommons.org/publicdomain/mark/1.0/':/^(by|by-sa)$/.test(licence)&&/^[1-4]\.0$/.test(version)?'https://creativecommons.org/licenses/'+licence+'/'+version+'/':'';
+  if(!expected||String(item.license_url||'').replace(/^http:/,'https:').replace(/\/?$/,'/')!==expected)return null;
+  const thumb=refOpenverseThumb(item.thumbnail,item.id),source=refPublicHttps(item.foreign_landing_url);
+  if(!thumb||!source)return null;
+  // Reuse the same title/identity/accessory guard. Do not trust search tags as model evidence.
+  const candidate=refCandidate(data,{title:'File:'+item.title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/reference-validation-placeholder.jpg',extmetadata:{Artist:{value:item.creator},LicenseShortName:{value:licence==='pdm'?'Public domain':licence==='cc0'?'CC0 1.0':'CC '+licence.toUpperCase()+' '+version}}}]});
+  if(!candidate)return null;
+  return {...candidate,imageUrl:thumb,originalUrl:'',sourceUrl:source,licenseUrl:expected,title:refClean(item.title),credit:refClean(item.creator)+' — '+licence.toUpperCase()+' '+version+' · Openverse (check original licence)',score:candidate.score-1,openverseId:item.id};
+}
+// Verified manufacturer product pages are links only, not permission to republish their images.
+function refManufacturerPage(data){
+  const words=refWords([data.brand,data.object,data.model,data.model_number,data.reported_model_code].join(' ')), raw=[data.model,data.model_number,data.reported_model_code,data.object].join(' ');
+  if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
+  if(words.includes('vax')&&words.includes('spotwash')&&(refHasId(raw,'CDSW-MPXA')||words.includes('pet')&&words.includes('design')))return {url:'https://www.vax.co.uk/spotwash-home-pet-design',label:'View Vax SpotWash manufacturer photographs'};
+  if(words.includes('vitrex')&&words.includes('trowel')&&words.includes('xtreme'))return {url:'https://www.vitrex.co.uk/products/professional-adhesive-trowels/',label:'View Vitrex manufacturer photographs (range)'};
+  return null;
+}
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title))return null;
@@ -1065,15 +1094,29 @@ async function searchReferenceCatalogue(data,query){
   const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
   const vehicle=refVehicleFamily(target);
   const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
-  const settled=await Promise.allSettled(queries.map(async q=>{
+  const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('Reference catalogue unavailable');
     const payload=await response.json();
     return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)).filter(Boolean);
-  }));
+  });
+  // Preview-only additional source, one anonymous request per lookup. No photos,
+  // serial numbers or account data sent; only the proposed public product name/code.
+  const publicQuery=[target.brand,ids[0]||target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  if(publicQuery)requests.push((async()=>{
+    const params=new URLSearchParams({q:publicQuery,page_size:'20',license:'by,by-sa,cc0,pdm',category:'photograph'});
+    const response=await fetch('https://api.openverse.org/v1/images/?'+params,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok)throw Error('Openverse unavailable');
+    const payload=await response.json();
+    return (Array.isArray(payload.results)?payload.results:[]).map(item=>refOpenverseCandidate(target,item)).filter(Boolean);
+  })());
+  const settled=await Promise.allSettled(requests);
   if(settled.every(x=>x.status==='rejected'))throw Error('Reference catalogue unavailable');
-  return settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score)[0]||{};
+  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score);
+  const unique=[...new Map(candidates.reverse().map(item=>[item.imageUrl,item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
+  return unique.length?{...unique[0],alternatives:unique.slice(1)}:{};
+
 }
 async function loadVisualReference(data,targetContainer){
   const panel=document.getElementById('visual-reference');
@@ -1111,20 +1154,23 @@ async function loadVisualReference(data,targetContainer){
   }
   const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
   const query=[...new Set(queryParts)].join(' ').slice(0,180);
+  const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
+  const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
   if(!query){note.textContent='No clear product name was available to search for a reference photograph.';return;}
   search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':query);search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
-    const payload=await searchReferenceCatalogue(data,query);
+    let payload=await searchReferenceCatalogue(data,query);
     if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
 
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
-    const remoteImage=typeof payload.imageUrl==='string'&&(()=>{try{const url=new URL(payload.imageUrl);return url.protocol==='https:'&&(url.hostname==='upload.wikimedia.org'||url.hostname.endsWith('.wikimedia.org')||url.hostname.endsWith('.wikipedia.org'));}catch{return false;}})();
+    const remoteImage=!!(refMediaUrl(payload.imageUrl)||refOpenverseThumb(payload.imageUrl,payload.openverseId));
     if(!embeddedImage&&!remoteImage){
       note.textContent='No suitable reference photograph was found. Your own photograph is shown for comparison; the identification is still available.';
       return;
     }
+    const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
     let triedRemoteFallback=false;
     referenceImage.onload=()=>{
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
@@ -1140,6 +1186,7 @@ async function loadVisualReference(data,targetContainer){
         referenceImage.src=payload.originalUrl||payload.imageUrl;
         return;
       }
+      const next=alternatives.shift();if(next&&(refMediaUrl(next.imageUrl)||refOpenverseThumb(next.imageUrl,next.openverseId))){payload=next;triedRemoteFallback=false;referenceImage.src=payload.imageUrl;return;}
       referenceImage.removeAttribute('src');
       note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
     };
