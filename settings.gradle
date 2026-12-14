@@ -17,6 +17,15 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Maven Central's Google Cloud-hosted mirror for the two dependency families
+        // affected by repeated HTTP 429 responses. No dependency version changes.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            content {
+                includeGroup("org.jetbrains.kotlinx")
+                includeGroup("com.google.guava")
+            }
+        }
         mavenCentral()
     }
 }
