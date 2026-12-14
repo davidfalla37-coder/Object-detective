@@ -98,3 +98,21 @@ test('DualSense family reference is attributed and never claims the newer model 
  const r=dual(data);assert.ok(r.familyOnly);assert.match(r.title,/revision and colour not verified/);assert.match(r.credit,/Alex Cochrane/);assert.match(r.licenseUrl,/by-sa/);
  for(const object of ['Sony DualSense Edge controller','Sony DualSense limited edition controller','Sony DualSense controller charging dock','Sony DualSense controller red','Sony DualShock controller'])assert.equal(dual({...data,object}),null);
 });
+
+test('a new photo selection after a completed Free result discards previous photos, not history',async()=>{
+ const classes=new Set();const cls={add:v=>classes.add(v),contains:v=>classes.has(v)};
+ const old={name:'watch'},fresh={name:'controller'};
+ const ctx={selectedFiles:[old],photoChecks:[{}],currentFeedbackData:{object:'Watch'},investigationGeneration:0,statusBox:{classList:{add(){}}},result:{classList:cls},errorBox:{classList:{add(){}}},takePhoto:{},chooseGallery:{},identify:{},clear:{},showMainPhoto(){},updatePhotoGuide(){},inspectPhoto:async()=>({level:'ok'})};
+ ctx.cancelInvestigation=()=>{ctx.investigationGeneration++;ctx.currentFeedbackData=null;};
+ ctx.clear.onclick=()=>{ctx.cancelInvestigation();ctx.selectedFiles=[];ctx.photoChecks=[];cls.add('hidden');};
+ const add=vm.runInNewContext(between('async function addSelectedFiles(', 'clear.onclick=()=>{')+'\naddSelectedFiles',ctx);
+ await add([]);assert.equal(ctx.selectedFiles[0],old);
+ const pending=add([fresh]);assert.equal(ctx.selectedFiles.length,0);assert.ok(classes.has('hidden'));await pending;
+ assert.equal(ctx.selectedFiles.length,1);assert.equal(ctx.selectedFiles[0],fresh);
+ const next={name:'controller-back'};await add([next]);assert.equal(ctx.selectedFiles.length,2);assert.equal(ctx.selectedFiles[1],next);
+});
+test('Free photo feedback and cached results require the exact current photo-set fingerprint',()=>{
+ assert.ok(html.includes('savedResults[photoKey]?.photo_set_key===photoKey'));
+ assert.equal(html.split('actualKey&&actualKey===current.photo_set_key?actualKey:null').length-1,2);
+ assert.ok(!html.includes('current.photo_set_key||await fingerprintFiles'));
+});

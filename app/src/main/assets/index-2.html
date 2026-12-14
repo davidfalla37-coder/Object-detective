@@ -755,9 +755,15 @@ cameraFile.onchange=()=>addSelectedFiles(cameraFile.files);
 galleryFile.onchange=()=>addSelectedFiles(galleryFile.files);
 
 async function addSelectedFiles(fileList){
-  const incoming=Array.from(fileList||[]).slice(0,5-selectedFiles.length);
+  // Snapshot the picker selection before resetting inputs. Completed results
+  // and their photographs belong to a separate investigation.
+  const picked=Array.from(fileList||[]);
+  if(!picked.length)return;
+  if(currentFeedbackData||!result.classList.contains('hidden'))clear.onclick();
+  const incoming=picked.slice(0,5-selectedFiles.length);
   if(!incoming.length)return;
   cancelInvestigation();statusBox.classList.add('hidden');
+  result.classList.add('hidden');errorBox.classList.add('hidden');
   const generation=investigationGeneration;
   takePhoto.disabled=true;
   chooseGallery.disabled=true;
@@ -843,7 +849,7 @@ identify.onclick=async()=>{
     markStage('fingerprint_ms');
     if(generation!==investigationGeneration)return;
     const savedResults=readConfirmedResults();
-    if(photoKey&&savedResults[photoKey]?.engine_revision==="identity-v3"){
+    if(photoKey&&savedResults[photoKey]?.photo_set_key===photoKey&&savedResults[photoKey]?.engine_revision==="identity-v3"){
       const locked={...savedResults[photoKey],photo_set_key:photoKey,user_confirmed_result:true};
       render(locked,false);
       document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
@@ -1536,8 +1542,9 @@ themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem
 document.getElementById('feedback-yes').onclick=async()=>{
   const status=document.getElementById('feedback-status');
   const current=currentFeedbackData,generation=investigationGeneration;if(!current)return;
-  const photoKey=current.photo_set_key||await fingerprintFiles(selectedFiles.slice());
+  const actualKey=await fingerprintFiles(selectedFiles.slice());
   if(generation!==investigationGeneration||current!==currentFeedbackData)return;
+  const photoKey=actualKey&&actualKey===current.photo_set_key?actualKey:null;
   if(!photoKey){status.textContent='This device could not save a photo-set lock. The result remains available in History.';return}
   const locked={...current,photo_set_key:photoKey,user_confirmed_result:true};
   const saved=readConfirmedResults();saved[photoKey]=locked;
@@ -1600,7 +1607,7 @@ document.getElementById('apply-correction').onclick=async()=>{
   if(!brand&&!object){status.textContent='Enter the confirmed brand or corrected object first.';return}
   const correction={brand,object};
   const current=currentFeedbackData,generation=investigationGeneration;if(!current)return;
-  const photoKey=current.photo_set_key||await fingerprintFiles(selectedFiles.slice());if(generation!==investigationGeneration||current!==currentFeedbackData)return;const keys=photoKey?[photoKey]:[];
+  const actualKey=await fingerprintFiles(selectedFiles.slice());if(generation!==investigationGeneration||current!==currentFeedbackData)return;const photoKey=actualKey&&actualKey===current.photo_set_key?actualKey:null;const keys=photoKey?[photoKey]:[];
   if(photoKey){const confirmed=readConfirmedResults();delete confirmed[photoKey];try{localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(confirmed))}catch{}}
   if(keys.length){
     const saved=readPhotoCorrections();for(const key of keys)saved[key]=correction;
