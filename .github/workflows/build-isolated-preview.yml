@@ -21,6 +21,29 @@ jobs:
         run: bash scripts/verify-identification-reliability.sh
       - name: Verify shared reference family safeguards
         run: node --test scripts/reference-family.test.mjs
+      - name: Verify deployed preview barcode service without AI usage
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          endpoint = "https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview"
+          def lookup(code, fmt):
+              body = json.dumps({"code": code, "format": fmt}).encode()
+              req = urllib.request.Request(endpoint, data=body, headers={"Content-Type":"application/json"}, method="POST")
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  assert res.status == 200, res.status
+                  return json.load(res)
+          for code, fmt in [("9311220004343","EAN_13"),("09311220004343","GTIN_14")]:
+              result = lookup(code, fmt)
+              assert result.get("found") is True, (code, result)
+              assert result["product"]["name"] == "19 Crimes Red Wine", result
+              assert result.get("code") == code, result
+              print(code + ": exact catalogue record retrieved")
+          result = lookup("9311220004344","EAN_13")
+          assert result.get("found") is False and "checksum" in result.get("message","").lower(), result
+          result = lookup("OD-TEST-NONRETAIL","CODE_128")
+          assert result.get("found") is False, result
+          print("Invalid checksum and non-retail code safely rejected")
+          PY
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
