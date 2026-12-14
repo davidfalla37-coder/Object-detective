@@ -1,0 +1,7 @@
+# Next steps for paid checkout (staging only)
+
+The Android checkout controller now has explicit Google Play plan selection, restore, pending/cancel/error handling, native-only purchase token transfer and server verification before emitting an expiry. It is not wired into the distributed app and defaults to disabled. No paid checkout has been enabled.
+
+Owner Play Console setup: existing Object Detective package com.objectdetective.app; check Monetise with Play > Products > Subscriptions. If a Pro product already exists, reuse its ID. Otherwise create a single subscription product (suggested object_detective_pro) with monthly and annual auto-renewing base plans, UK £4.99 and £39.99 respectively. Confirm actual regional pricing and terms. Configure a payments profile and license test account. Do not enable production checkout or upload a preview package.
+
+Engineering gates: deploy authenticated billing endpoint with restricted server-only Google Play credentials and DB access; implement recoverable identity/sign-in and native session ownership; wire the checkout controller to authenticated sessions in the production package, revalidate entitlements on resume and renewals/refunds, enforce quota on server before every paid AI request and gate Pro UI. Verify Play license test purchases and restore, not just compilation. Founding testers' promised complimentary grants remain reserved; no new grants issued in this change. Customer-facing paid activation must not be advertised as available before these gates pass.
