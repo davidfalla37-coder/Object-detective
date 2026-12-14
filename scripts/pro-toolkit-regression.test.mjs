@@ -42,3 +42,21 @@ test('existing repair, inventory, report and collection controls remain',()=>{
 });
 
 test('primary identity uses shared fast Android route, preserving chat and the grouped photo contract',()=>{const body=between('identify.onclick=async()=>','async function inspectPhoto(');assert.match(html,/const PRIMARY_IDENTITY_URL='https:\/\/gboyflbwcobhzbvpdtat\.supabase\.co\/functions\/v1\/investigate-object-free-preview'/);assert.match(body,/fetch\(PRIMARY_IDENTITY_URL/);assert.match(body,/buildOcrInputs\(decoded\)/);assert.match(body,/proEvidenceSheets\(originalImages\)/);assert.match(body,/proGroupEvidence\(nativeEvidence,originalImages.length\)/);assert.match(body,/engine_revision!=='identity-v3'/);assert.match(html,/fetch\(FUNCTION_URL,\{signal:controller.signal,method:"POST"/);});
+
+test('new gallery selection after a completed investigation replaces old photos and hides old results immediately',async()=>{
+ const classes=new Set();const cls={add:v=>classes.add(v),contains:v=>classes.has(v)};
+ const old={name:'watch'},fresh={name:'controller'};
+ const ctx={PRO_PHOTO_LIMIT:15,selectedFiles:[old],photoChecks:[{}],currentFeedbackData:{object:'Watch'},investigationGeneration:0,statusBox:{classList:{add(){}}},result:{classList:cls},errorBox:{classList:{add(){}}},takePhoto:{},chooseGallery:{},identify:{},clear:{},showMainPhoto(){},updatePhotoGuide(){},inspectPhoto:async()=>({level:'ok'})};
+ ctx.cancelInvestigation=()=>{ctx.investigationGeneration++;ctx.currentFeedbackData=null;};
+ ctx.clear.onclick=()=>{ctx.cancelInvestigation();ctx.selectedFiles=[];ctx.photoChecks=[];cls.add('hidden');};
+ const add=vm.runInNewContext(between('async function addSelectedFiles(', 'clear.onclick=()=>{')+'\naddSelectedFiles',ctx);
+ await add([]);assert.equal(ctx.selectedFiles[0],old);
+ const pending=add([fresh]);assert.equal(ctx.selectedFiles.length,0);assert.ok(classes.has('hidden'));await pending;
+ assert.equal(ctx.selectedFiles.length,1);assert.equal(ctx.selectedFiles[0],fresh);
+ const next={name:'controller-back'};await add([next]);assert.equal(ctx.selectedFiles.length,2);assert.equal(ctx.selectedFiles[1],next);
+});
+test('photo feedback and cached results require a matching exact photo-set fingerprint',()=>{
+ assert.ok(html.includes('locked.photo_set_key===photoKey'));
+ assert.equal(html.split('actualKey&&actualKey===current.photo_set_key?actualKey:null').length-1,2);
+ assert.ok(!html.includes('current.photo_set_key||await fingerprintFiles'));
+});
