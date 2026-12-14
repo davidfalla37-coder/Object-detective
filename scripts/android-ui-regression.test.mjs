@@ -116,3 +116,12 @@ test('Free photo feedback and cached results require the exact current photo-set
  assert.equal(html.split('actualKey&&actualKey===current.photo_set_key?actualKey:null').length-1,2);
  assert.ok(!html.includes('current.photo_set_key||await fingerprintFiles'));
 });
+
+test('barcode extras show dated source-backed prices and reject invalid or unsafe data',()=>{
+ const fmt=vm.runInNewContext(between('  function barcodePriceText(', '  async function showBarcodeExtras(')+'\nbarcodePriceText',{URL,Intl,Date});
+ const p={amount:8.47,currency:'GBP',observedDate:'2026-11-22',sourceUrl:'https://www.hellosupermarket.co.uk/product/5010134923002'};
+ assert.ok(fmt(p).includes('8.47'));assert.ok(fmt(p).includes('2026-11-22'));
+ for(const bad of [{amount:-1},{currency:'£'},{sourceUrl:'https://evil.example/a'},{observedDate:'2099-01-01'}])assert.equal(fmt({...p,...bad}),'');
+ assert.ok(html.includes('void showBarcodeExtras(details,heading,data,code,lookupFormat,generation)'));
+ assert.ok(html.includes('generation===barcodeLookupGeneration&&details.contains(priceLine)'));
+});
