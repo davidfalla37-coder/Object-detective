@@ -1,4 +1,5 @@
 import { validGtin } from "./gtin.ts";
+import { catalogueMatch, webMatch } from "./fallback.mjs";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
@@ -177,7 +178,42 @@ async function lookupProductGuru(gtin: string) {
 
 // Source-backed product records. Only exact, checksum-valid GTINs are eligible.
 // These records supplement, rather than replace, independent catalogue providers.
+
+// Free trial endpoint only; no account, payment credentials or automatic upgrade.
+// Limit requests in this worker and respect the provider's rate-limit responses.
+let extraCatalogueNext=0;
+async function lookupExtraCatalogue(gtin: string) {
+  if(Date.now()<extraCatalogueNext)return null;
+  extraCatalogueNext=Date.now()+10000;
+  const url=new URL("https://api.upcitemdb.com/prod/trial/lookup");
+  url.searchParams.set("upc",gtin);
+  const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview barcode lookup");
+  if(response?.status===429){
+    const retry=Number(response.headers.get("Retry-After"));
+    extraCatalogueNext=Date.now()+Math.max(60000,Number.isFinite(retry)?retry*1000:0);
+  }
+  return response?.ok?catalogueMatch(data,gtin):null;
+}
+// Disabled by default. A separately authorised key and explicit activation
+// are required. Do not use keyless cloud requests or enable billable search.
+async function lookupWebLead(gtin: string) {
+  if(Deno.env.get("BARCODE_WEB_SEARCH_ENABLED")!=="true")return null;
+  const key=Deno.env.get("BARCODE_WEB_SEARCH_KEY");
+  if(!key)return null;
+  try {
+    const response=await fetch("https://api.firecrawl.dev/v2/search",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({query:'"'+gtin+'" product',limit:5,sources:["web"],country:"GB",safe:true,timeout:5000}),signal:AbortSignal.timeout(5500)});
+    return response.ok?webMatch(await response.json(),gtin):null;
+  }catch{return null;}
+}
+
 const verifiedProducts = new Map([
+  ["05010134923002", {
+    found: true,
+    product: {name:"Jam Shed Chilli Jam Spicy Chilli Rosé",brand:"Jam Shed",type:"Spicy chilli rosé",quantity:"750 ml"},
+    source:"HelloSupermarket (single-source web catalogue reference)",
+    sourceUrl:"https://www.hellosupermarket.co.uk/product/5010134923002",
+    disclaimer:"The online product listing associates this exact code with this product. The barcode printed on your bottle has not been independently confirmed.",
+  }],
   ["09311220004343", {
     found: true,
     product: {name: "19 Crimes Red Wine", brand: "19 Crimes", type: "Red wine", quantity: "750 ml"},
@@ -272,6 +308,8 @@ Deno.serve(async (req: Request) => {
     const foodCodes = variants.filter(code => code.length === 12 || code.length === 13).slice(0,2);
     if (!foodCodes.length) foodCodes.push(gtin);
     const directMatch = await firstMatch([
+      lookupExtraCatalogue(gtin),
+      lookupWebLead(gtin),
       ...foodCodes.map(code => directLookup("world.openfoodfacts.org",code)),
       ...["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)),
     ]);

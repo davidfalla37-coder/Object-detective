@@ -21,6 +21,8 @@ jobs:
         run: bash scripts/verify-identification-reliability.sh
       - name: Verify shared reference family safeguards
         run: node --test scripts/reference-family.test.mjs
+      - name: Verify additional barcode source evidence
+        run: node --test scripts/barcode-fallback.test.mjs
       - name: Verify deployed preview barcode service without AI usage
         run: |
           python3 - <<'PY'
@@ -38,6 +40,11 @@ jobs:
               assert result["product"]["name"] == "19 Crimes Red Wine", result
               assert result.get("code") == code, result
               print(code + ": exact catalogue record retrieved")
+          for code, fmt in [("5010134923002","EAN_13"),("05010134923002","GTIN_14")]:
+              result = lookup(code, fmt)
+              assert result.get("found") is True and "Jam Shed Chilli Jam" in result["product"]["name"], result
+              assert result.get("code") == code, result
+              print(code + ": exact web catalogue reference retrieved")
           result = lookup("9311220004344","EAN_13")
           assert result.get("found") is False and "checksum" in result.get("message","").lower(), result
           result = lookup("OD-TEST-NONRETAIL","CODE_128")
