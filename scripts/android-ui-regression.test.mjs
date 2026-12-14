@@ -125,3 +125,11 @@ test('barcode extras show dated source-backed prices and reject invalid or unsaf
  assert.ok(html.includes('void showBarcodeExtras(details,heading,data,code,lookupFormat,generation)'));
  assert.ok(html.includes('generation===barcodeLookupGeneration&&details.contains(priceLine)'));
 });
+
+test('Free offers a voluntary Pro plan choice without enabling purchases',()=>{
+ for(const id of ['od-plan-choice','od-home-pro','od-view-pro-plans','od-continue-free'])assert.ok(html.includes('id="'+id+'"'),id);
+ assert.ok(html.includes('Subscriptions are not yet enabled'));
+ assert.ok(html.includes('window.AndroidPlayCatalogue.showPlans()'));
+ assert.ok(html.includes('https://play.google.com/store/account/subscriptions'));
+ assert.ok(!html.includes('launchBillingFlow'));
+});

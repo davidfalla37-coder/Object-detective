@@ -1,0 +1,5 @@
+# One-app Free and Pro rollout (preview only)
+
+Free stays available without payment. The preview adds an optional home/settings Pro plan comparison and read-only Play catalogue bridge. No checkout, unlock, or entitlement is implied by viewing plans. The current signed Pro test remains separate until integration is verified.
+
+Release blockers: use the existing production package com.objectdetective.app; migrate verified Pro features into entitlement-gated screens in the same app; validate purchases and lifetime tester grants on a trusted authenticated server; enforce actual plan usage there; restore purchases, expiry, refunds and cancellation; configure Play Console subscription/base plans; test Play licence accounts and exact regional pricing; verify production barcode and identification endpoints separately; sign a production AAB with higher versionCode and do staged rollout. Do not publish preview routes or packages. The Free update may ship separately from paid activation after its production acceptance gates pass. No payment is enabled in this commit.

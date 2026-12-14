@@ -608,6 +608,17 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
 
   <section class="card" id="app-settings">
     <h2>App settings</h2>
+    <section class="tip" id="od-plan-choice" aria-labelledby="od-plan-title" tabindex="-1">
+      <h3 id="od-plan-title">Choose your plan</h3>
+      <p><strong>Free · £0</strong> — photo identification (up to five photos), barcode results, reference photos and available prices, with investigation history.</p>
+      <p><strong>Pro · planned subscription</strong> — up to fifteen photos, advanced reports, repair guidance, collections and selling tools.</p>
+      <p>Planned UK pricing: £4.99 monthly or £39.99 annually. Actual prices, renewal terms and eligibility will be supplied by Google Play before purchase.</p>
+      <button class="secondary" id="od-view-pro-plans" type="button" style="width:100%;margin-top:8px">View Pro plans</button>
+      <p class="photo-guide" id="od-plan-status" role="status">Subscriptions are not yet enabled. You can keep using Free without entering payment details.</p>
+      <button class="secondary" id="od-continue-free" type="button" style="width:100%;margin-top:8px">Continue using Free</button>
+      <a class="link-button" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">Manage Google Play subscriptions</a>
+      <p class="photo-guide">Founding testers: lifetime Pro access is planned without payment; account recovery and entitlement verification must be completed before activation.</p>
+    </section>
     <label class="setting-row" for="theme-select">Appearance
       <select class="setting-select" id="theme-select">
         <option value="system">Use device setting</option><option value="dark">Dark</option><option value="light">Light</option>
@@ -2072,9 +2083,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   if(hero){
     const actions=document.createElement("div");
     actions.className="od-home-actions";
-    actions.innerHTML='<button class="primary" type="button" id="od-start-investigation">Start an investigation</button><p class="photo-guide">Take a photo, add close-ups of labels or model numbers, then review the evidence.</p>';
+    actions.innerHTML='<button class="primary" type="button" id="od-start-investigation">Start an investigation</button><button class="secondary" type="button" id="od-home-pro" style="width:100%;margin-top:8px">Explore Object Detective Pro</button><p class="photo-guide">Take a photo, add close-ups of labels or model numbers, then review the evidence.</p>';
     hero.closest(".brand-hero").appendChild(actions);
     document.getElementById("od-start-investigation").addEventListener("click",()=>{clear.onclick();showScreen("identify");});
+    document.getElementById("od-home-pro").addEventListener("click",()=>{showScreen("settings");document.getElementById("od-plan-choice").focus();});
   }
   function showScreen(name){
     const selected=name;
@@ -2096,6 +2108,11 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     button.removeAttribute("data-target");
     button.addEventListener("click",()=>showScreen(page));
   });
+  document.getElementById("od-view-pro-plans").addEventListener("click",()=>{
+    if(window.AndroidPlayCatalogue&&typeof window.AndroidPlayCatalogue.showPlans==="function")window.AndroidPlayCatalogue.showPlans();
+    else document.getElementById("od-plan-status").textContent="Google Play plan information is unavailable in this build. Free remains available; no payment has been taken.";
+  });
+  document.getElementById("od-continue-free").addEventListener("click",()=>showScreen("home"));
   showScreen("home");
 })();
 
