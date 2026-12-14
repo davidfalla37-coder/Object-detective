@@ -262,12 +262,14 @@ main{
 /* Final S25 adjustments: lower the fixed navigation to the bottom of the
    WebView viewport and keep the appearance selector readable in light mode. */
 #od-bottom-nav{bottom:0!important}
-:root[data-theme="light"] #app-settings .setting-select{
+:root[data-theme="light"] #app-settings .setting-select,
+:root[data-theme="light"] #pro-repair-risk{
   background:#f7fafd!important;color:#17243a!important;border-color:#c1d1e0!important;
   color-scheme:light;
 }
 @media(prefers-color-scheme:light){
-  :root[data-theme="system"] #app-settings .setting-select{
+  :root[data-theme="system"] #app-settings .setting-select,
+  :root[data-theme="system"] #pro-repair-risk{
     background:#f7fafd!important;color:#17243a!important;border-color:#c1d1e0!important;
     color-scheme:light;
   }
@@ -2568,7 +2570,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     el('pro-repair-video').href='https://www.youtube.com/results?search_query='+encodeURIComponent(query+' official manufacturer troubleshooting');
   }
   function repairQuestion(symptom,model){
-    return 'Give a concise repair guide: possible causes, safe numbered checks, tools/parts to verify, and when to stop. For low-risk repairs give practical steps. If model uncertain ask for identifiers. No invented specifications, compatibility or links. Refer hazardous electrical, gas, battery or safety-critical work to a qualified professional. Fault: '+symptom.slice(0,240)+(model?' | Model/error code: '+model.slice(0,80):'');
+    return 'Give possible causes, safe numbered external checks and when to stop. For powered devices do not suggest opening the housing or replacing internal batteries. Follow manufacturer instructions; do not guess button sequences, specifications, parts or links. Refer hazardous, internal electrical, battery or safety-critical work to a qualified repairer. If model uncertain ask for identifiers. Fault: '+symptom.slice(0,240)+(model?' | Model/error code: '+model.slice(0,80):'');
   }
   function repairRisk(data,symptom,model,risk){
     if(risk!=='low')return true;
@@ -2602,7 +2604,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     repairMessages.push({role,content:content.slice(0,700)});repairMessages=repairMessages.slice(-6);
   }
   function followQuestion(fault,reply,model){
-    return 'Give one safe external check, then ask what happened. Stop for hazardous or uncertain work. No powered-equipment disassembly or guessed parts, specifications or links. Original fault: '+fault.slice(0,140)+' | Latest observation: '+reply.slice(0,240)+(model?' | User supplied code: '+model.slice(0,60):'');
+    return 'Give one safe external check, then ask what happened. Stop for hazardous or uncertain work. No powered-equipment disassembly or internal battery replacement. Follow manufacturer instructions; no guessed button sequences, parts, specifications or links. Original fault: '+fault.slice(0,140)+' | Latest observation: '+reply.slice(0,240)+(model?' | User supplied code: '+model.slice(0,60):'');
   }
   function repairCost(parts,labour,replacement){
     if(![parts,labour,replacement].every(finite))return null;

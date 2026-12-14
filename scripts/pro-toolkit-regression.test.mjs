@@ -60,3 +60,15 @@ test('photo feedback and cached results require a matching exact photo-set finge
  assert.equal(html.split('actualKey&&actualKey===current.photo_set_key?actualKey:null').length-1,2);
  assert.ok(!html.includes('current.photo_set_key||await fingerprintFiles'));
 });
+
+test('repair risk dropdown is readable in light and system-light modes',()=>{
+ for(const theme of ['light','system']) assert.ok(html.includes(':root[data-theme="'+theme+'"] #pro-repair-risk{'));
+});
+test('initial and follow-up repair prompts keep powered device work external',()=>{
+ const initial=between('function repairQuestion(', 'function repairRisk(');
+ const follow=between('function followQuestion(', 'function repairCost(');
+ assert.ok(initial.includes('do not suggest opening the housing or replacing internal batteries'));
+ assert.ok(initial.includes('do not guess button sequences'));
+ assert.ok(follow.includes('No powered-equipment disassembly or internal battery replacement'));
+ assert.ok(follow.includes('no guessed button sequences'));
+});
