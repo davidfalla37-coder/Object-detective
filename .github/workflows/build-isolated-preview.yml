@@ -21,6 +21,8 @@ jobs:
         run: bash scripts/verify-identification-reliability.sh
       - name: Verify shared reference family safeguards
         run: node --test scripts/reference-family.test.mjs
+      - name: Verify Free UI and voluntary plan choice
+        run: node --test scripts/android-ui-regression.test.mjs
       - name: Verify additional barcode source evidence
         run: node --test scripts/barcode-fallback.test.mjs scripts/barcode-extras.test.mjs
       - name: Verify deployed preview barcode service without AI usage
@@ -67,6 +69,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
       - name: Restore persistent preview signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -85,7 +88,18 @@ jobs:
           grep -Fq "$PREVIEW_URL" "$FILE"
           ! grep -Fq "${PREVIEW_URL}-preview" "$FILE"
       - name: Build isolated preview APK
-        run: gradle --no-daemon assembleRelease -PtestInstall=true
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon assembleRelease -PtestInstall=true 2>&1 | tee /tmp/od-gradle.log; then
+              exit 0
+            fi
+            if ! grep -Eq 'Received status code 429|Too Many Requests' /tmp/od-gradle.log || [ "$attempt" = 3 ]; then
+              exit 1
+            fi
+            echo "External dependency rate limit; retrying with backoff."
+            sleep "$((attempt * 30))"
+          done
       - name: Sign preview APK with persistent key
         env:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
