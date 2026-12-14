@@ -1,5 +1,6 @@
 import { validGtin } from "./gtin.ts";
 import { catalogueMatch, webMatch } from "./fallback.mjs";
+import { priceRecord, exactImage, recordedPrice } from "./extras.mjs";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
@@ -235,12 +236,27 @@ function firstMatch<T>(requests: Promise<T | null>[]): Promise<T | null> {
   })).catch(() => null);
 }
 
+
+async function lookupExtras(gtin: string, needImage: boolean) {
+  const primary=gtinVariants(gtin).find(code=>code.length===13)||gtin;
+  const pricesUrl=new URL("https://prices.openfoodfacts.org/api/v1/prices");
+  pricesUrl.searchParams.set("product_code",primary);
+  pricesUrl.searchParams.set("size","20");
+  pricesUrl.searchParams.set("order_by","-date");
+  const pricePromise=fetchJson(pricesUrl.toString(),"ObjectDetective/preview price lookup").then(({response,data})=>response?.ok?priceRecord(data,gtin):null);
+  const imagePromise=needImage?fetchJson("https://world.openfoodfacts.org/api/v3/product/"+encodeURIComponent(primary)+"?product_type=all&fields=code,image_front_url","ObjectDetective/preview image lookup").then(({response,data})=>response?.ok?exactImage(data,gtin):null):Promise.resolve(null);
+  const [observed,image]=await Promise.all([pricePromise,imagePromise]);
+  const fallback=recordedPrice(gtin);
+  const price=observed && (!fallback||observed.observedDate>=fallback.observedDate)?observed:fallback;
+  return {code:gtin,price,image};
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST for barcode lookup." }, 405);
 
   try {
-    const body = await req.json().catch(() => null) as { code?: unknown; format?: unknown } | null;
+    const body = await req.json().catch(() => null) as { code?: unknown; format?: unknown; mode?: unknown; needImage?: unknown } | null;
     const rawCode = typeof body?.code === "string" ? body.code.trim() : "";
     const format = typeof body?.format === "string" ? body.format : "";
     if (!rawCode || rawCode.length > 2048) {
@@ -253,6 +269,10 @@ Deno.serve(async (req: Request) => {
     const gtin = upcA || extractGtin(rawCode);
 
     if (gtin && !validGtin(gtin)) return json({found:false,code:gtin,format,message:"Invalid barcode checksum. Please rescan."});
+    if(body?.mode==="extras"){
+      if(!gtin)return json({price:null,image:null});
+      return json(await lookupExtras(gtin,body.needImage===true));
+    }
 
     // ISBN-13 book barcodes use the 978/979 prefixes. ISBN-10 is accepted if a scanner returns it.
     const isbn = gtin && /^97[89]\d{10}$/.test(gtin) ? gtin :

@@ -22,7 +22,7 @@ jobs:
       - name: Verify shared reference family safeguards
         run: node --test scripts/reference-family.test.mjs
       - name: Verify additional barcode source evidence
-        run: node --test scripts/barcode-fallback.test.mjs
+        run: node --test scripts/barcode-fallback.test.mjs scripts/barcode-extras.test.mjs
       - name: Verify deployed preview barcode service without AI usage
         run: |
           python3 - <<'PY'
@@ -45,6 +45,13 @@ jobs:
               assert result.get("found") is True and "Jam Shed Chilli Jam" in result["product"]["name"], result
               assert result.get("code") == code, result
               print(code + ": exact web catalogue reference retrieved")
+          body = json.dumps({"code":"5010134923002","format":"EAN_13","mode":"extras","needImage":False}).encode()
+          req = urllib.request.Request(endpoint,data=body,headers={"Content-Type":"application/json"},method="POST")
+          with urllib.request.urlopen(req,timeout=20) as res:
+              extra = json.load(res)
+          assert extra.get("code") == "5010134923002" and extra.get("price",{}).get("amount",0) > 0, extra
+          assert extra["price"]["observedDate"] and extra["price"]["sourceUrl"], extra
+          print("Dated barcode price retrieved")
           result = lookup("9311220004344","EAN_13")
           assert result.get("found") is False and "checksum" in result.get("message","").lower(), result
           result = lookup("OD-TEST-NONRETAIL","CODE_128")
