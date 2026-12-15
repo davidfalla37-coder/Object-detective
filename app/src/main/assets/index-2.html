@@ -1046,6 +1046,7 @@ function refPublicHttps(value){
 }
 function refOpenverseCandidate(data,item){
   if(item?.mature!==false||item.category!=='photograph'||!item.creator||!item.title)return null;
+  if(!refVariantCompatible(data,item.title))return null;
   const licence=String(item.license||'').toLowerCase(),version=String(item.license_version||'');
   const expected=licence==='cc0'?'https://creativecommons.org/publicdomain/zero/1.0/':licence==='pdm'?'https://creativecommons.org/publicdomain/mark/1.0/':/^(by|by-sa)$/.test(licence)&&/^[1-4]\.0$/.test(version)?'https://creativecommons.org/licenses/'+licence+'/'+version+'/':'';
   if(!expected||String(item.license_url||'').replace(/^http:/,'https:').replace(/\/?$/,'/')!==expected)return null;
@@ -1157,6 +1158,25 @@ function refFamilyCandidate(data,page){
 }
 // A design/type comparison is useful when a model has not been established.
 // Keep it below exact/family results and require the type in the actual title.
+// Reject explicit audience/variant and colour conflicts before ranking references.
+// A title-only search is not a visual similarity measurement.
+function refVariantCompatible(data,title){
+  const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
+  const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
+  if(youth.test(title)&&!youth.test(identity))return false;
+  if(youth.test(identity)&&/\b(?:adult|grown[- ]?up)\b/i.test(title))return false;
+  // Prefer explicit handle/body/casing colour over accessories or bristles.
+  const colourWords=/\b(?:black|white|purple|pink|red|blue|green|yellow|orange|silver|grey|gray|gold|brown|beige|violet)\b/gi;
+  const norm=t=>String(t).toLowerCase().replace(/^grey$/,'gray').replace(/^violet$/,'purple');
+  const colours=t=>[...new Set((String(t).match(colourWords)||[]).map(norm))];
+  const clues=String(data.identifying_clues||'');
+  const body=clues.match(/\b(?:black|white|purple|pink|red|blue|green|yellow|orange|silver|grey|gray|gold|brown|beige|violet)\s+(?:handle|body|casing|housing)\b/gi)||[];
+  const target=colours([data.object,data.variant,data.colour,data.color,...body].filter(Boolean).join(' '));
+  const candidate=colours(title);
+  if(target.length===1&&candidate.length&&!candidate.includes(target[0]))return false;
+  return true;
+}
+
 function refDesignSpec(data){
   if(refIds(data).length||refWords(data.model).length)return null;
   const raw=String(data.object||'');
@@ -1177,7 +1197,7 @@ function refDesignSpec(data){
 }
 function refDesignCandidate(data,page){
   const spec=refDesignSpec(data),title=String(page?.title||'').replace(/^File:/i,'');
-  if(!spec)return null;
+  if(!spec||!refVariantCompatible(data,title))return null;
   if(/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
   const words=refWords(title),brand=refWords(data.brand);
   if(brand.length&&!brand.every(w=>words.includes(w)))return null;
@@ -1185,7 +1205,7 @@ function refDesignCandidate(data,page){
   if(spec.type&&(!spec.type.test(title)||!spec.required.test(title)||spec.extra&&!spec.extra.test(title)))return null;
   const type=spec.extra?[words.includes('bathtub')?'bathtub':'bath',words.includes('tap')?'tap':words.includes('faucet')?'faucet':words.includes('filler')?'filler':words.includes('taps')?'taps':words.includes('faucets')?'faucets':'fillers'].join(' '):spec.object(title);
   const hit=refCandidate({...data,model:'',model_number:'',reported_model_code:'',part_number:'',object:type},page);
-  return hit?{...hit,title:'Similar design — '+title,score:1,designOnly:true}:null;
+  return hit?{...hit,title:title.replace(/\.(?:jpe?g|png|webp)$/i,''),score:1,designOnly:true}:null;
 }
 
 async function searchReferenceCatalogue(data,query){
@@ -1200,7 +1220,7 @@ async function searchReferenceCatalogue(data,query){
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('Reference catalogue unavailable');
     const payload=await response.json();
-    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)).filter(Boolean);
+    return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)).filter(Boolean);
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
@@ -1226,7 +1246,7 @@ async function searchReferenceCatalogue(data,query){
     const verified=await fetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,{signal:AbortSignal.timeout(4000),credentials:'omit',referrerPolicy:'no-referrer'});
     if(!verified.ok)return [];
     const originals=await verified.json();
-    return Object.values(originals?.query?.pages||{}).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
+    return Object.values(originals?.query?.pages||{}).filter(page=>refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
     }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
@@ -1297,7 +1317,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+'. Check model and colour; this is not independent identification.';
+      note.textContent=(payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     referenceImage.onerror=()=>{
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;

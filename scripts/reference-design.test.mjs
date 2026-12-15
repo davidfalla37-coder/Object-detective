@@ -29,3 +29,16 @@ test('candidate stays below family and uses original licence verification',()=>{
  assert.match(h,/refFamilyCandidate\(target,page\)\|\|refDesignCandidate\(target,page\)/);
  assert.match(h,/Similar design comparison \(not exact\)/);
 });
+
+test('device retest: reject Junior and explicitly conflicting colours even when brand and object agree',()=>{
+  assert.equal(r.refDesignCandidate(brush,page('Oral-B Junior Electric Toothbrush - 38247053665')),null);
+  assert.equal(r.refDesignCandidate({...brush,variant:'Black handle'},page('Oral-B purple electric toothbrush')),null);
+  assert.equal(r.refDesignCandidate({...brush,identifying_clues:'Black handle, yellow and white bristles'},page('Oral-B pink electric toothbrush')),null);
+  assert.equal(r.refDesignCandidate({...brush,variant:'Black handle'},page('Oral-B black electric toothbrush'))?.designOnly,true);
+  assert.equal(r.refDesignCandidate({...brush,object:'Oral-B Junior electric toothbrush'},page('Oral-B Junior electric toothbrush'))?.designOnly,true);
+});
+test('all catalogue paths apply the original target variant guard',()=>{
+ assert.match(h,/filter\(p=>refVariantCompatible\(target,p\.title\)\)/);
+ assert.match(h,/filter\(page=>refVariantCompatible\(target,page\.title\)\)/);
+ assert.match(h,/if\(!refVariantCompatible\(data,item\.title\)\)return null/);
+});
