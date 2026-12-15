@@ -17,14 +17,26 @@ if(process.argv.includes('--test')){
  const result=parseRows([sample,sample,{...sample,code:v('AB-124')},{...sample,makerLabel:v('Q123')},{...sample,item:v('https://untrusted.example/Q2')}]);
  assert.equal(result.length,1);assert.deepEqual(result[0].codes,['AB-123','AB-124']);assert.equal(result[0].status,'pending_review');console.log('Import validation passed.');
 }else{
- const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code ?typeLabel WHERE { { SELECT DISTINCT ?item ?maker ?code ?type WHERE { ?item wdt:P13351 ?code ; wdt:P176 ?maker ; wdt:P31 ?type . } ORDER BY ?item ?maker ?code ?type LIMIT 600 OFFSET 300 } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
- const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',query);url.searchParams.set('format','json');
- const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(45000)});
- if(!response.ok)throw Error('Wikidata HTTP '+response.status);
- const body=await response.json();const records=parseRows(body.results.bindings);
+ // Three small, sequential pages with no retry loop. Stop at the first failed request.
+ const merged=new Map();let sourceRows=0;
+ for(const offset of [400,500,600]){
+  const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code ?typeLabel WHERE { { SELECT DISTINCT ?item ?maker ?code ?type WHERE { ?item wdt:P13351 ?code ; wdt:P176 ?maker ; wdt:P31 ?type . } ORDER BY ?item ?maker ?code ?type LIMIT 100 OFFSET '+offset+' } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
+  const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',query);url.searchParams.set('format','json');
+  const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(30000)});
+  if(!response.ok){console.log('Source stopped at offset '+offset+' HTTP '+response.status);break;}
+  const body=await response.json();const bindings=body.results.bindings;sourceRows+=bindings.length;
+  for(const row of parseRows(bindings)){
+   const k=JSON.stringify([row.qid,row.brand,row.name,row.type]);const prior=merged.get(k);
+   if(prior)prior.codes=[...new Set([...prior.codes,...row.codes])];else merged.set(k,row);
+  }
+  console.log('PAGE '+offset+' ROWS='+bindings.length);
+  if(!bindings.length)break;
+  await new Promise(resolve=>setTimeout(resolve,1000));
+ }
+ const records=[...merged.values()];
  if(!records.length)throw Error('No validated candidates returned');
  await fs.writeFile('wikidata-candidates.json',JSON.stringify(records,null,2));
- console.log('SOURCE_ROWS='+body.results.bindings.length+' CANDIDATES='+records.length);
+ console.log('SOURCE_ROWS='+sourceRows+' CANDIDATES='+records.length);
  for(const record of records)console.log('OD_CANDIDATE '+JSON.stringify(record));
 }
 
