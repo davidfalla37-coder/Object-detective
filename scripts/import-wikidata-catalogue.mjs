@@ -18,7 +18,7 @@ if(process.argv.includes('--test')){
  assert.equal(result.length,1);assert.deepEqual(result[0].codes,['AB-123','AB-124']);assert.equal(result[0].status,'pending_review');console.log('Import validation passed.');
 }else{
  // Batch acquisition of existing supported classes; no image copying or paid APIs.
- const classes=[['Q136260412','computer monitor model'],['Q113990168','tablet computer model'],['Q109796918','television model'],['Q19723444','cell phone model']];
+ const classes=[['Q109672300','lens model'],['Q135911675','video game controller model'],['Q109736715','washing machine model']];
  const merged=new Map();let sourceRows=0;
  for(const [qid,type] of classes){
   const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code WHERE { { SELECT DISTINCT ?item ?maker ?code WHERE { ?item wdt:P31 wd:'+qid+'; wdt:P176 ?maker . OPTIONAL { ?item wdt:P13351 ?code } } LIMIT 1500 } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
@@ -29,7 +29,7 @@ if(process.argv.includes('--test')){
   const enriched=[];
   for(const row of bindings){
    const name=clean(row.itemLabel?.value),brand=clean(row.makerLabel?.value);
-   const canonical=({'Samsung Electronics':'Samsung','Sony Group':'Sony','Sony Mobile Communications':'Sony','Apple Inc.':'Apple','HP Inc.':'HP','Hewlett-Packard':'HP','Canon Inc.':'Canon','Nikon Corporation':'Nikon','Panasonic Corporation':'Panasonic','Lenovo Group':'Lenovo','ASUSTeK Computer':'ASUS','Dell Technologies':'Dell','Fujifilm Holdings':'Fujifilm'})[brand]||brand;
+   const canonical=({'Samsung Electronics':'Samsung','Sony Group':'Sony','Sony Mobile Communications':'Sony','Apple Inc.':'Apple','HP Inc.':'HP','Hewlett-Packard':'HP','Canon Inc.':'Canon','Nikon Corporation':'Nikon','Panasonic Corporation':'Panasonic','Lenovo Group':'Lenovo','ASUSTeK Computer':'ASUS','Dell Technologies':'Dell','Fujifilm Holdings':'Fujifilm','Olympus Corporation':'Olympus','Sigma Corporation':'Sigma','Tamron Co., Ltd.':'Tamron','Sony Interactive Entertainment':'Sony','Microsoft Corporation':'Microsoft','Nintendo Co., Ltd.':'Nintendo'})[brand]||brand;
    let code=clean(row.code?.value),origin='model number';
    if(!code&&canonical&&name.toLowerCase().startsWith(canonical.toLowerCase()+' ')){code=name.slice(canonical.length+1).trim();origin='model label';}
    if(!/^[A-Za-z0-9][A-Za-z0-9 ._/-]{3,79}$/.test(code)||!/[A-Za-z]/.test(code)||!/\d/.test(code))continue;
@@ -39,7 +39,7 @@ if(process.argv.includes('--test')){
    const k=JSON.stringify([row.qid,row.brand,row.type]);const previous=merged.get(k);
    const origins=enriched.filter(x=>x.item.value.endsWith('/'+row.qid)&&x.makerLabel.value===row.brand).map(x=>x.origin);
    // Conservative policy for mixed sources.
-   row.codeOrigin=origins.includes('model label')?'model label':'model number';row.catalogueDomain='electronics-bulk-2';
+   row.codeOrigin=origins.includes('model label')?'model label':'model number';row.catalogueDomain='electronics-bulk-3';
    if(previous){previous.codes=[...new Set([...previous.codes,...row.codes])];if(row.codeOrigin==='model label')previous.codeOrigin='model label';}else merged.set(k,row);
   }
   console.log('CLASS '+qid+' ROWS='+bindings.length);await new Promise(resolve=>setTimeout(resolve,1000));
