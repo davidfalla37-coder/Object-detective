@@ -1,4 +1,4 @@
-import { withCatalogue } from "../_shared/product-catalogue.mjs";
+import { withPreviewCatalogue } from "../_shared/product-catalogue.mjs";
 import { hasAccessoryTypeConflict, unresolvedTypeResult } from "./accessory-conflict.mjs";
 import { applyBrandConflictFallback, applySamsungEarbudModelEvidence, applyUniversalEvidenceReconciliation } from "./identity-conflict.ts";
 
@@ -171,8 +171,8 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function investigationResponse(result: InvestigationResult, ocr: unknown = []): Response {
-  return jsonResponse({ ...withCatalogue(result, ocr), engine_revision: "identity-v3" });
+async function investigationResponse(result: InvestigationResult, ocr: unknown = []): Promise<Response> {
+  return jsonResponse({ ...await withPreviewCatalogue(result, ocr), engine_revision: "identity-v3" });
 }
 
 function errorResponse(message: string, status: number, code: string): Response {

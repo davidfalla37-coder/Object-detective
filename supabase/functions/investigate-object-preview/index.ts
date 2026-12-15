@@ -1,4 +1,4 @@
-import { withCatalogue } from "../_shared/product-catalogue.mjs";
+import { withPreviewCatalogue } from "../_shared/product-catalogue.mjs";
 import { applyBrandConflictFallback } from "./identity-conflict.ts";
 
 const corsHeaders = {
@@ -1547,9 +1547,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
     if (verification) {
       const reconciled = reconcileVerification(primaryResult, verification, manufacturerEvidence);
-      return jsonResponse(withCatalogue(applyMachineReadableIdentityEvidence(reconciled, machineEvidenceContext), extractedEvidence));
+      return jsonResponse(await withPreviewCatalogue(applyMachineReadableIdentityEvidence(reconciled, machineEvidenceContext), extractedEvidence));
     }
-    return jsonResponse(withCatalogue(applyMachineReadableIdentityEvidence(conservativeFallback(primaryResult), machineEvidenceContext), extractedEvidence));
+    return jsonResponse(await withPreviewCatalogue(applyMachineReadableIdentityEvidence(conservativeFallback(primaryResult), machineEvidenceContext), extractedEvidence));
   } catch (error) {
     console.error("OBJECT_INVESTIGATION_FAILED");
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
