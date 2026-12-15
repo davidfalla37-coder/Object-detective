@@ -60,3 +60,20 @@ test('power-tool catalogue distinguishes tools and accessories without guessing'
  assert.equal(check('Hammer drill','D25103X'),null);
  assert.match(check('Hammer drill','D25103').basis,/model label/);
 });
+
+test('car model badge leads cannot identify parts, toys, trim, VIN or unrelated products',()=>{
+ const mk=(id,name,code)=>({id,brand:'Honda',name,type:'car model',codes:[code],aliases:[],source:'https://www.wikidata.org/wiki/Q123',checked:'2026-12-15',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0',codeOrigin:'vehicle model label'});
+ const rows=[mk('wd-honda-legend','Honda Legend','Legend'),mk('wd-honda-vigor','Honda Vigor','Vigor')];
+ const car={brand:'Honda',object:'Honda passenger car',category:'Vehicle',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const check=(obj,evidence)=>lookupCatalogue({...car,...obj},evidence,rows);
+ const result=withCatalogue(car,[ocr('Honda Legend')],rows);
+ assert.equal(result.catalogue_match.id,'wd-honda-legend');assert.equal(result.exact_match_status,'not_confirmed');assert.match(result.catalogue_match.basis,/not year, trim, VIN or part fitment/);
+ assert.equal(check({is_vehicle_part:true},[ocr('Honda Legend')]),null);
+ assert.equal(check({object:'Honda Legend car badge'},[ocr('Honda Legend')]),null);
+ assert.equal(check({object:'Honda Legend model car'},[ocr('Honda Legend')]),null);
+ assert.equal(check({object:'Honda power tool',category:'Tools'},[ocr('Honda Legend')]),null);
+ assert.equal(check({},[ocr('Honda Legend Vigor')]),null);
+ assert.equal(check({},[ocr('Honda'),ocr('Legend',1)]),null);
+ assert.equal(check({model:'Vigor'},[ocr('Honda Legend')]),null);
+ assert.equal(check({},[ocr('Honda Legendary')]),null);
+});
