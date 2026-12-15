@@ -7,8 +7,9 @@ function buildCodeIndex(products){const index=new Map();for(const row of product
 const types={"wireless earbuds":/\b(?:earbuds?|buds[23]|earphones?)\b/,"remote control":/\bremote\b/,"game controller":/\b(?:controller|gamepad)\b/,"wristwatch":/\b(?:watch|wristwatch)\b/,"electric toothbrush":/\btoothbrush\b/,"drill":/\bdrill\b/,"bath mixer tap":/\b(?:bath|bathtub)\b.*\b(?:mixer|tap|faucet|filler)\b/};
 Object.assign(types,{"computer mouse":/\b(?:computer mouse|mouse|pointing device)\b/,"computer keyboard":/\bkeyboard\b/,"webcam":/\b(?:webcam|web camera)\b/,"smartphone":/\b(?:smartphone|mobile phone|cell phone|cellphone)\b/,"headphones":/\b(?:headphones|headset)\b/});
 Object.assign(types,{"calculator":/^(?!.*\b(?:watch|wristwatch)\b).*\bcalculator\b/,"printer":/\bprinter\b/,"monitor":/\b(?:computer monitor|monitor|display screen|computer display)\b/,"digital camera":/^(?!.*\b(?:lens|webcam)\b).*\b(?:digital camera|camera|dslr|mirrorless)\b/,"tablet":/\b(?:tablet|tablet computer)\b/,"microphone":/\bmicrophone\b/,"synthesizer":/\b(?:synthesizer|synthesiser|synth)\b/,"camera lens":/\b(?:camera lens|lens)\b/,"laptop":/\b(?:laptop|notebook computer)\b/});
+Object.assign(types,{"circular saw":/\bcircular saw\b/,"reciprocating saw":/\b(?:reciprocating saw|sawzall)\b/,"jigsaw":/\b(?:jigsaw|jig saw)\b/,"mitre saw":/\b(?:mitre|miter|chop) saw\b/,"belt sander":/\bbelt sander\b/,"orbital sander":/\borbital sander\b/,"grinder":/\b(?:angle grinder|grinder|grinding machine)\b/,"impact wrench":/\bimpact wrench\b/,"power screwdriver":/\b(?:electric|cordless|powered|power) screwdriver\b/});
 const external=row=>row.sourcePolicy==="external-ocr-only"||String(row.source||"").startsWith("https://www.wikidata.org/");
-const externalAccessory=v=>/\b(?:case|cover|skin|cable|adapter|adaptor|receiver|stand|mount|keycaps?|mouse\s*(?:pad|mat)|mousepad|screen protector|replacement|parts?|spare|battery)\b/.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);
+const externalAccessory=v=>/\b(?:case|cover|skin|cable|adapter|adaptor|receiver|stand|mount|keycaps?|mouse\s*(?:pad|mat)|mousepad|screen protector|replacement|parts?|spare|battery|blades?|drill bits?|grinding discs?|sanding pads?|socket sets?|attachments?)\b/.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);
 const accessory=/\b(?:replacement|compatible|spare|strap|band|charging case|charger|dock|brush head|cartridge|screen protector|shell|skin|manual|packaging|box|replica|toy)\b/;
 function isAccessory(v){return accessory.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);}
 function conflict(v){return /\b(?:mixed photos|different objects|different items|model conflict|conflicting model|brand conflict|conflicting manufacturer|manufacturer disagreement|brand disagreement)\b/.test(norm(v));}
@@ -43,7 +44,7 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  if(printed.length===1&&named.length&&!named.includes(printed[0]))return null;
  // A catalogue record is a candidate, not proof that this photographed item is genuine or exact.
  let row=null,basis="";
- if(printed.length===1){row=printed[0];basis=external(row)?"same-photo brand and code; Wikidata source lead":"same-photo brand and catalogue code";}
+ if(printed.length===1){row=printed[0];basis=external(row)?(row.codeOrigin==="model label"?"same-photo brand and model label; Wikidata source lead":"same-photo brand and code; Wikidata source lead"):"same-photo brand and catalogue code";}
  else if(["likely","exact"].includes(result.exact_match_status)&&reported&&!external(reported)&&eligible.includes(reported)&&(!observed.length||observed[0]===reported)){row=reported;basis="reported model code (not independently confirmed)";}
  else if(["likely","exact"].includes(result.exact_match_status)&&!known(model)&&named.length===1&&!external(named[0])&&!observed.length){row=named[0];basis="reported model name (not independently confirmed)";}
  else if(!known(model)&&!known(result.model)&&!observed.length){
@@ -55,7 +56,7 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.4"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.5"};
 }
 
 const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org"]);
