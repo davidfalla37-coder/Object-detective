@@ -1,4 +1,4 @@
-import { withCatalogue } from "../_shared/product-catalogue.mjs";
+import { withPreviewCatalogue } from "../_shared/product-catalogue.mjs";
 import { hasConflictingModelIdentifiers, manufacturersConflict } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
 import { resolveFinalIdentity, strictOcrIdentity } from "./identity-engine.mjs";
@@ -928,7 +928,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     result.value_estimate = price.estimate;
     result.value_reasoning = price.reasoning;
     // Identity is decided once. No legacy overrides run after this point.
-    return jsonResponse(withCatalogue(result, body.extractedEvidence));
+    return jsonResponse(await withPreviewCatalogue(result, body.extractedEvidence));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
