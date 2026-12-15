@@ -34,3 +34,16 @@ test('Wikidata source leads require same-photo maker and distinctive printed mod
  assert.equal((await withCatalogueFromStore({...obj,brand:'Other'},[ocr('Logitech M-R0038')],opts)).catalogue_match,null);
  assert.equal((await withCatalogueFromStore(obj,[ocr('Logitech M-R0038')],{...opts,fetcher:async()=>({ok:true,json:async()=>[{record:{...row,sourcePolicy:undefined}}]})})).catalogue_match,null);
 });
+
+test('expanded source categories keep watches, cameras, lenses, and accessories distinct',()=>{
+ const mk=(id,brand,name,type,codes)=>({id,brand,name,type,codes,aliases:[],source:'https://www.wikidata.org/wiki/Q'+id.split('-')[1],checked:'2026-12-15',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'});
+ const products=[mk('wd-1','Casio','Casio fx-991EX','calculator',['fx-991EX']),mk('wd-2','Casio','Casio CA-53W','wristwatch',['CA-53W']),mk('wd-3','Sony','Sony FE 28-60mm','camera lens',['SEL2860']),mk('wd-4','HP','HP LaserJet 1012','printer',['BOISB-0207-00'])];
+ const check=(brand,object,text)=>lookupCatalogue({brand,object,model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'},[ocr(text)],products);
+ assert.equal(check('Casio','Scientific calculator','Casio fx-991EX')?.id,'wd-1');
+ assert.equal(check('Casio','Calculator watch','Casio CA-53W')?.id,'wd-2');
+ assert.equal(check('Casio','Calculator watch','Casio fx-991EX'),null);
+ assert.equal(check('Sony','Camera lens','Sony SEL2860')?.id,'wd-3');
+ assert.equal(check('Sony','Digital camera','Sony SEL2860'),null);
+ assert.equal(check('HP','Laser printer','HP BOISB-0207-00')?.id,'wd-4');
+ assert.equal(check('HP','Printer cartridge','HP BOISB-0207-00'),null);
+});
