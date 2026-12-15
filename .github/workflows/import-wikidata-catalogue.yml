@@ -1,0 +1,23 @@
+name: Import free Wikidata catalogue candidates
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths:
+      - scripts/import-wikidata-catalogue.mjs
+      - .github/workflows/import-wikidata-catalogue.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/import-wikidata-catalogue.mjs --test
+      - run: node scripts/import-wikidata-catalogue.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wikidata-catalogue-review
+          path: wikidata-candidates.json
+          retention-days: 7
