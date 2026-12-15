@@ -77,3 +77,14 @@ test('car model badge leads cannot identify parts, toys, trim, VIN or unrelated 
  assert.equal(check({model:'Vigor'},[ocr('Honda Legend')]),null);
  assert.equal(check({},[ocr('Honda Legendary')]),null);
 });
+
+test('mobile phones and televisions remain distinct from controls and replacement parts',()=>{
+ const mk=(id,brand,type,code)=>({id,brand,name:brand+' '+code,type,codes:[code],aliases:[],source:'https://www.wikidata.org/wiki/Q123',checked:'2026-12-15',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'});
+ const rows=[mk('wd-phone','Nokia','mobile phone','RM-123'),mk('wd-tv','Sony','television','KDL-40X')];
+ const check=(brand,object,mark)=>lookupCatalogue({brand,object,model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'},[ocr(brand+' '+mark)],rows);
+ assert.equal(check('Nokia','Feature phone','RM-123')?.id,'wd-phone');
+ assert.equal(check('Nokia','Mobile phone case','RM-123'),null);
+ assert.equal(check('Sony','Television','KDL-40X')?.id,'wd-tv');
+ assert.equal(check('Sony','TV remote control','KDL-40X'),null);
+ assert.equal(check('Sony','TV replacement screen','KDL-40X'),null);
+});
