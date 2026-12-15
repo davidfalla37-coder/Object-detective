@@ -17,7 +17,7 @@ if(process.argv.includes('--test')){
  const result=parseRows([sample,sample,{...sample,code:v('AB-124')},{...sample,makerLabel:v('Q123')},{...sample,item:v('https://untrusted.example/Q2')}]);
  assert.equal(result.length,1);assert.deepEqual(result[0].codes,['AB-123','AB-124']);assert.equal(result[0].status,'pending_review');console.log('Import validation passed.');
 }else{
- const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code ?typeLabel WHERE { ?item wdt:P13351 ?code ; wdt:P176 ?maker ; wdt:P31 ?type . SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } } LIMIT 300';
+ const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code ?typeLabel WHERE { { SELECT DISTINCT ?item ?maker ?code ?type WHERE { ?item wdt:P13351 ?code ; wdt:P176 ?maker ; wdt:P31 ?type . } ORDER BY ?item ?maker ?code ?type LIMIT 600 OFFSET 300 } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
  const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',query);url.searchParams.set('format','json');
  const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(45000)});
  if(!response.ok)throw Error('Wikidata HTTP '+response.status);
