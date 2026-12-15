@@ -17,24 +17,22 @@ if(process.argv.includes('--test')){
  const result=parseRows([sample,sample,{...sample,code:v('AB-124')},{...sample,makerLabel:v('Q123')},{...sample,item:v('https://untrusted.example/Q2')}]);
  assert.equal(result.length,1);assert.deepEqual(result[0].codes,['AB-123','AB-124']);assert.equal(result[0].status,'pending_review');console.log('Import validation passed.');
 }else{
- // Three small, sequential pages with no retry loop. Stop at the first failed request.
- const merged=new Map();let sourceRows=0;
- for(const offset of [400,500,600]){
-  const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code ?typeLabel WHERE { { SELECT DISTINCT ?item ?maker ?code ?type WHERE { ?item wdt:P13351 ?code ; wdt:P176 ?maker ; wdt:P31 ?type . } ORDER BY ?item ?maker ?code ?type LIMIT 100 OFFSET '+offset+' } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
-  const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',query);url.searchParams.set('format','json');
-  const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(30000)});
-  if(!response.ok){console.log('Source stopped at offset '+offset+' HTTP '+response.status);break;}
-  const body=await response.json();const bindings=body.results.bindings;sourceRows+=bindings.length;
-  for(const row of parseRows(bindings)){
-   const k=JSON.stringify([row.qid,row.brand,row.name,row.type]);const prior=merged.get(k);
-   if(prior)prior.codes=[...new Set([...prior.codes,...row.codes])];else merged.set(k,row);
-  }
-  console.log('PAGE '+offset+' ROWS='+bindings.length);
-  if(!bindings.length)break;
-  await new Promise(resolve=>setTimeout(resolve,1000));
+ // The generic model-number source is exhausted. Query the distinct power-tool catalogue instead.
+ const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?typeLabel WHERE { ?item wdt:P279 wd:Q1327701 ; wdt:P1716 ?maker ; wdt:P31 ?type . SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } } LIMIT 250';
+ const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',query);url.searchParams.set('format','json');
+ const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(45000)});
+ if(!response.ok)throw Error('Wikidata HTTP '+response.status);
+ const body=await response.json();const bindings=body.results.bindings;const sourceRows=bindings.length;
+ const enriched=[];
+ for(const row of bindings){
+  const name=clean(row.itemLabel?.value),brand=clean(row.makerLabel?.value);
+  if(!brand||!name.toLowerCase().startsWith(brand.toLowerCase()+' '))continue;
+  const code=name.slice(brand.length+1).trim();
+  if(!/^[A-Za-z0-9][A-Za-z0-9-]{2,24}$/.test(code)||!/[A-Za-z]/.test(code)||!/\d/.test(code))continue;
+  enriched.push({...row,code:{value:code}});
  }
- const records=[...merged.values()];
- if(!records.length)throw Error('No validated candidates returned');
+ const records=parseRows(enriched).map(row=>({...row,codeOrigin:'model label',catalogueDomain:'power tools'}));
+ if(!records.length)throw Error('No validated power-tool candidates returned');
  await fs.writeFile('wikidata-candidates.json',JSON.stringify(records,null,2));
  console.log('SOURCE_ROWS='+sourceRows+' CANDIDATES='+records.length);
  for(const record of records)console.log('OD_CANDIDATE '+JSON.stringify(record));
