@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
+const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate})',{URL});
+const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
+const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
+const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
+test('short searches and separately labelled design-only results',()=>{
+  assert.equal(r.refDesignSpec(brush).query,'Oral-B electric toothbrush');
+  assert.equal(r.refDesignSpec(tap).query,'waterfall bath mixer tap');
+  assert.equal(r.refDesignCandidate(brush,page('Oral-B electric toothbrush'))?.designOnly,true);
+  assert.equal(r.refDesignCandidate(tap,page('Waterfall bath mixer tap'))?.designOnly,true);
+});
+test('reject other brands, accessories, wrong tap types, and unlicensed sources',()=>{
+  for(const p of [page('Philips electric toothbrush'),page('Oral-B electric toothbrush replacement brush head'),page('Oral-B electric toothbrush','All rights reserved')])assert.equal(r.refDesignCandidate(brush,p),null);
+  for(const p of [page('Waterfall basin mixer tap'),page('Bath mixer tap'),page('Waterfall bath mixer tap cartridge')])assert.equal(r.refDesignCandidate(tap,p),null);
+  assert.equal(r.refDesignCandidate({...brush,model_number:'AB-1234'},page('Oral-B electric toothbrush')),null);
+  assert.equal(r.refDesignSpec({...brush,model:'Pro 3'}),null);
+});
+test('works for other branded categories without changing identification',()=>{
+ const d={brand:'Bosch',object:'Bosch cordless electric drill driver'};
+ assert.equal(r.refDesignCandidate(d,page('Bosch cordless electric drill driver'))?.designOnly,true);
+ assert.equal(r.refDesignCandidate(d,page('Bosch cordless electric drill driver replacement parts')),null);
+});
+test('candidate stays below family and uses original licence verification',()=>{
+ assert.match(h,/refFamilyCandidate\(target,p\).*refDesignCandidate\(target,p\)/);
+ assert.match(h,/refFamilyCandidate\(target,page\)\|\|refDesignCandidate\(target,page\)/);
+ assert.match(h,/Similar design comparison \(not exact\)/);
+});
+
+test('device retest: reject Junior and explicitly conflicting colours even when brand and object agree',()=>{
+  assert.equal(r.refDesignCandidate(brush,page('Oral-B Junior Electric Toothbrush - 38247053665')),null);
+  assert.equal(r.refDesignCandidate({...brush,variant:'Black handle'},page('Oral-B purple electric toothbrush')),null);
+  assert.equal(r.refDesignCandidate({...brush,identifying_clues:'Black handle, yellow and white bristles'},page('Oral-B pink electric toothbrush')),null);
+  assert.equal(r.refDesignCandidate({...brush,variant:'Black handle'},page('Oral-B black electric toothbrush'))?.designOnly,true);
+  assert.equal(r.refDesignCandidate({...brush,object:'Oral-B Junior electric toothbrush'},page('Oral-B Junior electric toothbrush'))?.designOnly,true);
+});
+test('all catalogue paths apply the original target variant guard',()=>{
+ assert.match(h,/filter\(p=>refVariantCompatible\(target,p\.title\)\)/);
+ assert.match(h,/filter\(page=>refVariantCompatible\(target,page\.title\)\)/);
+ assert.match(h,/if\(!refVariantCompatible\(data,item\.title\)\)return null/);
+});

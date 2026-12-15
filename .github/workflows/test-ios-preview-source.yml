@@ -1,0 +1,14 @@
+name: Verify iOS preview web source (no deployment)
+on:
+  push:
+    branches: [ios-preview]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/consolidated-result.test.mjs scripts/reference-design.test.mjs scripts/reference-family.test.mjs
