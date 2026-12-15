@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {PRODUCTS} from '../supabase/functions/_shared/product-catalogue-data.mjs';
-import {lookupCatalogue,withCatalogue,withCatalogueFromStore} from '../supabase/functions/_shared/product-catalogue.mjs';
+import {lookupCatalogue,withCatalogue,withCatalogueFromStore,withIndexedCatalogue,catalogueCodeHashes} from '../supabase/functions/_shared/product-catalogue.mjs';
 const buds={brand:'Samsung',object:'Samsung wireless earbuds with charging case',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
 const ocr=(text,photoIndex=0)=>({text,photoIndex});
 test('catalogue records have unique IDs, sources and rights metadata',()=>{assert.equal(new Set(PRODUCTS.map(x=>x.id)).size,PRODUCTS.length);for(const r of PRODUCTS){assert.match(r.source,/^https:\/\//);assert.equal(r.imageRights,'link-only');assert.ok(r.checked);}});
@@ -87,4 +87,24 @@ test('mobile phones and televisions remain distinct from controls and replacemen
  assert.equal(check('Sony','Television','KDL-40X')?.id,'wd-tv');
  assert.equal(check('Sony','TV remote control','KDL-40X'),null);
  assert.equal(check('Sony','TV replacement screen','KDL-40X'),null);
+});
+
+test('indexed lookup sends only hashed code candidates and preserves evidence gates',async()=>{
+ const row={id:'wd-q28864618',brand:'Samsung',name:'Samsung Galaxy S8',type:'smartphone',codes:['SM-G950F'],aliases:[],source:'https://www.wikidata.org/wiki/Q28864618',checked:'2026-12-15',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'};
+ const obj={brand:'Samsung',object:'Samsung smartphone',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const expected=await catalogueCodeHashes([ocr('SM-G950F')]);
+ assert.ok(expected.length>=1);assert.ok(expected.every(x=>/^[a-f0-9]{64}$/.test(x)));
+ const opts={url:'https://preview.example.invalid',key:'test-key',fetcher:async(url,opts)=>{
+  assert.equal(url.pathname,'/rest/v1/rpc/od_preview_catalogue_find_v2');assert.equal(opts.method,'POST');
+  const body=JSON.parse(opts.body);assert.equal(body.p_brand,'samsung');assert.ok(body.p_hashes.every(x=>/^[a-f0-9]{64}$/.test(x)));
+  assert.ok(!opts.body.includes('SM-G950F'));return {ok:true,json:async()=>[{record:row}]};
+ }};
+ const a=await withIndexedCatalogue(obj,[ocr('Samsung SM-G950F')],opts);
+ assert.equal(a.catalogue_match.id,row.id);assert.equal(a.catalogue_store,'indexed_database');assert.equal(a.exact_match_status,'not_confirmed');
+ assert.equal((await withIndexedCatalogue(obj,[ocr('Samsung'),ocr('SM-G950F',1)],opts)).catalogue_match,null);
+ assert.equal((await withIndexedCatalogue({...obj,object:'Samsung smartphone case'},[ocr('Samsung SM-G950F')],opts)).catalogue_match,null);
+ assert.equal((await withIndexedCatalogue({...obj,model_number:'SM-G950F',exact_match_status:'likely'},[],opts)).catalogue_match,null);
+ const fallback=await withIndexedCatalogue(buds,[ocr('Samsung SM-R630')],{...opts,fetcher:async()=>({ok:false})});assert.equal(fallback.catalogue_match.id,'samsung-buds3-pro');
+ const dense=Array.from({length:100},(_,i)=>'part'+i+'x').join(' ');
+ assert.equal(await catalogueCodeHashes(Array.from({length:15},(_,i)=>ocr(dense.replaceAll('part','p'+i+'part'),i))),null);
 });
