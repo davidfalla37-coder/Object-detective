@@ -27,3 +27,5 @@ if(process.argv.includes('--test')){
  console.log('SOURCE_ROWS='+body.results.bindings.length+' CANDIDATES='+records.length);
  for(const record of records)console.log('OD_CANDIDATE '+JSON.stringify(record));
 }
+
+// Public source acquisition only; candidates are not live catalogue records.
