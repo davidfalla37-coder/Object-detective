@@ -9,6 +9,7 @@ Object.assign(types,{"computer mouse":/\b(?:computer mouse|mouse|pointing device
 Object.assign(types,{"calculator":/^(?!.*\b(?:watch|wristwatch)\b).*\bcalculator\b/,"printer":/\bprinter\b/,"monitor":/\b(?:computer monitor|monitor|display screen|computer display)\b/,"digital camera":/^(?!.*\b(?:lens|webcam)\b).*\b(?:digital camera|camera|dslr|mirrorless)\b/,"tablet":/\b(?:tablet|tablet computer)\b/,"microphone":/\bmicrophone\b/,"synthesizer":/\b(?:synthesizer|synthesiser|synth)\b/,"camera lens":/\b(?:camera lens|lens)\b/,"laptop":/\b(?:laptop|notebook computer)\b/});
 Object.assign(types,{"circular saw":/\bcircular saw\b/,"reciprocating saw":/\b(?:reciprocating saw|sawzall)\b/,"jigsaw":/\b(?:jigsaw|jig saw)\b/,"mitre saw":/\b(?:mitre|miter|chop) saw\b/,"belt sander":/\bbelt sander\b/,"orbital sander":/\borbital sander\b/,"grinder":/\b(?:angle grinder|grinder|grinding machine)\b/,"impact wrench":/\bimpact wrench\b/,"power screwdriver":/\b(?:electric|cordless|powered|power) screwdriver\b/});
 Object.assign(types,{"car model":/\b(?:car|automobile|passenger vehicle|hatchback|saloon|sedan|coupe|convertible|suv|estate car|sports car|mpv)\b/});
+Object.assign(types,{"mobile phone":/\b(?:mobile phone|cell phone|cellphone|smartphone|feature phone|flip phone|button phone)\b/,"television":/^(?!.*\b(?:remote|controller|stand|mount|replacement|screen protector)\b).*\b(?:television|tv set|smart tv|tv)\b/});
 const carBadge=row=>row.type==="car model"&&row.codeOrigin==="vehicle model label";
 const carPart=/\b(?:parts?|accessories|toy|miniature|die cast|diecast|scale model|model car|replica|engine|gearbox|transmission|bumper|wheel|tyre|tire|badge|emblem|key|manual|brochure|poster|photograph|picture|headlamp|headlight|taillight|tail light|grille|door|bonnet|windscreen|windshield|brake|filter|sensor|turbocharger|alternator|battery|mirror|seat cover)\b/;
 const external=row=>row.sourcePolicy==="external-ocr-only"||String(row.source||"").startsWith("https://www.wikidata.org/");
@@ -72,7 +73,7 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.6"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.7"};
 }
 
 const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org"]);
