@@ -298,6 +298,7 @@ main{
     :root[data-theme="light"] .visual-comparison-grid img{background:#f3f7fb}
     @media(max-width:360px){.visual-comparison-grid img{height:115px}}
 
+.od-compact-detail{font-size:12px;font-weight:400;color:var(--muted);margin:5px 0}.od-compact-detail[hidden]{display:none!important}.od-compact-detail p{margin:4px 0;overflow-wrap:anywhere}
 </style>
 <style>
 /* Compact Pro results: preserve all controls, progressively reveal details. */
@@ -1435,7 +1436,7 @@ async function searchReferenceCatalogue(data,query){
   const vehicle=refVehicleFamily(target);
   const provisionalVehicle=target.pro_family_lead==='Renault Mégane Renault Sport'&&/\bcar\b/i.test(target.object)?{...target,brand:'Renault',object:'Renault Mégane Renault Sport',model:'',model_number:'',reported_model_code:'',part_number:''}:null;
   const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target),design=refDesignSpec(target);
-  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',family?.query,design?.query,provisionalVehicle&&'Renault Megane Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
+  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',odLikelyFamilyQuery(target),family?.query,design?.query,provisionalVehicle&&'Renault Megane Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
   const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
@@ -1445,7 +1446,7 @@ async function searchReferenceCatalogue(data,query){
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
-  const publicQuery=design?.query||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  const publicQuery=odLikelyFamilyQuery(target)||design?.query||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
     refOpenverseInFlight=true;
@@ -1500,12 +1501,13 @@ async function loadVisualReference(data,targetContainer){
   source.removeAttribute('href');source.setAttribute('aria-disabled','true');
   credit.textContent='';
   feedback.textContent='A reference photograph is a visual lead, not proof of an exact model. Compare distinctive details before accepting it.';
-  if(selectedFiles[0]){
-    visualUserPhotoUrl=URL.createObjectURL(selectedFiles[0]);
+  const original=odHistoryReference(data,selectedFiles,preview.hasAttribute('src')?preview.src:'');
+  if(original.file){
+    visualUserPhotoUrl=URL.createObjectURL(original.file);
     userImage.src=visualUserPhotoUrl;
     userImage.alt='Your original investigation photograph';
-  }else if(preview.hasAttribute('src')&&preview.src){
-    userImage.src=preview.src;
+  }else if(original.saved){
+    userImage.src=original.saved;
     userImage.alt='Your original investigation photograph';
   }else{
     userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
@@ -1517,7 +1519,7 @@ async function loadVisualReference(data,targetContainer){
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
   if(!query){empty.textContent='No reference available';note.textContent='No clear product name was available to search for a reference photograph.';return;}
-  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||query);search.classList.remove('hidden');
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':odLikelyFamilyQuery(data)||refDesignSpec(data)?.query||query);search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
     let payload=await searchReferenceCatalogue(data,query);
@@ -1691,10 +1693,47 @@ function proPreserveIdentityLead(data){
   }
   return out;
 }
+// Shared display and product-search rules: do not mutate stored identification.
+function odResultSummary(data){
+  const raw=String(data.object||'Unknown').trim();
+  // Remove only redundant trailing feature descriptions, never model qualifiers.
+  const compact=raw.replace(/\s+with detachable round brush head$/i,'').replace(/\brechargeable oscillating(?:[- ]rotating)? electric toothbrush\b/i,'electric toothbrush');
+  return {text:compact,full:raw};
+}
+function odCompactValue(value){
+  const text=String(value||'Unknown').trim();
+  if(/\b(?:unknown|unconfirmed|not available|cannot estimate|insufficient)\b/i.test(text))return {text,full:text};
+  const m=text.match(/^(£\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:–|—|-|to)\s*£?\s*[\d,]+(?:\.\d{1,2})?)?)\s*(?:\(GBP\)|GBP)?(?:\s*[,;].*|\s+approx(?:imate(?:ly)?)?.*|\s*)$/i);
+  return {text:m?m[1]:text,full:text};
+}
+function odApplyCompactResult(data){
+  for(const [id,s] of [['object',odResultSummary(data)],['value_estimate',odCompactValue(data.value_estimate)]]){
+    const el=document.getElementById(id);if(!el)continue;
+    el.textContent=s.text;
+    let details=document.getElementById('od-full-'+id);
+    if(!details){details=document.createElement('details');details.id='od-full-'+id;details.className='od-compact-detail';const label=document.createElement('summary'),body=document.createElement('p');label.textContent=id==='object'?'Full identification':'Estimate details';details.append(label,body);el.after(details);}
+    details.querySelector('p').textContent=s.full;details.hidden=s.text===s.full;details.open=false;
+  }
+}
+function odLikelyFamilyQuery(data){
+  if(!['likely','exact'].includes(data.exact_match_status))return '';
+  const name=String(data.model||'').replace(/\s*\((?:not independently confirmed|likely|unconfirmed)\)\s*/gi,' ').replace(/,\s*likely(?=\))/gi,'').trim();
+  if(!name||/^(?:unknown|unconfirmed|not confirmed)$/i.test(name))return '';
+  const brand=String(data.brand||'').trim();
+  const maker=brand&&!/^unknown$/i.test(brand)&&!name.toLowerCase().includes(brand.toLowerCase())?brand:'';
+  return [maker,name].filter(Boolean).join(' ').slice(0,100);
+}
+function odHistoryReference(data,files,previewSrc){
+  // A reopened investigation must never use another investigation's selected photo.
+  if(data.history_item_id)return {saved:typeof data.history_thumbnail==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(data.history_thumbnail)?data.history_thumbnail:''};
+  return files?.[0]?{file:files[0]}:{saved:previewSrc||''};
+}
+
 function render(data,saveResult=true){
   data=proPreserveIdentityLead(data);
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
+  odApplyCompactResult(data);
   const objectNode=document.getElementById('object');let brandLead=document.getElementById('od-brand-lead');if(!brandLead){brandLead=document.createElement('p');brandLead.id='od-brand-lead';brandLead.className='od-brand-lead';objectNode.after(brandLead)}brandLead.textContent=odReferenceLead(data);brandLead.classList.toggle('hidden',!brandLead.textContent);
   const conditionGrades={new_sealed:{label:'New/sealed',className:'new-sealed'},like_new:{label:'Like new',className:'like-new'},used:{label:'Used',className:'used'},worn_damaged:{label:'Worn/damaged',className:'worn-damaged'},cannot_tell:{label:"Can't tell",className:'cannot-tell'}};
   const conditionGrade=conditionGrades[data.condition_grade]||conditionGrades.cannot_tell;
@@ -1838,7 +1877,8 @@ function buildShopSearchTerms(data){
     const named=refFamilySpec(data);
     if(named)return named.query;
   }
-  const detected=(exactCode?[data.brand,exactCode,data.exact_match_status==="exact"?"":data.model]:[data.brand,data.model,data.object])
+  const likelyName=!exactCode&&odLikelyFamilyQuery(data);
+  const detected=(exactCode?[data.brand,exactCode,data.exact_match_status==="exact"?"":data.model]:likelyName?[likelyName]:[data.brand,data.model,data.object])
     .map(usefulText).filter(Boolean);
   // Preserve explicit technical specifications without adding unrelated prose.
   const evidence=[data.object,data.variant,data.identifying_clues,data.exact_match_evidence].map(usefulText).join(" ");

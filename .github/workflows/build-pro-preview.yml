@@ -21,7 +21,7 @@ jobs:
       - name: Verify commercial and specialist research safeguards
         run: node --test scripts/pro-toolkit-regression.test.mjs
       - name: Verify shared reference family safeguards
-        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs
+        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
