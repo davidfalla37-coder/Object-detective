@@ -1,0 +1,23 @@
+name: Import open automotive part numbers
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths:
+      - scripts/import-open-automotive-parts.mjs
+      - .github/workflows/import-open-automotive-parts.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review-candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/import-open-automotive-parts.mjs --test
+      - run: node scripts/import-open-automotive-parts.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: automotive-cc0-review
+          path: automotive-cc0-review.json
+          retention-days: 7
