@@ -1265,7 +1265,8 @@ function refOpenverseCandidate(data,item){
   const thumb=refOpenverseThumb(item.thumbnail,item.id),source=refPublicHttps(item.foreign_landing_url);
   if(!thumb||!source)return null;
   // Reuse the same title/identity/accessory guard. Do not trust search tags as model evidence.
-  const candidate=refCandidate(data,{title:'File:'+item.title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/reference-validation-placeholder.jpg',extmetadata:{Artist:{value:item.creator},LicenseShortName:{value:licence==='pdm'?'Public domain':licence==='cc0'?'CC0 1.0':'CC '+licence.toUpperCase()+' '+version}}}]});
+  const candidatePage={title:'File:'+item.title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/reference-validation-placeholder.jpg',extmetadata:{Artist:{value:item.creator},LicenseShortName:{value:licence==='pdm'?'Public domain':licence==='cc0'?'CC0 1.0':'CC '+licence.toUpperCase()+' '+version}}}]};
+  const candidate=refCandidate(data,candidatePage)||refFamilyCandidate(data,candidatePage)||refDesignCandidate(data,candidatePage);
   if(!candidate)return null;
   return {...candidate,imageUrl:thumb,originalUrl:'',sourceUrl:source,licenseUrl:expected,title:refClean(item.title),credit:refClean(item.creator)+' — '+licence.toUpperCase()+' '+version+' · Openverse (check original licence)',score:candidate.score-1,openverseId:item.id};
 }
@@ -1374,24 +1375,57 @@ function refProvisionalVehicleCandidate(data,page){
   const hit=refCandidate({...data,object:'Renault Megane'},page);
   return hit?{...hit,familyOnly:true,score:5,title:'Possible Renault Mégane R.S. family — generation and trim not verified — '+title}:null;
 }
+// A design/type comparison is useful when a model has not been established.
+// Keep it below exact/family results and require the type in the actual title.
+function refDesignSpec(data){
+  if(refIds(data).length||refWords(data.model).length)return null;
+  const raw=String(data.object||'');
+  const brand=refWords(data.brand);
+  if(/\btoothbrush\b/i.test(raw)&&/\b(?:electric|rechargeable|oscillating|powered)\b/i.test(raw)&&brand.length){
+    return {query:[data.brand,'electric toothbrush'].join(' '),type:/\btoothbrush(?:es)?\b/i,required:/\b(?:electric|rechargeable|powered|oscillating|pro\s*[123]|vitality|sonic)\b/i,object:()=> 'toothbrush'};
+  }
+  if(/\bbath\b/i.test(raw)&&/\bwaterfall\b/i.test(raw)&&/\b(?:tap|faucet|filler|mixer)\b/i.test(raw)){
+    return {query:[brand.length?data.brand:'','waterfall bath mixer tap'].filter(Boolean).join(' '),type:/\b(?:tap|faucet|filler)\b/i,required:/\bwaterfall\b/i,extra:/\b(?:bath|bathtub)\b/i,object:t=> 'bath '+( /\bbathtub\b/i.test(t)?'': '')};
+  }
+  // General branded design fallback: ignore verbose non-identifying adjectives
+  // but never discard known model codes or a named model.
+  const skip=new Set(['rechargeable','detachable','oscillating','rotating','mounted','handheld','portable','type','style','colour','black','white','round','square','with','twin','double','single','modern','used','metal','plastic','device','equipment','unknown']);
+  const terms=refWords(raw).filter(w=>w.length>=4&&!brand.includes(w)&&!skip.has(w)&&!/\d/.test(w));
+  if(!brand.length||terms.length<2)return null;
+  const keys=terms.slice(0,4);
+  return {query:[data.brand,...keys].join(' '),keys,object:()=>keys.join(' ')};
+}
+function refDesignCandidate(data,page){
+  const spec=refDesignSpec(data),title=String(page?.title||'').replace(/^File:/i,'');
+  if(!spec)return null;
+  if(/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
+  const words=refWords(title),brand=refWords(data.brand);
+  if(brand.length&&!brand.every(w=>words.includes(w)))return null;
+  if(spec.keys&&!spec.keys.every(w=>words.includes(w)||words.includes(w+'s')))return null;
+  if(spec.type&&(!spec.type.test(title)||!spec.required.test(title)||spec.extra&&!spec.extra.test(title)))return null;
+  const type=spec.extra?words.includes('bathtub')?'bathtub': 'bath':spec.object(title);
+  const hit=refCandidate({...data,model:'',model_number:'',reported_model_code:'',part_number:'',object:type},page);
+  return hit?{...hit,title:'Similar design — '+title,score:1,designOnly:true}:null;
+}
+
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const ids=refIds(data),lead=odReferenceLead(data);
   const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
   const vehicle=refVehicleFamily(target);
   const provisionalVehicle=target.pro_family_lead==='Renault Mégane Renault Sport'&&/\bcar\b/i.test(target.object)?{...target,brand:'Renault',object:'Renault Mégane Renault Sport',model:'',model_number:'',reported_model_code:'',part_number:''}:null;
-  const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target);
-  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',family?.query,provisionalVehicle&&'Renault Megane Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
+  const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target),design=refDesignSpec(target);
+  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',family?.query,design?.query,provisionalVehicle&&'Renault Megane Renault Sport',ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
   const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error('Reference catalogue unavailable');
     const payload=await response.json();
-    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refProvisionalVehicleCandidate(provisionalVehicle,p)).filter(Boolean);
+    return Object.values(payload?.query?.pages||{}).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refProvisionalVehicleCandidate(provisionalVehicle,p)||refDesignCandidate(target,p)).filter(Boolean);
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
-  const publicQuery=[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  const publicQuery=design?.query||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
     refOpenverseInFlight=true;
@@ -1413,7 +1447,7 @@ async function searchReferenceCatalogue(data,query){
     const verified=await fetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,{signal:AbortSignal.timeout(4000),credentials:'omit',referrerPolicy:'no-referrer'});
     if(!verified.ok)return [];
     const originals=await verified.json();
-    return Object.values(originals?.query?.pages||{}).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)).filter(Boolean);
+    return Object.values(originals?.query?.pages||{}).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
     }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
@@ -1463,7 +1497,7 @@ async function loadVisualReference(data,targetContainer){
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
   if(!query){empty.textContent='No reference available';note.textContent='No clear product name was available to search for a reference photograph.';return;}
-  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':query);search.classList.remove('hidden');
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||query);search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
     let payload=await searchReferenceCatalogue(data,query);
@@ -1484,7 +1518,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+'. Check model and colour; this is not independent identification.';
+      note.textContent=(payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+'. Check model and colour; this is not independent identification.';
     };
     referenceImage.onerror=()=>{
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
