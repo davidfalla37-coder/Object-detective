@@ -8,6 +8,9 @@ const types={"wireless earbuds":/\b(?:earbuds?|buds[23]|earphones?)\b/,"remote c
 Object.assign(types,{"computer mouse":/\b(?:computer mouse|mouse|pointing device)\b/,"computer keyboard":/\bkeyboard\b/,"webcam":/\b(?:webcam|web camera)\b/,"smartphone":/\b(?:smartphone|mobile phone|cell phone|cellphone)\b/,"headphones":/\b(?:headphones|headset)\b/});
 Object.assign(types,{"calculator":/^(?!.*\b(?:watch|wristwatch)\b).*\bcalculator\b/,"printer":/\bprinter\b/,"monitor":/\b(?:computer monitor|monitor|display screen|computer display)\b/,"digital camera":/^(?!.*\b(?:lens|webcam)\b).*\b(?:digital camera|camera|dslr|mirrorless)\b/,"tablet":/\b(?:tablet|tablet computer)\b/,"microphone":/\bmicrophone\b/,"synthesizer":/\b(?:synthesizer|synthesiser|synth)\b/,"camera lens":/\b(?:camera lens|lens)\b/,"laptop":/\b(?:laptop|notebook computer)\b/});
 Object.assign(types,{"circular saw":/\bcircular saw\b/,"reciprocating saw":/\b(?:reciprocating saw|sawzall)\b/,"jigsaw":/\b(?:jigsaw|jig saw)\b/,"mitre saw":/\b(?:mitre|miter|chop) saw\b/,"belt sander":/\bbelt sander\b/,"orbital sander":/\borbital sander\b/,"grinder":/\b(?:angle grinder|grinder|grinding machine)\b/,"impact wrench":/\bimpact wrench\b/,"power screwdriver":/\b(?:electric|cordless|powered|power) screwdriver\b/});
+Object.assign(types,{"car model":/\b(?:car|automobile|passenger vehicle|hatchback|saloon|sedan|coupe|convertible|suv|estate car|sports car|mpv)\b/});
+const carBadge=row=>row.type==="car model"&&row.codeOrigin==="vehicle model label";
+const carPart=/\b(?:parts?|accessories|toy|miniature|die cast|diecast|scale model|model car|replica|engine|gearbox|transmission|bumper|wheel|tyre|tire|badge|emblem|key|manual|brochure|poster|photograph|picture|headlamp|headlight|taillight|tail light|grille|door|bonnet|windscreen|windshield|brake|filter|sensor|turbocharger|alternator|battery|mirror|seat cover)\b/;
 const external=row=>row.sourcePolicy==="external-ocr-only"||String(row.source||"").startsWith("https://www.wikidata.org/");
 const externalAccessory=v=>/\b(?:case|cover|skin|cable|adapter|adaptor|receiver|stand|mount|keycaps?|mouse\s*(?:pad|mat)|mousepad|screen protector|replacement|parts?|spare|battery|blades?|drill bits?|grinding discs?|sanding pads?|socket sets?|attachments?)\b/.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);
 const accessory=/\b(?:replacement|compatible|spare|strap|band|charging case|charger|dock|brush head|cartridge|screen protector|shell|skin|manual|packaging|box|replica|toy)\b/;
@@ -22,19 +25,32 @@ function plainEvidence(v){
  return !/\b(?:not|no|without|missing|unclear|possibly|maybe|unreadable|compatible|replacement|replica|different|conflict)\b/.test(text);
 }
 export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
- const codeIndex=buildCodeIndex(products);if(!codeIndex)return null;
+ const regularProducts=products.filter(row=>!carBadge(row));
+ const codeIndex=buildCodeIndex(regularProducts);if(!codeIndex)return null;
  if(!result||result.user_correction||result.user_confirmed_result||isAccessory(result.object)||conflict([result.warning,result.exact_match_evidence,result.identifying_clues].join(" ")))return null;
  const brand=result.brand;
  if(!known(brand))return null;
  const context=norm(result.object);
- const eligible=products.filter(row=>norm(row.brand)===norm(brand)&&types[row.type]?.test(context)&&(!external(row)||!externalAccessory(context)));
- if(!eligible.length)return null;
+ const eligible=regularProducts.filter(row=>norm(row.brand)===norm(brand)&&types[row.type]?.test(context)&&(!external(row)||!externalAccessory(context)));
  const byPhoto=new Map();
  for(const e of Array.isArray(rawOcr)?rawOcr:[]){
   if(!Number.isInteger(e?.photoIndex)||e.photoIndex<0||e.photoIndex>14||typeof e.text!=="string")continue;
   byPhoto.set(e.photoIndex,(byPhoto.get(e.photoIndex)||"")+" "+e.text.slice(0,1800));
  }
- const observed=products.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code))));
+ // Vehicle labels are not electronic part numbers and never participate in ordinary product matching.
+ if(types["car model"].test(norm([result.object,result.category].join(" ")))){
+  const vehicleContext=norm([result.object,result.category].join(" "));
+  if(result.is_vehicle_part===true||carPart.test(vehicleContext)||isAccessory(vehicleContext))return null;
+  const possible=products.filter(row=>carBadge(row)&&norm(row.brand)===norm(brand));
+  const matches=possible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>contains(text,row.brand)&&contains(text,code)&&plainEvidence(text))));
+  if(matches.length!==1)return null;
+  const row=matches[0],reportedName=String(result.model||""),reportedNumber=String(result.model_number||"");
+  const agrees=value=>!known(value)||norm(value)===norm(row.name)||row.codes.some(code=>norm(value)===norm(code));
+  if(!agrees(reportedName)||!agrees(reportedNumber))return null;
+  return {id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis:"same-photo manufacturer and model badge; vehicle family only, not year, trim, VIN or part fitment",level:"candidate",imageRights:row.imageRights};
+ }
+ if(!eligible.length)return null;
+ const observed=regularProducts.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code))));
  if(observed.length>1||observed.some(row=>!eligible.includes(row)))return null;
  const printed=eligible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code)&&contains(text,row.brand)&&plainEvidence(text))));
  const model=String(result.model_number||"");
@@ -56,12 +72,12 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.5"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.6"};
 }
 
 const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org"]);
 export function validCatalogueRow(r,brand){
- try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
+ try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&(r.type!=="car model"||(r.codeOrigin==="vehicle model label"&&r.sourcePolicy==="external-ocr-only"&&r.codes.length===1&&norm(r.codes[0]).length>=4))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
 }
 export async function withCatalogueFromStore(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
  const brand=norm(result?.brand);
