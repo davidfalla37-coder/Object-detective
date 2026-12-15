@@ -1385,7 +1385,7 @@ function refDesignSpec(data){
     return {query:[data.brand,'electric toothbrush'].join(' '),type:/\btoothbrush(?:es)?\b/i,required:/\b(?:electric|rechargeable|powered|oscillating|pro\s*[123]|vitality|sonic)\b/i,object:()=> 'toothbrush'};
   }
   if(/\bbath\b/i.test(raw)&&/\bwaterfall\b/i.test(raw)&&/\b(?:tap|faucet|filler|mixer)\b/i.test(raw)){
-    return {query:[brand.length?data.brand:'','waterfall bath mixer tap'].filter(Boolean).join(' '),type:/\b(?:tap|faucet|filler)\b/i,required:/\bwaterfall\b/i,extra:/\b(?:bath|bathtub)\b/i,object:t=> 'bath '+( /\bbathtub\b/i.test(t)?'': '')};
+    return {query:[brand.length?data.brand:'','waterfall bath mixer tap'].filter(Boolean).join(' '),type:/\b(?:tap|faucet|filler)s?\b/i,required:/\bwaterfall\b/i,extra:/\b(?:bath|bathtub)\b/i,object:()=> 'bath tap'};
   }
   // General branded design fallback: ignore verbose non-identifying adjectives
   // but never discard known model codes or a named model.
@@ -1403,7 +1403,7 @@ function refDesignCandidate(data,page){
   if(brand.length&&!brand.every(w=>words.includes(w)))return null;
   if(spec.keys&&!spec.keys.every(w=>words.includes(w)||words.includes(w+'s')))return null;
   if(spec.type&&(!spec.type.test(title)||!spec.required.test(title)||spec.extra&&!spec.extra.test(title)))return null;
-  const type=spec.extra?words.includes('bathtub')?'bathtub': 'bath':spec.object(title);
+  const type=spec.extra?[words.includes('bathtub')?'bathtub':'bath',words.includes('tap')?'tap':words.includes('faucet')?'faucet':words.includes('filler')?'filler':words.includes('taps')?'taps':words.includes('faucets')?'faucets':'fillers'].join(' '):spec.object(title);
   const hit=refCandidate({...data,model:'',model_number:'',reported_model_code:'',part_number:'',object:type},page);
   return hit?{...hit,title:'Similar design — '+title,score:1,designOnly:true}:null;
 }
