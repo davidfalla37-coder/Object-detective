@@ -18,12 +18,12 @@ if(process.argv.includes('--test')){
  assert.equal(result.length,1);assert.deepEqual(result[0].codes,['AB-123','AB-124']);assert.equal(result[0].status,'pending_review');console.log('Import validation passed.');
 }else{
  // Batch acquisition of existing supported classes; no image copying or paid APIs.
- const classes=[['Q20741022','digital camera model'],['Q19723451','smartphone model'],['Q73343954','laptop model']];
+ const classes=[['Q136260412','computer monitor model'],['Q113990168','tablet computer model'],['Q109796918','television model'],['Q19723444','cell phone model']];
  const merged=new Map();let sourceRows=0;
  for(const [qid,type] of classes){
   const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code WHERE { { SELECT DISTINCT ?item ?maker ?code WHERE { ?item wdt:P31 wd:'+qid+'; wdt:P176 ?maker . OPTIONAL { ?item wdt:P13351 ?code } } LIMIT 1500 } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
   const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',query);url.searchParams.set('format','json');
-  const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(30000)});
+  const response=await fetch(url,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/sparql-results+json'},signal:AbortSignal.timeout(20000)});
   if(!response.ok){console.log('SOURCE STOP '+qid+' HTTP '+response.status);break;}
   const body=await response.json();const bindings=body.results.bindings;sourceRows+=bindings.length;
   const enriched=[];
@@ -39,7 +39,7 @@ if(process.argv.includes('--test')){
    const k=JSON.stringify([row.qid,row.brand,row.type]);const previous=merged.get(k);
    const origins=enriched.filter(x=>x.item.value.endsWith('/'+row.qid)&&x.makerLabel.value===row.brand).map(x=>x.origin);
    // Conservative policy for mixed sources.
-   row.codeOrigin=origins.includes('model label')?'model label':'model number';row.catalogueDomain='electronics-bulk';
+   row.codeOrigin=origins.includes('model label')?'model label':'model number';row.catalogueDomain='electronics-bulk-2';
    if(previous){previous.codes=[...new Set([...previous.codes,...row.codes])];if(row.codeOrigin==='model label')previous.codeOrigin='model label';}else merged.set(k,row);
   }
   console.log('CLASS '+qid+' ROWS='+bindings.length);await new Promise(resolve=>setTimeout(resolve,1000));
