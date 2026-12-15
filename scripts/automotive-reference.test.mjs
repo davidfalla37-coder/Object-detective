@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {AUTOMOTIVE_GROUPS,withAutomotiveReference} from '../supabase/functions/_shared/automotive-reference.mjs';
+import {readFileSync} from 'node:fs';
+const source=JSON.parse(readFileSync(new URL('../docs/automotive-identification-reference.json',import.meta.url),'utf8'));
+const base={is_vehicle_part:true,object:'motorcycle oil filter',brand:'Hiflofiltro',manufacturer:'Hiflofiltro',part_number:'HF204',compatible_vehicles:'All motorcycles',exact_match_status:'exact',exact_match_confidence:95};
+const ocr=(text,photoIndex=0)=>({text,photoIndex});
+test('reference includes all 130 unique types and matches source',()=>{assert.deepEqual(AUTOMOTIVE_GROUPS,source.groups);assert.equal(new Set(AUTOMOTIVE_GROUPS.flatMap(g=>g.parts.map(p=>p.name))).size,130);});
+test('non-vehicle result is unchanged',()=>{const x={object:'coffee maker',is_vehicle_part:false};assert.equal(withAutomotiveReference(x,[]),x);});
+test('part type identified without guaranteeing exact fitment',()=>{const r=withAutomotiveReference(base,[ocr('Hiflofiltro HF204')]);assert.equal(r.automotive_reference.type,'oil filter');assert.equal(r.part_number,'HF204');assert.equal(r.compatible_vehicles,'Not confirmed');});
+test('near variants, split evidence, uncertain markings cannot confirm part number',()=>{for(const e of [[],[ocr('Hiflofiltro HF204RC')],[ocr('Hiflofiltro'),ocr('HF204',1)],[ocr('Hiflofiltro HF204 replacement')]]){const r=withAutomotiveReference(base,e);assert.equal(r.part_number,'Unknown');assert.equal(r.exact_match_status,'not_confirmed');assert.equal(r.exact_match_confidence,0);}});
+test('ambiguous part type and brand conflict remain unresolved',()=>{assert.equal(withAutomotiveReference({...base,object:'brake disc or wheel hub bearing'},[]).automotive_reference,null);assert.equal(withAutomotiveReference({...base,manufacturer:'Bosch'},[ocr('Bosch HF204')]).part_number,'Unknown');});
+test('sensor type and safe evidence request',()=>{const r=withAutomotiveReference({...base,object:'ABS wheel speed sensor',part_number:'Unknown'},[]);assert.equal(r.automotive_reference.type,'ABS wheel speed sensor');assert.match(r.next_photo,/connector/);assert.match(r.vehicle_safety,/qualified technician/);});

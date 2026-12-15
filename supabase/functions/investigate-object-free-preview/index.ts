@@ -1,3 +1,4 @@
+import { withAutomotiveReference } from "../_shared/automotive-reference.mjs";
 import { withPreviewCatalogue } from "../_shared/product-catalogue.mjs";
 import { hasConflictingModelIdentifiers, manufacturersConflict } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
@@ -788,7 +789,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "COMPLETENESS CHECK: in completeness_check, state whether visible parts, attachments, accessories, packaging or components appear complete, incomplete or cannot be determined from the supplied views.",
                 "CONFIDENCE BOOSTER: in confidence_booster, state the one action most likely to improve confidence. If confidence is already high and the exact model is directly confirmed, say No further check needed.",
                 "Automatically set is_vehicle_part true only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
-                "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                "For a vehicle part, identify the component type first; distinguish service part number, casting number, serial number and approval markings. Never invent a number or vehicle fitment. Use readable markings and actual visible features; leave unsupported fields unknown.",
                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
               ].join(" "),
@@ -933,7 +934,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     result.value_estimate = price.estimate;
     result.value_reasoning = price.reasoning;
     // Identity is decided once. No legacy overrides run after this point.
-    return jsonResponse(await withPreviewCatalogue(result, body.extractedEvidence));
+    return jsonResponse(await withPreviewCatalogue(withAutomotiveReference(result, body.extractedEvidence), body.extractedEvidence));
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");

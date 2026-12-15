@@ -108,3 +108,22 @@ test('indexed lookup sends only hashed code candidates and preserves evidence ga
  const dense=Array.from({length:100},(_,i)=>'part'+i+'x').join(' ');
  assert.equal(await catalogueCodeHashes(Array.from({length:15},(_,i)=>ocr(dense.replaceAll('part','p'+i+'part'),i))),null);
 });
+
+const filterRow={id:'mann-filter-wk69',brand:'MANN-FILTER',name:'WK 69 vehicle fuel filter',type:'vehicle fuel filter',codes:['WK 69'],aliases:['WK 69'],source:'https://www.mann-filter.com/uk-en/catalogue/',checked:'2026-12-15',imageRights:'link-only'};
+const sensorRow={id:'omron-e2e2-x2y1',brand:'Omron',name:'E2E2-X2Y1 2M',type:'inductive proximity sensor',codes:['E2E2-X2Y1 2M'],aliases:[],source:'https://www.ia.omron.com/products/family/451/lineup.html',checked:'2026-12-15',imageRights:'link-only'};
+test('automotive codes require same-photo brand and code; never assert fitment',async()=>{
+ const result={brand:'MANN-FILTER',object:'vehicle fuel filter',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const opts={url:'https://preview.example.invalid',key:'test',fetcher:async url=>{assert.equal(url.searchParams.get('brand_key'),'eq.mann-filter');return {ok:true,json:async()=>[{record:filterRow}]};}};
+ const matched=await withCatalogueFromStore(result,[ocr('MANN-FILTER WK 69')],opts);
+ assert.equal(matched.catalogue_store,'database');assert.equal(matched.catalogue_match.id,filterRow.id);assert.equal(matched.catalogue_match.level,'candidate');assert.equal(matched.exact_match_status,'not_confirmed');
+ assert.equal(lookupCatalogue({...result,model_number:'WK 69',exact_match_status:'likely'},[],[filterRow]),null);
+ assert.equal(lookupCatalogue(result,[ocr('MANN-FILTER'),ocr('WK 69',1)],[filterRow]),null);
+ assert.equal(lookupCatalogue(result,[ocr('MANN-FILTER WK 690')],[filterRow]),null);
+ assert.equal(lookupCatalogue({...result,object:'vehicle air filter'},[ocr('MANN-FILTER WK 69')],[filterRow]),null);
+});
+test('industrial sensor evidence and CC0-only external data',()=>{
+ const result={brand:'Omron',object:'inductive proximity sensor',model:'Unknown',model_number:'Unknown'};
+ assert.equal(lookupCatalogue(result,[ocr('Omron E2E2-X2Y1 2M')],[sensorRow]).id,sensorRow.id);
+ const ext={...PRODUCTS.find(x=>x.id==='samsung-buds3-pro'),source:'https://www.wikidata.org/wiki/Q123',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'};
+ assert.equal(lookupCatalogue({...buds,model_number:'SM-R630',exact_match_status:'likely'},[],[ext]),null);
+});

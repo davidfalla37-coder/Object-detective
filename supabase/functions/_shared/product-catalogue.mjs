@@ -10,6 +10,22 @@ Object.assign(types,{"calculator":/^(?!.*\b(?:watch|wristwatch)\b).*\bcalculator
 Object.assign(types,{"circular saw":/\bcircular saw\b/,"reciprocating saw":/\b(?:reciprocating saw|sawzall)\b/,"jigsaw":/\b(?:jigsaw|jig saw)\b/,"mitre saw":/\b(?:mitre|miter|chop) saw\b/,"belt sander":/\bbelt sander\b/,"orbital sander":/\borbital sander\b/,"grinder":/\b(?:angle grinder|grinder|grinding machine)\b/,"impact wrench":/\bimpact wrench\b/,"power screwdriver":/\b(?:electric|cordless|powered|power) screwdriver\b/});
 Object.assign(types,{"car model":/\b(?:car|automobile|passenger vehicle|hatchback|saloon|sedan|coupe|convertible|suv|estate car|sports car|mpv)\b/});
 Object.assign(types,{"mobile phone":/\b(?:mobile phone|cell phone|cellphone|smartphone|feature phone|flip phone|button phone)\b/,"television":/^(?!.*\b(?:remote|controller|stand|mount|replacement|screen protector)\b).*\b(?:television|tv set|smart tv|tv)\b/});
+Object.assign(types,{
+ "ball bearing":/\b(?:ball bearing|deep groove bearing)\b/,
+ "circulation pump":/\b(?:circulation|circulating|circulator)\s*pump\b|\bcirculator\b/,
+ "dishwasher":/\bdishwasher\b/,
+ "electrical contactor":/\bcontactor\b/,
+ "inductive proximity sensor":/\b(?:proximity sensor|inductive sensor|proximity switch)\b/,
+ "industrial electric motor":/\b(?:electric motor|industrial motor|induction motor|ac motor)\b/,
+ "motor circuit breaker":/\b(?:motor circuit breaker|motor protection circuit breaker|manual motor starter)\b/,
+ "motorcycle oil filter":/\b(?:motorcycle|motorbike|bike|scooter)\b.*\boil filter\b|\boil filter\b.*\b(?:motorcycle|motorbike|bike|scooter)\b/,
+ "vehicle air filter":/\bair filter\b/,
+ "vehicle fuel filter":/\bfuel filter\b/,
+ "vehicle oil filter":/\boil filter\b/,
+ "vehicle wiper blade":/\bwiper blades?\b/,
+ "washing machine":/\bwashing machine\b/
+});
+const requiresPrinted=row=>/^(vehicle |motorcycle |industrial |ball bearing$|circulation pump$|inductive proximity sensor$|electrical contactor$|motor circuit breaker$)/.test(row.type);
 const carBadge=row=>row.type==="car model"&&row.codeOrigin==="vehicle model label";
 const carPart=/\b(?:parts?|accessories|toy|miniature|die cast|diecast|scale model|model car|replica|engine|gearbox|transmission|bumper|wheel|tyre|tire|badge|emblem|key|manual|brochure|poster|photograph|picture|headlamp|headlight|taillight|tail light|grille|door|bonnet|windscreen|windshield|brake|filter|sensor|turbocharger|alternator|battery|mirror|seat cover)\b/;
 const external=row=>row.sourcePolicy==="external-ocr-only"||String(row.source||"").startsWith("https://www.wikidata.org/");
@@ -69,14 +85,15 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
    const visual=eligible.filter(x=>!external(x)&&x.features?.length&&x.features.every(group=>group.some(f=>contains(clues,f)))&&plainEvidence(clues)&&!/\b(?:junior|kids|children|child|io)\b/.test(norm(clues)));
    if(visual.length===1){row=visual[0];basis="reported design features (family lead only)";}
  }
+ if(row&&requiresPrinted(row)&&printed.length!==1)return null;
  return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights}:null;
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.8"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.9"};
 }
 
-const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org"]);
+const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org","www.ia.omron.com","www.bosch-home.co.uk","av.jpn.support.panasonic.com","www.bosch-professional.com","www.lg.com","www.skf.com","www.philips.co.uk","www.hiflofiltro.com","www.abb.com","www.se.com","ap-ecat.boschaftermarket.com","www.mann-filter.com","wilo.com"]);
 export function validCatalogueRow(r,brand){
  try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&(r.type!=="car model"||(r.codeOrigin==="vehicle model label"&&r.sourcePolicy==="external-ocr-only"&&r.codes.length===1&&norm(r.codes[0]).length>=4))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
 }
@@ -87,7 +104,7 @@ export async function withCatalogueFromStore(result,ocr,{url,key,fetcher=globalT
  try{
   const endpoint=new URL("/rest/v1/od_preview_catalogue_v1",url);
   if(endpoint.protocol!=="https:")return withCatalogue(result,ocr);
-  endpoint.searchParams.set("select","record");endpoint.searchParams.set("brand_key","eq."+brand);endpoint.searchParams.set("limit","251");
+  endpoint.searchParams.set("select","record");endpoint.searchParams.set("brand_key","eq."+(brand==="mann filter"?"mann-filter":brand));endpoint.searchParams.set("limit","251");
   const res=await fetcher(endpoint,{headers:{apikey:key,Authorization:"Bearer "+key},signal:controller.signal});
   if(!res.ok)return withCatalogue(result,ocr);
   const rows=await res.json();
@@ -126,7 +143,7 @@ export async function withIndexedCatalogue(result,ocr,{url,key,fetcher=globalThi
  let hashes;
  try{hashes=await catalogueCodeHashes(ocr);}catch{return withCatalogueFromStore(result,ocr,{url,key,fetcher});}
  // Preserve the bounded brand lookup for unusually dense OCR rather than truncate evidence.
- if(hashes===null)return withCatalogueFromStore(result,ocr,{url,key,fetcher});
+ if(hashes===null||brand==="mann filter")return withCatalogueFromStore(result,ocr,{url,key,fetcher});
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),800);
  try{
   const endpoint=new URL("/rest/v1/rpc/od_preview_catalogue_find_v2",url);
