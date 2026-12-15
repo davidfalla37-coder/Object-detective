@@ -73,7 +73,7 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.7"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.8"};
 }
 
 const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org"]);
@@ -98,6 +98,51 @@ export async function withCatalogueFromStore(result,ocr,{url,key,fetcher=globalT
  }catch{return withCatalogue(result,ocr);}
  finally{clearTimeout(timer);}
 }
+// Only normalized, hashed code candidates leave the edge process; no photos or raw OCR are sent to the lookup.
+export async function catalogueCodeHashes(ocr){
+ const byPhoto=new Map();
+ for(const e of Array.isArray(ocr)?ocr:[]){
+  if(!Number.isInteger(e?.photoIndex)||e.photoIndex<0||e.photoIndex>14||typeof e.text!=="string")continue;
+  byPhoto.set(e.photoIndex,(byPhoto.get(e.photoIndex)||"")+" "+e.text.slice(0,1800));
+ }
+ const keys=new Set();
+ for(const text of byPhoto.values()){
+  const words=norm(text).split(" ").filter(Boolean);
+  for(let i=0;i<words.length;i++){
+   let k="";
+   for(let j=i;j<Math.min(words.length,i+8);j++){
+    k+=words[j];if(k.length>80)break;
+    if(k.length>=4&&/[a-z]/.test(k)&&/\d/.test(k))keys.add(k);
+    if(keys.size>1024)return null;
+   }
+  }
+ }
+ const encoder=new TextEncoder();
+ return Promise.all([...keys].map(async k=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(k))),b=>b.toString(16).padStart(2,"0")).join("")));
+}
+export async function withIndexedCatalogue(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
+ const brand=norm(result?.brand);
+ if(!known(brand)||brand.length>100||!url||!key)return withCatalogue(result,ocr);
+ let hashes;
+ try{hashes=await catalogueCodeHashes(ocr);}catch{return withCatalogueFromStore(result,ocr,{url,key,fetcher});}
+ // Preserve the bounded brand lookup for unusually dense OCR rather than truncate evidence.
+ if(hashes===null)return withCatalogueFromStore(result,ocr,{url,key,fetcher});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),800);
+ try{
+  const endpoint=new URL("/rest/v1/rpc/od_preview_catalogue_find_v2",url);
+  if(endpoint.protocol!=="https:")return withCatalogue(result,ocr);
+  const res=await fetcher(endpoint,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_brand:brand,p_hashes:hashes}),signal:controller.signal});
+  if(!res.ok)return withCatalogue(result,ocr);
+  const rows=await res.json();
+  if(!Array.isArray(rows)||rows.length>250||!rows.every(x=>validCatalogueRow(x.record,brand)))return withCatalogue(result,ocr);
+  const records=rows.map(x=>x.record);
+  const ids=new Set(records.map(r=>r.id));
+  // Keep the original curated fallback for records absent from a sparse response, plus competing seed brands.
+  const products=[...PRODUCTS.filter(x=>!ids.has(x.id)),...records];
+  return {...withCatalogue(result,ocr,products),catalogue_store:"indexed_database"};
+ }catch{return withCatalogue(result,ocr);}
+ finally{clearTimeout(timer);}
+}
 export function withPreviewCatalogue(result,ocr){
- return withCatalogueFromStore(result,ocr,{url:Deno.env.get("SUPABASE_URL"),key:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")});
+ return withIndexedCatalogue(result,ocr,{url:Deno.env.get("SUPABASE_URL"),key:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")});
 }
