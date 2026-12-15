@@ -1,3 +1,4 @@
+import { withCatalogue } from "../_shared/product-catalogue.mjs";
 import { hasAccessoryTypeConflict, unresolvedTypeResult } from "./accessory-conflict.mjs";
 import { applyBrandConflictFallback, applySamsungEarbudModelEvidence, applyUniversalEvidenceReconciliation } from "./identity-conflict.ts";
 
@@ -170,8 +171,8 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function investigationResponse(result: InvestigationResult): Response {
-  return jsonResponse({ ...result, engine_revision: "identity-v3" });
+function investigationResponse(result: InvestigationResult, ocr: unknown = []): Response {
+  return jsonResponse({ ...withCatalogue(result, ocr), engine_revision: "identity-v3" });
 }
 
 function errorResponse(message: string, status: number, code: string): Response {
@@ -1544,9 +1545,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
     if (verification) {
       const reconciled = reconcileVerification(primaryResult, verification, manufacturerEvidence);
-      return investigationResponse(refineSpecificPowerToolType(applyUniversalEvidenceReconciliation(applySamsungEarbudModelEvidence(applyMachineReadableIdentityEvidence(reconciled, machineEvidenceContext), machineEvidenceContext), primaryResult, verification, machineEvidenceContext)));
+      return investigationResponse(refineSpecificPowerToolType(applyUniversalEvidenceReconciliation(applySamsungEarbudModelEvidence(applyMachineReadableIdentityEvidence(reconciled, machineEvidenceContext), machineEvidenceContext), primaryResult, verification, machineEvidenceContext)), extractedEvidence);
     }
-    return investigationResponse(refineSpecificPowerToolType(applyUniversalEvidenceReconciliation(applySamsungEarbudModelEvidence(applyMachineReadableIdentityEvidence(conservativeFallback(primaryResult), machineEvidenceContext), machineEvidenceContext), primaryResult, null, machineEvidenceContext)));
+    return investigationResponse(refineSpecificPowerToolType(applyUniversalEvidenceReconciliation(applySamsungEarbudModelEvidence(applyMachineReadableIdentityEvidence(conservativeFallback(primaryResult), machineEvidenceContext), machineEvidenceContext), primaryResult, null, machineEvidenceContext)), extractedEvidence);
   } catch (error) {
     console.error("OBJECT_INVESTIGATION_FAILED");
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
