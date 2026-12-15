@@ -11,4 +11,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test scripts/consolidated-result.test.mjs scripts/reference-design.test.mjs scripts/reference-family.test.mjs
+      - run: node --test scripts/consolidated-result.test.mjs scripts/product-catalogue.test.mjs scripts/reference-design.test.mjs scripts/reference-family.test.mjs
