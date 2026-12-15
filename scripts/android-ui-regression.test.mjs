@@ -8,7 +8,7 @@ function between(start,end){
   assert.ok(a>=0&&b>a,'Missing bundled UI function: '+start);
   return html.slice(a,b);
 }
-const ref=vm.runInNewContext(between('function refWords(', '// Curated catalogue data is reference-only:')+'\n({refWords,refHasId,refVehicleFamily,refVehicleFamilyMatch,refCandidate,refOpenverseCandidate,refManufacturerPage,refCommonsTitle,refRetryDelay})',{URL});
+const ref=vm.runInNewContext(between('function refWords(', 'async function searchReferenceCatalogue(')+'\n({refWords,refHasId,refVehicleFamily,refVehicleFamilyMatch,refCandidate,refOpenverseCandidate,refManufacturerPage,refCommonsTitle,refRetryDelay})',{URL});
 const normalize=vm.runInNewContext(between('function normalizeManualBarcode(', '  function prepareBarcodeSearch(')+'\nnormalizeManualBarcode');
 const car={brand:'Renault',object:'Renault Mégane III R.S.',model:'RS265'};
 function page(title,desc='',cats='',overrides={}){
