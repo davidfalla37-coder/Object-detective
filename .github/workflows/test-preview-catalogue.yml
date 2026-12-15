@@ -5,6 +5,10 @@ on:
     paths:
       - 'supabase/functions/_shared/product-catalogue*'
       - 'scripts/product-catalogue.test.mjs'
+      - 'scripts/automotive-reference.test.mjs'
+      - 'supabase/functions/_shared/automotive-reference.mjs'
+      - 'supabase/functions/investigate-object*preview/**'
+      - 'docs/automotive-identification-reference.json'
       - '.github/workflows/test-preview-catalogue.yml'
 permissions:
   contents: read
@@ -16,4 +20,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test scripts/product-catalogue.test.mjs
+      - run: node --test scripts/product-catalogue.test.mjs scripts/automotive-reference.test.mjs
