@@ -1,3 +1,4 @@
+import { withCatalogue } from "../_shared/product-catalogue.mjs";
 import { guardDirectResult } from "./direct-output-guard.mjs";
 import { hasConflictingModelIdentifiers, manufacturersConflict } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
@@ -919,7 +920,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
     const result = guardDirectResult(normalized, confirmedOcr);
     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
-    return jsonResponse({ ...result, engine_revision: "identity-v3" });
+    return jsonResponse({ ...withCatalogue(result, body.extractedEvidence), engine_revision: "identity-v3" });
 
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);

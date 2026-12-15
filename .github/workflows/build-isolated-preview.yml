@@ -20,7 +20,7 @@ jobs:
       - name: Verify identification reliability safeguards
         run: bash scripts/verify-identification-reliability.sh
       - name: Verify shared reference family safeguards
-        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs
+        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs scripts/product-catalogue.test.mjs
       - name: Verify Free UI and voluntary plan choice
         run: node --test scripts/android-ui-regression.test.mjs
       - name: Verify additional barcode source evidence

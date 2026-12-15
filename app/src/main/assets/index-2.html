@@ -1400,7 +1400,23 @@ function odApplyCompactResult(data){
     details.querySelector('p').textContent=s.full;details.hidden=s.text===s.full;details.open=false;
   }
 }
+function odCatalogueCandidate(data){
+ const c=data.catalogue_match;
+ if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
+ try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk'].includes(u.hostname))return null;}catch{return null;}
+ return c;
+}
+function odShowCatalogueCandidate(data){
+ const anchor=document.getElementById('object');if(!anchor)return;
+ let el=document.getElementById('od-catalogue-candidate');
+ if(!el){el=document.createElement('p');el.id='od-catalogue-candidate';el.className='explain';anchor.after(el);}
+ el.replaceChildren();const c=odCatalogueCandidate(data);el.hidden=!c;if(!c)return;
+ const a=document.createElement('a');a.href=c.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent='View catalogue source';
+ el.append(document.createTextNode('Catalogue candidate: '+c.brand+' '+c.name+' — '+c.basis+'. '),a);
+}
+
 function odLikelyFamilyQuery(data){
+  const candidate=odCatalogueCandidate(data);if(candidate)return [candidate.brand,candidate.name,candidate.type].join(' ').slice(0,100);
   if(!['likely','exact'].includes(data.exact_match_status))return '';
   const name=String(data.model||'').replace(/\s*\((?:not independently confirmed|likely|unconfirmed)\)\s*/gi,' ').replace(/,\s*likely(?=\))/gi,'').trim();
   if(!name||/^(?:unknown|unconfirmed|not confirmed)$/i.test(name))return '';
@@ -1418,6 +1434,7 @@ function render(data,saveResult=true){
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
   odApplyCompactResult(data);
+  odShowCatalogueCandidate(data);
   const objectNode=document.getElementById('object');let brandLead=document.getElementById('od-brand-lead');if(!brandLead){brandLead=document.createElement('p');brandLead.id='od-brand-lead';brandLead.className='od-brand-lead';objectNode.after(brandLead)}brandLead.textContent=odReferenceLead(data);brandLead.classList.toggle('hidden',!brandLead.textContent);
   document.getElementById('condition').textContent=String(data.condition||'Unknown').split(' — Visible evidence: ')[0];
   const conditionGrades={new_sealed:{label:'New/sealed',className:'new-sealed'},like_new:{label:'Like new',className:'like-new'},used:{label:'Used',className:'used'},worn_damaged:{label:'Worn/damaged',className:'worn-damaged'},cannot_tell:{label:"Can't tell",className:'cannot-tell'}};
