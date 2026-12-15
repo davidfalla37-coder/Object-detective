@@ -47,3 +47,16 @@ test('expanded source categories keep watches, cameras, lenses, and accessories 
  assert.equal(check('HP','Laser printer','HP BOISB-0207-00')?.id,'wd-4');
  assert.equal(check('HP','Printer cartridge','HP BOISB-0207-00'),null);
 });
+
+test('power-tool catalogue distinguishes tools and accessories without guessing',()=>{
+ const mk=(id,name,type,code)=>({id,brand:'DeWalt',name,type,codes:[code],aliases:[],source:'https://www.wikidata.org/wiki/Q23775542',checked:'2026-12-15',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0',codeOrigin:'model label'});
+ const rows=[mk('wd-drill','DeWalt D25103','drill','D25103'),mk('wd-jig','DeWalt DW318','jigsaw','DW318')];
+ const check=(object,mark)=>lookupCatalogue({brand:'DeWalt',object,model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'},[ocr('DeWalt '+mark)],rows);
+ assert.equal(check('Hammer drill','D25103')?.id,'wd-drill');
+ assert.equal(check('Jigsaw','DW318')?.id,'wd-jig');
+ assert.equal(check('Circular saw','DW318'),null);
+ assert.equal(check('Jigsaw blade','DW318'),null);
+ assert.equal(check('Drill bits','D25103'),null);
+ assert.equal(check('Hammer drill','D25103X'),null);
+ assert.match(check('Hammer drill','D25103').basis,/model label/);
+});
