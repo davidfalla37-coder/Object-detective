@@ -22,3 +22,15 @@ test('database records can be updated independently; failures fall back to seed'
  const a=await withCatalogueFromStore(buds,[ocr('Samsung SM-R630')],options);assert.equal(a.catalogue_store,'database');assert.equal(a.catalogue_match.name,row.name);
  const b=await withCatalogueFromStore(buds,[ocr('Samsung SM-R630')],{...options,fetcher:async()=>({ok:false})});assert.equal(b.catalogue_match.id,'samsung-buds3-pro');
 });
+
+test('Wikidata source leads require same-photo maker and distinctive printed model code, not AI guesses',async()=>{
+ const row={id:'wd-q135904307',brand:'Logitech',name:'Logitech M185',type:'computer mouse',codes:['M-R0038'],aliases:[],source:'https://www.wikidata.org/wiki/Q135904307',checked:'2026-12-15',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'};
+ const obj={brand:'Logitech',object:'Logitech wireless computer mouse',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const opts={url:'https://preview.example.invalid',key:'test-key',fetcher:async()=>({ok:true,json:async()=>[{record:row}]})};
+ assert.equal((await withCatalogueFromStore(obj,[ocr('Logitech M-R0038')],opts)).catalogue_match.id,row.id);
+ assert.equal((await withCatalogueFromStore({...obj,model_number:'M-R0038',exact_match_status:'likely'},[],opts)).catalogue_match,null);
+ assert.equal((await withCatalogueFromStore(obj,[ocr('Logitech'),ocr('M-R0038',1)],opts)).catalogue_match,null);
+ assert.equal((await withCatalogueFromStore({...obj,object:'Logitech computer mouse pad'},[ocr('Logitech M-R0038')],opts)).catalogue_match,null);
+ assert.equal((await withCatalogueFromStore({...obj,brand:'Other'},[ocr('Logitech M-R0038')],opts)).catalogue_match,null);
+ assert.equal((await withCatalogueFromStore(obj,[ocr('Logitech M-R0038')],{...opts,fetcher:async()=>({ok:true,json:async()=>[{record:{...row,sourcePolicy:undefined}}]})})).catalogue_match,null);
+});

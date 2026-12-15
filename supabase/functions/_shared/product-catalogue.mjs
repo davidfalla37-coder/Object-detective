@@ -5,6 +5,9 @@ const known=v=>!!norm(v)&&! /^(unknown|not confirmed|unconfirmed|none)( |$)/.tes
 const codeKey=v=>norm(v).replace(/ /g,"");
 function buildCodeIndex(products){const index=new Map();for(const row of products)for(const code of row.codes){const key=codeKey(code);if(index.has(key))return null;index.set(key,row);}return index;}
 const types={"wireless earbuds":/\b(?:earbuds?|buds[23]|earphones?)\b/,"remote control":/\bremote\b/,"game controller":/\b(?:controller|gamepad)\b/,"wristwatch":/\b(?:watch|wristwatch)\b/,"electric toothbrush":/\btoothbrush\b/,"drill":/\bdrill\b/,"bath mixer tap":/\b(?:bath|bathtub)\b.*\b(?:mixer|tap|faucet|filler)\b/};
+Object.assign(types,{"computer mouse":/\b(?:computer mouse|mouse|pointing device)\b/,"computer keyboard":/\bkeyboard\b/,"webcam":/\b(?:webcam|web camera)\b/,"smartphone":/\b(?:smartphone|mobile phone|cell phone|cellphone)\b/,"headphones":/\b(?:headphones|headset)\b/});
+const external=row=>row.sourcePolicy==="external-ocr-only"||String(row.source||"").startsWith("https://www.wikidata.org/");
+const externalAccessory=v=>/\b(?:case|cover|skin|cable|adapter|adaptor|receiver|stand|mount|keycaps?|mouse\s*(?:pad|mat)|mousepad|screen protector|replacement|parts?|spare|battery)\b/.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);
 const accessory=/\b(?:replacement|compatible|spare|strap|band|charging case|charger|dock|brush head|cartridge|screen protector|shell|skin|manual|packaging|box|replica|toy)\b/;
 function isAccessory(v){return accessory.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);}
 function conflict(v){return /\b(?:mixed photos|different objects|different items|model conflict|conflicting model|brand conflict|conflicting manufacturer|manufacturer disagreement|brand disagreement)\b/.test(norm(v));}
@@ -22,7 +25,7 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  const brand=result.brand;
  if(!known(brand))return null;
  const context=norm(result.object);
- const eligible=products.filter(row=>norm(row.brand)===norm(brand)&&types[row.type]?.test(context));
+ const eligible=products.filter(row=>norm(row.brand)===norm(brand)&&types[row.type]?.test(context)&&(!external(row)||!externalAccessory(context)));
  if(!eligible.length)return null;
  const byPhoto=new Map();
  for(const e of Array.isArray(rawOcr)?rawOcr:[]){
@@ -39,24 +42,24 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  if(printed.length===1&&named.length&&!named.includes(printed[0]))return null;
  // A catalogue record is a candidate, not proof that this photographed item is genuine or exact.
  let row=null,basis="";
- if(printed.length===1){row=printed[0];basis="same-photo brand and catalogue code";}
- else if(["likely","exact"].includes(result.exact_match_status)&&reported&&eligible.includes(reported)&&(!observed.length||observed[0]===reported)){row=reported;basis="reported model code (not independently confirmed)";}
- else if(["likely","exact"].includes(result.exact_match_status)&&!known(model)&&named.length===1&&!observed.length){row=named[0];basis="reported model name (not independently confirmed)";}
+ if(printed.length===1){row=printed[0];basis=external(row)?"same-photo brand and code; Wikidata source lead":"same-photo brand and catalogue code";}
+ else if(["likely","exact"].includes(result.exact_match_status)&&reported&&!external(reported)&&eligible.includes(reported)&&(!observed.length||observed[0]===reported)){row=reported;basis="reported model code (not independently confirmed)";}
+ else if(["likely","exact"].includes(result.exact_match_status)&&!known(model)&&named.length===1&&!external(named[0])&&!observed.length){row=named[0];basis="reported model name (not independently confirmed)";}
  else if(!known(model)&&!known(result.model)&&!observed.length){
    const clues=[result.object,result.variant,result.identifying_clues].join(" ");
-   const visual=eligible.filter(x=>x.features?.length&&x.features.every(group=>group.some(f=>contains(clues,f)))&&plainEvidence(clues)&&!/\b(?:junior|kids|children|child|io)\b/.test(norm(clues)));
+   const visual=eligible.filter(x=>!external(x)&&x.features?.length&&x.features.every(group=>group.some(f=>contains(clues,f)))&&plainEvidence(clues)&&!/\b(?:junior|kids|children|child|io)\b/.test(norm(clues)));
    if(visual.length===1){row=visual[0];basis="reported design features (family lead only)";}
  }
  return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights}:null;
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.2"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.3"};
 }
 
-const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com"]);
+const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org"]);
 export function validCatalogueRow(r,brand){
- try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
+ try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
 }
 export async function withCatalogueFromStore(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
  const brand=norm(result?.brand);
