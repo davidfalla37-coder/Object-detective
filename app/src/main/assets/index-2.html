@@ -1718,7 +1718,7 @@ function odApplyCompactResult(data){
 function odCatalogueCandidate(data){
  const c=data.catalogue_match;
  if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
- try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com'].includes(u.hostname))return null;}catch{return null;}
+ try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
  return c;
 }
 function odShowCatalogueCandidate(data){
