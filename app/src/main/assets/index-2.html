@@ -933,6 +933,11 @@ function refRetryDelay(header,now=Date.now()){
   return Math.max(60000,Number.isFinite(ms)?ms:3600000);
 }
 function refManufacturerPage(data){
+  // Source-backed catalogue leads can provide a direct comparison page even when no licensed inline photograph exists.
+  const candidate=odCatalogueCandidate(data);
+  if(candidate&&candidate.imageRights==='link-only'&&!candidate.source.startsWith('https://www.wikidata.org/'))return {url:candidate.source,label:'View manufacturer catalogue reference (opens source)'};
+  const named=String(data.object||'');
+  if(/\bosram\b/i.test(named)&&/\bledriving\s+hl\s+easy\s+gen\s*2\b/i.test(named)&&/\bh7\s*\/\s*h18\b/i.test(named)&&/\b(?:headlight|headlamp|bulbs?)\b/i.test(named)&&! /\b(?:hlm|h4|h19|h15|h11|adapter|adaptor|replacement cap)\b/i.test(named))return {url:'https://www.osram.com/ecat/LEDriving%20HL%20EASY%20GEN%202%20H7-H18-LEDriving%20HL%20EASY-LED%20high%20and%20low%20beam%20lamps-Car%20lighting-Automotive/com/en/GPS01_32311385/ZMP_4069390/',label:'View OSRAM manufacturer photographs (possible match)'};
   const words=refWords([data.brand,data.object,data.model,data.model_number,data.reported_model_code].join(' ')), raw=[data.model,data.model_number,data.reported_model_code,data.object].join(' ');
   if(words.includes('dualsense')&&words.includes('controller')&&refHasId(raw,'CFI-ZCT2W'))return {url:'https://www.playstation.com/en-gb/accessories/dualsense-wireless-controller/buy-now/',label:'View official PlayStation controller range'};
   if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
@@ -958,6 +963,8 @@ function refCandidate(data,page){
     if(/\b(?:phone case|smartphone case|phone cover)\b/.test(head))return 'phone-case';
     return '';
   };
+  const remote=refRemoteSpec(data);
+  if(remote?.google&&(!remote.required.test(title+' '+desc)||/\b(?:roku|fire\s*tv)\b/i.test(title)))return null;
   const titleAccessory=accessoryKind(title),objectAccessory=accessoryKind(data.object);
   if(titleAccessory&&titleAccessory!==objectAccessory)return null;
   const types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
@@ -974,7 +981,7 @@ function refCandidate(data,page){
   if(!artist||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   if(!imageUrl)return null;
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits};
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
 function refDualSenseFamily(data){
@@ -1026,6 +1033,8 @@ function refVariantCompatible(data,title){
   const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
   if(youth.test(title)&&!youth.test(identity))return false;
   if(youth.test(identity)&&/\b(?:adult|grown[- ]?up)\b/i.test(title))return false;
+  const remote=refRemoteSpec(data);
+  if(remote?.google&&/\b(?:roku|fire\s*tv)\b/i.test(title))return false;
   // Prefer explicit handle/body/casing colour over accessories or bristles.
   const colourWords=/\b(?:black|white|purple|pink|red|blue|green|yellow|orange|silver|grey|gray|gold|brown|beige|violet)\b/gi;
   const norm=t=>String(t).toLowerCase().replace(/^grey$/,'gray').replace(/^violet$/,'purple');
@@ -1038,9 +1047,45 @@ function refVariantCompatible(data,title){
   return true;
 }
 
+// Reference-only normalisation: do not turn an unconfirmed make or model into an exact match.
+function refUnknownModel(value){
+  const text=String(value||'').trim();
+  return !text||/^(?:unknown|unconfirmed|not confirmed|not available|not identified|not established|not determined|model unknown|exact model not confirmed|n\/a)(?:[.!])?$/i.test(text);
+}
+function refRemoteSpec(data){
+  const object=String(data.object||''), brand=refWords(data.brand);
+  if(!/\b(?:tv|television)\b/i.test(object)||!/\bremote\b/i.test(object)||!brand.length)return null;
+  const evidence=[object,data.identifying_clues,data.model].filter(Boolean).join(' ');
+  const google=/\b(?:google\s+(?:tv|assistant)|android\s+tv)\b/i.test(evidence)||brand.includes('tcl')&&/\bTCL\s+Channel\b/i.test(evidence)&&/\b(?:voice|microphone|assistant)\b/i.test(evidence);
+  return {query:[data.brand,google?'Google TV':'TV','remote control'].join(' '),type:/\bremote(?:s|\s+control(?:s)?|\s+handset)?\b/i,required:google?/\b(?:google\s+tv|android\s+tv|voice|google\s+assistant)\b/i:/\b(?:tv|television)\b/i,google,object:()=> 'TV remote control'};
+}
+// Search the primary item separately from attached components; do not alter identification.
+function refPrimaryObject(data){
+  return String(data.object||'').split(/\s+(?:with|including|alongside|fitted with|and its)\s+/i)[0].trim();
+}
+function refCompactQuery(data){
+  const brand=refWords(data.brand),primary=refPrimaryObject(data);
+  if(!primary||!brand.length)return '';
+  const words=refWords(primary).filter(w=>!brand.includes(w)&&!/^\d+$/.test(w));
+  return [String(data.brand).trim(),...words.slice(0,5)].join(' ').slice(0,120);
+}
+function refQueryPlan(target,query){
+  const ids=refIds(target),vehicle=refVehicleFamily(target),family=refFamilySpec(target),design=refDesignSpec(target),remote=refRemoteSpec(target),lead=odReferenceLead(target);
+  const precise=ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' ');
+  return [...new Set([vehicle?.query,precise,ids[0],family?.query,design?.query,remote?.query,refCompactQuery(target),odLikelyFamilyQuery(target),vehicle&&'Renault Megane III Renault Sport',lead&&!ids.length?'TCL TV remote control':query,query,target.object].filter(Boolean))].slice(0,5);
+}
+// AbortSignal.timeout is not present in all supported mobile browsers.
+async function refFetch(url,ms,options={}){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+  try{
+    const response=await fetch(url,{...options,signal:controller.signal});
+    return {status:response.status,ok:response.ok,headers:response.headers,payload:response.ok?await response.json():null};
+  }finally{clearTimeout(timer);}
+}
 function refDesignSpec(data){
-  if(refIds(data).length||refWords(data.model).length)return null;
-  const raw=String(data.object||'');
+  if(refIds(data).length||!refUnknownModel(data.model))return null;
+  const remote=refRemoteSpec(data);if(remote)return remote;
+  const raw=refPrimaryObject(data);
   const brand=refWords(data.brand);
   if(/\btoothbrush\b/i.test(raw)&&/\b(?:electric|rechargeable|oscillating|powered)\b/i.test(raw)&&brand.length){
     return {query:[data.brand,'electric toothbrush'].join(' '),type:/\btoothbrush(?:es)?\b/i,required:/\b(?:electric|rechargeable|powered|oscillating|pro\s*[123]|vitality|sonic)\b/i,object:()=> 'toothbrush'};
@@ -1051,7 +1096,7 @@ function refDesignSpec(data){
   // General branded design fallback: ignore verbose non-identifying adjectives
   // but never discard known model codes or a named model.
   const skip=new Set(['rechargeable','detachable','oscillating','rotating','mounted','handheld','portable','type','style','colour','black','white','round','square','with','twin','double','single','modern','used','metal','plastic','device','equipment','unknown']);
-  const terms=refWords(raw).filter(w=>w.length>=4&&!brand.includes(w)&&!skip.has(w)&&!/\d/.test(w));
+  const terms=refWords(raw).filter(w=>w.length>=3&&!brand.includes(w)&&!skip.has(w)&&!/\d/.test(w));
   if(!brand.length||terms.length<2)return null;
   const keys=terms.slice(0,4);
   return {query:[data.brand,...keys].join(' '),keys,object:()=>keys.join(' ')};
@@ -1059,7 +1104,8 @@ function refDesignSpec(data){
 function refDesignCandidate(data,page){
   const spec=refDesignSpec(data),title=String(page?.title||'').replace(/^File:/i,'');
   if(!spec||!refVariantCompatible(data,title))return null;
-  if(/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
+  if(/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|retail box|product box|empty box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
+  if(/\bbox\b/i.test(title)&&!/\bbox\b/i.test(refPrimaryObject(data)))return null;
   const words=refWords(title),brand=refWords(data.brand);
   if(brand.length&&!brand.every(w=>words.includes(w)))return null;
   if(spec.keys&&!spec.keys.every(w=>words.includes(w)||words.includes(w+'s')))return null;
@@ -1072,20 +1118,22 @@ function refDesignCandidate(data,page){
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const ids=refIds(data),lead=odReferenceLead(data);
-  const target=lead&&!ids.length&&!refWords(data.brand).length?{...data,brand:'TCL',object:'TCL TV remote control'}:data;
+  const brandWords=refWords(data.brand);
+  const target=lead&&!ids.length&&(!brandWords.length||brandWords.includes('tcl'))?{...data,brand:'TCL'}:data;
   const vehicle=refVehicleFamily(target);
   const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target),design=refDesignSpec(target);
-  const queries=[...new Set([vehicle?.query,vehicle&&'Renault Megane III Renault Sport',odLikelyFamilyQuery(target),family?.query,design?.query,ids[0],ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' '),lead&&!ids.length?'TCL TV remote control':query,[target.brand,target.object].filter(x=>refWords(x).length).join(' '),target.object].filter(Boolean))].slice(0,5);
+  const remote=refRemoteSpec(target);
+  const queries=refQueryPlan(target,query);
   const requests=queries.map(async q=>{
     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
-    const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{signal:AbortSignal.timeout(8000)});
+    const response=await refFetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),8000,{credentials:'omit',referrerPolicy:'no-referrer'});
     if(!response.ok)throw Error('Reference catalogue unavailable');
-    const payload=await response.json();
+    const payload=response.payload;
     return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)).filter(Boolean);
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
-  const publicQuery=odLikelyFamilyQuery(target)||design?.query||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  const publicQuery=family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
     refOpenverseInFlight=true;
@@ -1093,10 +1141,10 @@ async function searchReferenceCatalogue(data,query){
     refOpenverseBlockedUntil=Date.now()+60000;
     try{
     const params=new URLSearchParams({q:publicQuery,page_size:'20',license:'by,by-sa,cc0,pdm',category:'photograph'});
-    const response=await fetch('https://api.openverse.org/v1/images/?'+params,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'no-referrer'});
+    const response=await refFetch('https://api.openverse.org/v1/images/?'+params,8000,{credentials:'omit',referrerPolicy:'no-referrer'});
     if(response.status===429){refOpenverseBlockedUntil=Date.now()+refRetryDelay(response.headers.get('Retry-After'));return [];}
     if(!response.ok)throw Error('Openverse unavailable');
-    const payload=await response.json();
+    const payload=response.payload;
     const leads=(Array.isArray(payload.results)?payload.results:[]).map(item=>refOpenverseCandidate(target,item)).filter(Boolean).sort((a,b)=>b.score-a.score);
     sourceLead=leads[0]?.sourceUrl||'';
     // The index is not a licence authority. Display only after obtaining the
@@ -1104,9 +1152,9 @@ async function searchReferenceCatalogue(data,query){
     const titles=[...new Set(leads.map(item=>refCommonsTitle(item.sourceUrl)).filter(Boolean))].slice(0,3);
     if(!titles.length)return [];
     const verifyParams=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
-    const verified=await fetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,{signal:AbortSignal.timeout(4000),credentials:'omit',referrerPolicy:'no-referrer'});
+    const verified=await refFetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,4000,{credentials:'omit',referrerPolicy:'no-referrer'});
     if(!verified.ok)return [];
-    const originals=await verified.json();
+    const originals=verified.payload;
     return Object.values(originals?.query?.pages||{}).filter(page=>refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
     }finally{refOpenverseInFlight=false;}
   })());
@@ -1159,7 +1207,7 @@ async function loadVisualReference(data,targetContainer){
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
   if(!query){note.textContent='No clear product name was available to search for a reference photograph.';return;}
-  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':odLikelyFamilyQuery(data)||refDesignSpec(data)?.query||query);search.classList.remove('hidden');
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query);search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
     let payload=await searchReferenceCatalogue(data,query);
@@ -1169,7 +1217,7 @@ async function loadVisualReference(data,targetContainer){
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
     const remoteImage=!!refMediaUrl(payload.imageUrl);
     if(!embeddedImage&&!remoteImage){
-      note.textContent='No suitable reference photograph was found. Your own photograph is shown for comparison; the identification is still available.';
+      note.textContent='No matching reference with verified reuse permission was found. The identification is still available. The image-search link below may show additional candidates.';
       return;
     }
     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
