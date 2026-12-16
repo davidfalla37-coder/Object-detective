@@ -1,0 +1,3892 @@
+[
+  {
+    "id": "epa-bghd-e2wd-2300603",
+    "brand": "GE",
+    "code": "GTW490ACJ4WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2309900",
+    "brand": "Asko",
+    "code": "W2084.W.U",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2310625",
+    "brand": "GE",
+    "code": "GTW490ACJ2WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2310626",
+    "brand": "GE",
+    "code": "GTW490ACJ3WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2319462",
+    "brand": "GE",
+    "code": "GTW490ACJ5WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2332833",
+    "brand": "Beko",
+    "code": "BWM7200X",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2332834",
+    "brand": "Blomberg",
+    "code": "WM72200W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2335029",
+    "brand": "Magic Chef",
+    "code": "MCSFLW27W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2341456",
+    "brand": "Midea",
+    "code": "MLH52S7AGS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2341457",
+    "brand": "Midea",
+    "code": "MLH52S7AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2363886",
+    "brand": "Bosch",
+    "code": "WAW285H1UC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2365391",
+    "brand": "Midea",
+    "code": "MLH27N5AWWC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2372693",
+    "brand": "Summit",
+    "code": "SLW241W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2372694",
+    "brand": "Summit",
+    "code": "LWM24",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2375446",
+    "brand": "Miele",
+    "code": "WWD160",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2375447",
+    "brand": "Miele",
+    "code": "WWD660",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2375448",
+    "brand": "Miele",
+    "code": "WXD160",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2375450",
+    "brand": "Miele",
+    "code": "WXF660",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2375451",
+    "brand": "Miele",
+    "code": "WXI860",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2376233",
+    "brand": "Miele",
+    "code": "WXR860",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2376688",
+    "brand": "Midea",
+    "code": "MLH45N1AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2376689",
+    "brand": "Midea",
+    "code": "MFH180-G1304DS/F01E-US",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2382973",
+    "brand": "Midea",
+    "code": "MLH52N4AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2384708",
+    "brand": "GE",
+    "code": "GTW490ACJ6WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2389042",
+    "brand": "Midea",
+    "code": "MLH52N3AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2392843",
+    "brand": "GE",
+    "code": "GTW490ACJ7WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2393288",
+    "brand": "Frigidaire",
+    "code": "FWFX22D4EW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2393379",
+    "brand": "Avanti",
+    "code": "FLW22V0W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2393618",
+    "brand": "BLACK DECKER",
+    "code": "BFLW27MW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2393700",
+    "brand": "BREDA",
+    "code": "LUWM91400",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2393701",
+    "brand": "BREDA",
+    "code": "LUWM81400",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2393730",
+    "brand": "Summit",
+    "code": "LW2427",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2394858",
+    "brand": "FINLUX",
+    "code": "WM3220WSB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2394859",
+    "brand": "FINLUX",
+    "code": "WM3225DICH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2394860",
+    "brand": "FINLUX",
+    "code": "WM3228SCH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2394861",
+    "brand": "FINLUX",
+    "code": "WM3225WCH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2397951",
+    "brand": "Midea",
+    "code": "MLH25N7BWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2403176",
+    "brand": "KOOLMORE",
+    "code": "FLW-5CWH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2403177",
+    "brand": "KOOLMORE",
+    "code": "FLW-3CWH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2403283",
+    "brand": "Midea",
+    "code": "MLH27N4AWWC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2403284",
+    "brand": "Midea",
+    "code": "MLH52N5AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2406498",
+    "brand": "Magic Chef",
+    "code": "MCSFLW24W1",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2453239",
+    "brand": "FULGOR MILANO",
+    "code": "FM4WM24W1",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2545602",
+    "brand": "AEG",
+    "code": "W14120",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2546274",
+    "brand": "Danby",
+    "code": "DWM022D1DSDB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2622876",
+    "brand": "Crosley",
+    "code": "CFWMH45125AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2622877",
+    "brand": "Crosley",
+    "code": "CFWMH45125AX",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2667832",
+    "brand": "Danby",
+    "code": "DWM022D3WDB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-2667872",
+    "brand": "Direct Supply",
+    "code": "0-36CJ4",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3387648",
+    "brand": "GE",
+    "code": "GTW490ACJ8WS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3531246",
+    "brand": "Marathon",
+    "code": "MWM2214W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3624253",
+    "brand": "TECHOMEY",
+    "code": "HWF-180A13LBM",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3624259",
+    "brand": "Midea",
+    "code": "MLHW52S6BGG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3705407",
+    "brand": "AEG",
+    "code": "WHP120",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3815202",
+    "brand": "Midea",
+    "code": "MLH52N7AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3844963",
+    "brand": "Smeg",
+    "code": "WM24UWH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942863",
+    "brand": "AVIVA",
+    "code": "ALWF190WH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942864",
+    "brand": "BREDA",
+    "code": "BRWM814002",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942865",
+    "brand": "BREDA",
+    "code": "BRWM914002",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942866",
+    "brand": "Summit",
+    "code": "LBW241",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942867",
+    "brand": "Summit",
+    "code": "SLW341",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942868",
+    "brand": "Summit",
+    "code": "LBW243",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942869",
+    "brand": "Summit",
+    "code": "SLW343",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942870",
+    "brand": "Gorenje",
+    "code": "WNPA54U",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-3942871",
+    "brand": "Gorenje",
+    "code": "WNPA64U",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4009461",
+    "brand": "Summit",
+    "code": "LWES247",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4009462",
+    "brand": "Summit",
+    "code": "SLWW2403",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4170403",
+    "brand": "Blomberg",
+    "code": "BLWM242300SWG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4170404",
+    "brand": "Beko",
+    "code": "BWM242300SWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4470509",
+    "brand": "Midea",
+    "code": "MLHW52S7AGG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4470510",
+    "brand": "Midea",
+    "code": "MLHW52S7AWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510106",
+    "brand": "Midea",
+    "code": "MLHW27S7BWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510107",
+    "brand": "Midea",
+    "code": "MLHW27S7BCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510108",
+    "brand": "Midea",
+    "code": "MLHW31S2BB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510109",
+    "brand": "Midea",
+    "code": "MLHW31S2BWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510110",
+    "brand": "Midea",
+    "code": "MLHW31S2BBW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510312",
+    "brand": "TRUARCTIC",
+    "code": "TAFW2422W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510568",
+    "brand": "Bosch",
+    "code": "WGB246AXUC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510829",
+    "brand": "Asko",
+    "code": "W3W.U",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510830",
+    "brand": "Asko",
+    "code": "W3LW.U",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510841",
+    "brand": "Summit",
+    "code": "LW24W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510842",
+    "brand": "Summit",
+    "code": "SLW24W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4510847",
+    "brand": "Electrolux",
+    "code": "ELFW4333AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4512636",
+    "brand": "ELEMENT",
+    "code": "ECW2224EGW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4512637",
+    "brand": "ELEMENT",
+    "code": "ECW2224EGG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4517313",
+    "brand": "Vesta",
+    "code": "VWSHongkong27WH",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587222",
+    "brand": "Midea",
+    "code": "MLTW54M5CWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587223",
+    "brand": "Midea",
+    "code": "MLTW54M7ACG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587224",
+    "brand": "Midea",
+    "code": "MLTW54M5CCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587225",
+    "brand": "Midea",
+    "code": "MLTW53A5CCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587226",
+    "brand": "Midea",
+    "code": "MLTW54M5CWWC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587227",
+    "brand": "Midea",
+    "code": "MLTW53A5CWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587228",
+    "brand": "Midea",
+    "code": "MLTW53A5CWWC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587234",
+    "brand": "Midea",
+    "code": "MLTW61A5CCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587235",
+    "brand": "Midea",
+    "code": "MLTW61A5CWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587236",
+    "brand": "Midea",
+    "code": "MLTW62M5CWW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587237",
+    "brand": "Midea",
+    "code": "MLTW62M7ACG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587238",
+    "brand": "Midea",
+    "code": "MLTW62M5CCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587255",
+    "brand": "Hisense",
+    "code": "WF5S2845BB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587256",
+    "brand": "Hisense",
+    "code": "WF5S2845BW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4587257",
+    "brand": "Hisense",
+    "code": "WF5S2845BT",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4596094",
+    "brand": "Miele",
+    "code": "WXC280",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4596095",
+    "brand": "Miele",
+    "code": "WXF960",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4596096",
+    "brand": "Miele",
+    "code": "WXR960",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4610874",
+    "brand": "ELLIPSE",
+    "code": "ELWF275W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4623094",
+    "brand": "GE",
+    "code": "GTW500BMZWS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655414",
+    "brand": "TRUARCTIC",
+    "code": "TWF3124HST",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655434",
+    "brand": "TRUARCTIC",
+    "code": "TWF3124HSB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655454",
+    "brand": "TRUARCTIC",
+    "code": "TWF3124HSW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655474",
+    "brand": "Premium Levella",
+    "code": "PWMF286HS",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655494",
+    "brand": "Premium Levella",
+    "code": "PWMF280HB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655514",
+    "brand": "Premium Levella",
+    "code": "PWMF280HT",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655534",
+    "brand": "Premium Levella",
+    "code": "PWMF280HW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4655554",
+    "brand": "Premium Levella",
+    "code": "PWMF287HB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4667094",
+    "brand": "Electrolux",
+    "code": "ELVW7405AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4668874",
+    "brand": "Midea",
+    "code": "MLTW54M5CHG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4680194",
+    "brand": "AVIVA",
+    "code": "ALFW2752W",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4686774",
+    "brand": "Premium Levella",
+    "code": "PWMF220VW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4689674",
+    "brand": "Midea",
+    "code": "MLFW53S7BBC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4689694",
+    "brand": "Midea",
+    "code": "MLFW53S4BBW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4689714",
+    "brand": "Midea",
+    "code": "MLFW53S4BBC",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4689734",
+    "brand": "Midea",
+    "code": "MLHW61T4BBW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4689754",
+    "brand": "Midea",
+    "code": "MLHW61T7BCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4689774",
+    "brand": "Midea",
+    "code": "MLHW61T4BCG",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4708794",
+    "brand": "Hisense",
+    "code": "WFE34633BW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4715674",
+    "brand": "Crown",
+    "code": "CRNWM280W00",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718154",
+    "brand": "Electrolux",
+    "code": "ELVW7605AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718174",
+    "brand": "Electrolux",
+    "code": "ELVW7605AB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718194",
+    "brand": "Electrolux",
+    "code": "ELVW7600AB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718214",
+    "brand": "Electrolux",
+    "code": "ELVW7705AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718234",
+    "brand": "Electrolux",
+    "code": "ELVW7700AB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718274",
+    "brand": "Electrolux",
+    "code": "ELVW7705AB",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718294",
+    "brand": "Electrolux",
+    "code": "ELVW7700AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4718334",
+    "brand": "Electrolux",
+    "code": "ELVW7600AW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4724654",
+    "brand": "Splendide",
+    "code": "WFL2500X",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4724734",
+    "brand": "Whirlpool",
+    "code": "WFW4124VJ",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-bghd-e2wd-4724754",
+    "brand": "Whirlpool",
+    "code": "WFW4124VW",
+    "type": "washing machine",
+    "source": "https://data.energystar.gov/d/bghd-e2wd",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2289054",
+    "brand": "Blomberg",
+    "code": "DHP24400W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2289055",
+    "brand": "Blomberg",
+    "code": "DHP24412W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2289057",
+    "brand": "Beko",
+    "code": "HPD24412W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2301400",
+    "brand": "Asko",
+    "code": "T208H.W.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2348714",
+    "brand": "Asko",
+    "code": "T411HS.W.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2360748",
+    "brand": "Bosch",
+    "code": "WTG86403UC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2361429",
+    "brand": "Frigidaire",
+    "code": "FDEX21E4EW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2361430",
+    "brand": "Frigidaire",
+    "code": "FDGX21E4EW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2363885",
+    "brand": "Bosch",
+    "code": "WTW87NH1UC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2365389",
+    "brand": "Midea",
+    "code": "MLE27N5AWWC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2366331",
+    "brand": "Insignia",
+    "code": "NS-FDRE44W1-C",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2370241",
+    "brand": "Fisher&Paykel",
+    "code": "DE4024P2",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2372814",
+    "brand": "Summit",
+    "code": "SLD242W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2372815",
+    "brand": "Summit",
+    "code": "LDHP24",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2374517",
+    "brand": "Miele",
+    "code": "TXR860WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2374518",
+    "brand": "Miele",
+    "code": "TWI680WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2374519",
+    "brand": "Miele",
+    "code": "TXI680WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2374520",
+    "brand": "Miele",
+    "code": "TWD360WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2374521",
+    "brand": "Miele",
+    "code": "TWD160WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2374522",
+    "brand": "Miele",
+    "code": "TXD160WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2376690",
+    "brand": "Midea",
+    "code": "MLE52N3AWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2382974",
+    "brand": "Midea",
+    "code": "MLE52N4AWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2391685",
+    "brand": "BREDA",
+    "code": "LUDH92700",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2393664",
+    "brand": "Avanti",
+    "code": "FLD40V0W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2393837",
+    "brand": "Frigidaire",
+    "code": "FDEX22E4EW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2393838",
+    "brand": "Frigidaire",
+    "code": "FDGX22E4EW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2394616",
+    "brand": "FINLUX",
+    "code": "DR4400WSB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2394617",
+    "brand": "FINLUX",
+    "code": "DR4409DSCH",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2394618",
+    "brand": "FINLUX",
+    "code": "DR4408SCH",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2394910",
+    "brand": "FINLUX",
+    "code": "DR4405WCH",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2397438",
+    "brand": "Beko",
+    "code": "HPD24414W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2397439",
+    "brand": "Blomberg",
+    "code": "DHP24404W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2399454",
+    "brand": "ELEMENT",
+    "code": "ETD7527EBW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2403976",
+    "brand": "Bosch",
+    "code": "WTG865H4UC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2406417",
+    "brand": "Magic Chef",
+    "code": "MCSDRY24W1",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2453238",
+    "brand": "FULGOR MILANO",
+    "code": "FM4CD24W1",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2545603",
+    "brand": "AEG",
+    "code": "DC240",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2546242",
+    "brand": "Danby",
+    "code": "DDY040D1DSDB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2648745",
+    "brand": "Crosley",
+    "code": "CFDMHE8105AX",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2648746",
+    "brand": "Crosley",
+    "code": "CFDMHE8105AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2667830",
+    "brand": "Danby",
+    "code": "DDY040D3WDB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2667831",
+    "brand": "Danby",
+    "code": "DDY040D4WDB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2667875",
+    "brand": "Direct Supply",
+    "code": "0-36CJ6",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-2667876",
+    "brand": "Direct Supply",
+    "code": "0-36CJ8",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3354795",
+    "brand": "Bosch",
+    "code": "WQB245AXUC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3542660",
+    "brand": "Marathon",
+    "code": "MVD420W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3624272",
+    "brand": "Midea",
+    "code": "MLE52N5AWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3624273",
+    "brand": "Midea",
+    "code": "MLHE52S6BGG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3629763",
+    "brand": "AEG",
+    "code": "DHP240",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3893939",
+    "brand": "BREDA",
+    "code": "BRDH927002",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3893940",
+    "brand": "Summit",
+    "code": "LBDHP244",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-3893941",
+    "brand": "Summit",
+    "code": "SLDHP344",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4000187",
+    "brand": "Blomberg",
+    "code": "DHP24404W3",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4000188",
+    "brand": "Beko",
+    "code": "HPD24414W3",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4005844",
+    "brand": "Summit",
+    "code": "LDES248",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4005845",
+    "brand": "Summit",
+    "code": "SLDC2404",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4005884",
+    "brand": "Smeg",
+    "code": "DH24UWH",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4005990",
+    "brand": "GE",
+    "code": "GTD68EBMRWS",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4005991",
+    "brand": "GE",
+    "code": "GTD68EBMRDG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4005992",
+    "brand": "GE",
+    "code": "GTD68GBMRWS",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4049675",
+    "brand": "GE",
+    "code": "GTD69EBPYWR",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4465044",
+    "brand": "Midea",
+    "code": "MLHE52S7AGG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4465045",
+    "brand": "Midea",
+    "code": "MLHE52S7AWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4509930",
+    "brand": "TRUARCTIC",
+    "code": "TAFD2438HW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510824",
+    "brand": "Asko",
+    "code": "T3HW.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510825",
+    "brand": "Asko",
+    "code": "T5HXLW.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510826",
+    "brand": "Asko",
+    "code": "T5HXLT.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510827",
+    "brand": "Asko",
+    "code": "T5HXLG.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510828",
+    "brand": "Asko",
+    "code": "T7HXLW.U",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510852",
+    "brand": "Midea",
+    "code": "MLHE27H7BCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510855",
+    "brand": "Midea",
+    "code": "MLHE31S2BBW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4510856",
+    "brand": "Midea",
+    "code": "MLHE31S2BBG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4511267",
+    "brand": "Electrolux",
+    "code": "ELFE4333AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4511268",
+    "brand": "Electrolux",
+    "code": "ELFE433CAW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4512367",
+    "brand": "Midea",
+    "code": "MLE27N4AWWC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4514008",
+    "brand": "ELEMENT",
+    "code": "ECD4224EGW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4514009",
+    "brand": "ELEMENT",
+    "code": "ECD4224EGG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4514568",
+    "brand": "AEG",
+    "code": "DC240-1",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4517314",
+    "brand": "Vesta",
+    "code": "VDYMacao27WH",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577057",
+    "brand": "Midea",
+    "code": "MLTG54N5CCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577058",
+    "brand": "Midea",
+    "code": "MLTG54S7ACG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577059",
+    "brand": "Midea",
+    "code": "MLTG45N5CWWC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577060",
+    "brand": "Midea",
+    "code": "MLTG45N5CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577061",
+    "brand": "Midea",
+    "code": "MLTG54N5CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577062",
+    "brand": "Midea",
+    "code": "MLTG54N5CWWC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577065",
+    "brand": "Midea",
+    "code": "MLTE62S7ACG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577066",
+    "brand": "Midea",
+    "code": "MLTE51N5CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577067",
+    "brand": "Midea",
+    "code": "MLTE61N5CCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577068",
+    "brand": "Midea",
+    "code": "MLTE61N5CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577069",
+    "brand": "Midea",
+    "code": "MLTE45N5CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577070",
+    "brand": "Midea",
+    "code": "MLTE54S7ACG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577071",
+    "brand": "Midea",
+    "code": "MLTE54N5CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577072",
+    "brand": "Midea",
+    "code": "MLTE54N5CCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577073",
+    "brand": "Midea",
+    "code": "MLTE45N5CWWC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4577074",
+    "brand": "Midea",
+    "code": "MLTE54N5CWWC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586205",
+    "brand": "Midea",
+    "code": "MLTE45N6CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586206",
+    "brand": "Midea",
+    "code": "MLTE45N5CCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586207",
+    "brand": "Midea",
+    "code": "MLTG45N5CCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586208",
+    "brand": "Midea",
+    "code": "MLTG45N6CWW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586589",
+    "brand": "Premium Levella",
+    "code": "PHD457HB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586590",
+    "brand": "Premium Levella",
+    "code": "PHD456HS",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586591",
+    "brand": "Premium Levella",
+    "code": "PHD450HW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586606",
+    "brand": "TRUARCTIC",
+    "code": "TDFH4524HSW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586607",
+    "brand": "TRUARCTIC",
+    "code": "TDFH4524HST",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4586608",
+    "brand": "TRUARCTIC",
+    "code": "TDFH4524HSB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4587283",
+    "brand": "Hisense",
+    "code": "DH5S452BB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4587284",
+    "brand": "Hisense",
+    "code": "DH5S452BW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4587285",
+    "brand": "Hisense",
+    "code": "DH5S452BT",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4612814",
+    "brand": "ELLIPSE",
+    "code": "ELDF278W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4676974",
+    "brand": "Electrolux",
+    "code": "ELVE7400AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4676994",
+    "brand": "Electrolux",
+    "code": "ELVE740CAW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4679834",
+    "brand": "Premium Levella",
+    "code": "PED400VW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4681754",
+    "brand": "Electrolux",
+    "code": "ELVG7400AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4682594",
+    "brand": "AVIVA",
+    "code": "ALFD2780W",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4687114",
+    "brand": "Miele",
+    "code": "TXF360WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4687115",
+    "brand": "Miele",
+    "code": "TXB360WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4687116",
+    "brand": "Miele",
+    "code": "TXR960WP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4690394",
+    "brand": "Summit",
+    "code": "LDHP24W3",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4690414",
+    "brand": "Summit",
+    "code": "SLDHP24W3",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4690994",
+    "brand": "Midea",
+    "code": "MLTE54N5CHG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4691014",
+    "brand": "Midea",
+    "code": "MLTG54N5CHG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4695974",
+    "brand": "Blomberg",
+    "code": "BLH240W3",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4698354",
+    "brand": "Midea",
+    "code": "MLHE61S7BCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4698374",
+    "brand": "Midea",
+    "code": "MLFE76S7BBC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4698394",
+    "brand": "Midea",
+    "code": "MLHE61S4BCG",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4698414",
+    "brand": "Midea",
+    "code": "MLHE61S4BBW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4698434",
+    "brand": "Midea",
+    "code": "MLFE76S4BBC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4698454",
+    "brand": "Midea",
+    "code": "MLFE76S4BBW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4707554",
+    "brand": "Midea",
+    "code": "MLFG76S7BBC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4707574",
+    "brand": "Midea",
+    "code": "MLFG76S4BBW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4707594",
+    "brand": "Midea",
+    "code": "MLFG76S4BBC",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4714934",
+    "brand": "Electrolux",
+    "code": "ELVE7600AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4714954",
+    "brand": "Electrolux",
+    "code": "ELVE7600AB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4714974",
+    "brand": "Electrolux",
+    "code": "ELVE7700AB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4714994",
+    "brand": "Electrolux",
+    "code": "ELVE760CAW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715014",
+    "brand": "Electrolux",
+    "code": "ELVE760CAB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715034",
+    "brand": "Electrolux",
+    "code": "ELVE7700AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715054",
+    "brand": "Electrolux",
+    "code": "ELVE770CAB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715074",
+    "brand": "Electrolux",
+    "code": "ELVE770CAW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715094",
+    "brand": "Electrolux",
+    "code": "ELVG7700AB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715114",
+    "brand": "Electrolux",
+    "code": "ELVG7700AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715734",
+    "brand": "Electrolux",
+    "code": "ELVG7600AW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4715754",
+    "brand": "Electrolux",
+    "code": "ELVG7600AB",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4718994",
+    "brand": "Crown",
+    "code": "CRNHD450W00",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4723874",
+    "brand": "KOOLMORE",
+    "code": "FLD-8CWH",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4723894",
+    "brand": "KOOLMORE",
+    "code": "FLD-5CWHP",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4725914",
+    "brand": "Whirlpool",
+    "code": "WFDH4124VJ",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4725934",
+    "brand": "Whirlpool",
+    "code": "YWFDH4124VW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4725954",
+    "brand": "Whirlpool",
+    "code": "WFDH4124VW",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4744034",
+    "brand": "SKS",
+    "code": "SKSDF291EMT",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-t9u7-4d2j-4744035",
+    "brand": "SKS",
+    "code": "SKSDF291GMT",
+    "type": "tumble dryer",
+    "source": "https://data.energystar.gov/d/t9u7-4d2j",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2399940",
+    "brand": "Sansui",
+    "code": "LE-32T1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2400243",
+    "brand": "Clear Tunes",
+    "code": "CT-1385S",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2400244",
+    "brand": "Clear Tunes",
+    "code": "CT-1514S",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2401829",
+    "brand": "PHILIPS",
+    "code": "43BFL2214/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2401931",
+    "brand": "PHILIPS",
+    "code": "55HFL5214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2402123",
+    "brand": "RCA",
+    "code": "65D1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2403227",
+    "brand": "Sansui",
+    "code": "LE-24T1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2404180",
+    "brand": "PHILIPS",
+    "code": "65HFL5214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2405713",
+    "brand": "PHILIPS",
+    "code": "50HFL4518U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2405719",
+    "brand": "PHILIPS",
+    "code": "43HFL6214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2405720",
+    "brand": "PHILIPS",
+    "code": "43HFL4518U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2405721",
+    "brand": "PHILIPS",
+    "code": "55HFL4518U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2407357",
+    "brand": "XITRIX",
+    "code": "XPN-DSA5850",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2407358",
+    "brand": "XITRIX",
+    "code": "XPN-DSA3250",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2407456",
+    "brand": "XITRIX",
+    "code": "XPN-DSA6550",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2452883",
+    "brand": "XITRIX",
+    "code": "XPN-DSA8650",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2452884",
+    "brand": "Sansui",
+    "code": "LE-65V1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2472801",
+    "brand": "Sansui",
+    "code": "LE-75VA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2508240",
+    "brand": "Sansui",
+    "code": "LE-43VA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2508411",
+    "brand": "Sansui",
+    "code": "LE-55V4",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2508459",
+    "brand": "Sansui",
+    "code": "LE-50V1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2631698",
+    "brand": "XITRIX",
+    "code": "XPN-DSA5550",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2648522",
+    "brand": "Emerson",
+    "code": "PDVA-PM81851",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2649995",
+    "brand": "Clear Tunes",
+    "code": "PDVA-PM31561",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2649996",
+    "brand": "Emerson",
+    "code": "PDVA-PM31561",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2649998",
+    "brand": "Clear Tunes",
+    "code": "ATSC-PM81331",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-2649999",
+    "brand": "Emerson",
+    "code": "ATSC-PM81331",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3354310",
+    "brand": "Samsung",
+    "code": "QN55S90DAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3354311",
+    "brand": "Samsung",
+    "code": "QN65S90DAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3354312",
+    "brand": "Samsung",
+    "code": "QN77S90DAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3354313",
+    "brand": "Samsung",
+    "code": "QN77S95DAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3354428",
+    "brand": "Samsung",
+    "code": "QN55S95DAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3354429",
+    "brand": "Samsung",
+    "code": "QN65S95DAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3387717",
+    "brand": "SCEPTRE",
+    "code": "X322BV-SRDD",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3462883",
+    "brand": "Samsung",
+    "code": "QN55S85DAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477598",
+    "brand": "PHILIPS",
+    "code": "50HFL5214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477600",
+    "brand": "PHILIPS",
+    "code": "50HFL6214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477601",
+    "brand": "PHILIPS",
+    "code": "58HFL6214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477602",
+    "brand": "PHILIPS",
+    "code": "75HFL6214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477603",
+    "brand": "PHILIPS",
+    "code": "65HFL6214U/27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477608",
+    "brand": "Sansui",
+    "code": "LE-32VA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477693",
+    "brand": "Sansui",
+    "code": "LE-40VA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3477694",
+    "brand": "Sansui",
+    "code": "LE-50VA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3530998",
+    "brand": "SANSUI.",
+    "code": "LE-85TE1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3554325",
+    "brand": "Sansui",
+    "code": "LE-40TA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3554699",
+    "brand": "Sansui",
+    "code": "LE-43V1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3555239",
+    "brand": "Sansui",
+    "code": "LE-50TA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3555272",
+    "brand": "Sansui",
+    "code": "LE-55TA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3624406",
+    "brand": "Sansui",
+    "code": "LE-75VH5",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3815189",
+    "brand": "XITRIX",
+    "code": "XPN-DSA6560",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3943121",
+    "brand": "Samsung",
+    "code": "QN50QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3943231",
+    "brand": "Samsung",
+    "code": "QN55QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3943232",
+    "brand": "Samsung",
+    "code": "QN65QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3943300",
+    "brand": "Samsung",
+    "code": "QN75QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3943301",
+    "brand": "Samsung",
+    "code": "QN85QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3943302",
+    "brand": "Samsung",
+    "code": "QN98QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3982849",
+    "brand": "Samsung",
+    "code": "QN43QN90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3984068",
+    "brand": "Samsung",
+    "code": "QN55S90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3984069",
+    "brand": "Samsung",
+    "code": "QN65S90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994228",
+    "brand": "Samsung",
+    "code": "QN42S90FAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994229",
+    "brand": "Samsung",
+    "code": "QN48S90FAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994230",
+    "brand": "Samsung",
+    "code": "QN55S85FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994232",
+    "brand": "Samsung",
+    "code": "QN77S90FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994242",
+    "brand": "Samsung",
+    "code": "QN55S95FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994255",
+    "brand": "Samsung",
+    "code": "QN65S95FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994262",
+    "brand": "Samsung",
+    "code": "QN65S85FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994320",
+    "brand": "Samsung",
+    "code": "QN77S95FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994340",
+    "brand": "Samsung",
+    "code": "QN83S95FAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994360",
+    "brand": "Samsung",
+    "code": "QN83S85FAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994365",
+    "brand": "Samsung",
+    "code": "QN77S85FAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-3994378",
+    "brand": "Sansui",
+    "code": "LE-55VO",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4430171",
+    "brand": "Samsung",
+    "code": "QN115QN90FF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4437467",
+    "brand": "Samsung",
+    "code": "QN65S84FAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4481070",
+    "brand": "Samsung",
+    "code": "QN55S84FAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4519371",
+    "brand": "Samsung",
+    "code": "QN65S95HAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4519591",
+    "brand": "Samsung",
+    "code": "QN77S90HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4519592",
+    "brand": "Samsung",
+    "code": "QN65S90HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4520433",
+    "brand": "Sansui",
+    "code": "LE-50KA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4520756",
+    "brand": "Samsung",
+    "code": "QN55S95HAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4520757",
+    "brand": "Samsung",
+    "code": "QN55S90HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4528739",
+    "brand": "Sansui",
+    "code": "LE-32KA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529208",
+    "brand": "Samsung",
+    "code": "QN83S95HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529238",
+    "brand": "Sansui",
+    "code": "LE-43KA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529255",
+    "brand": "Samsung",
+    "code": "QN48S90HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529256",
+    "brand": "Samsung",
+    "code": "QN83S85HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529257",
+    "brand": "Samsung",
+    "code": "QN77S95HAF",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529258",
+    "brand": "Samsung",
+    "code": "QN77S85HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529259",
+    "brand": "Samsung",
+    "code": "QN48S85HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529260",
+    "brand": "Samsung",
+    "code": "QN65S85HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529261",
+    "brand": "Samsung",
+    "code": "QN55S85HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4529262",
+    "brand": "Samsung",
+    "code": "QN42S90HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4570020",
+    "brand": "Sansui",
+    "code": "LE-24VA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4576949",
+    "brand": "Sansui",
+    "code": "LE-65KA1",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4595074",
+    "brand": "Insignia",
+    "code": "NS-32F202NA27",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4667954",
+    "brand": "Samsung",
+    "code": "QN65S84HAE",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4670134",
+    "brand": "Sansui",
+    "code": "S40KAFT",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4670154",
+    "brand": "Sansui",
+    "code": "S32KAHT",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4689174",
+    "brand": "Emerson",
+    "code": "ETC-1900S",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4702714",
+    "brand": "Sansui",
+    "code": "SMX32KAHV",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4705054",
+    "brand": "Sansui",
+    "code": "S50KAUT",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  },
+  {
+    "id": "epa-pd96-rr3d-4714034",
+    "brand": "Sansui",
+    "code": "S65KAUT",
+    "type": "television",
+    "source": "https://data.energystar.gov/d/pd96-rr3d",
+    "sourceLicense": "EPA open data",
+    "status": "pending_review",
+    "market": "US certification listing; regional availability not verified"
+  }
+]
