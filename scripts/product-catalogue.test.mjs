@@ -41,3 +41,22 @@ test('industrial sensor evidence and CC0-only external data',()=>{
  const ext={...PRODUCTS.find(x=>x.id==='samsung-buds3-pro'),source:'https://www.wikidata.org/wiki/Q123',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'};
  assert.equal(lookupCatalogue({...buds,model_number:'SM-R630',exact_match_status:'likely'},[],[ext]),null);
 });
+
+
+// Synthetic fixtures are not catalogue records and confer no reuse permission.
+const engineeringRow={id:"engineering-synthetic-1234567",brand:"Festo",type:"pneumatic cylinder",name:"Synthetic fixture",codes:["1234567"],source:"https://www.festo.com/test-fixture",aliases:[],checked:"2026-12-16",imageRights:"link-only",sourcePolicy:"external-ocr-only",codeOrigin:"manufacturer part number",reviewStatus:"approved",matchScope:"exact part number",sourceLicense:"written commercial permission",permissionRef:"SYNTHETIC TEST ONLY"};
+const engineeringResult={brand:"Festo",object:"pneumatic cylinder",model_number:"Unknown",exact_match_status:"not_confirmed"};
+test("engineering article match is a candidate, not a confirmed identity",()=>{
+ const r=withCatalogue(engineeringResult,[ocr("Festo Article No: 1234567")],[engineeringRow]);
+ assert.equal(r.catalogue_match.id,engineeringRow.id);assert.equal(r.catalogue_match.level,"candidate");assert.equal(r.exact_match_status,"not_confirmed");
+});
+test("engineering numbers require explicit same-photo label, correct brand and category",()=>{
+ for(const evidence of [[ocr("Festo 1234567")],[ocr("Festo"),ocr("Article No: 1234567",1)],[ocr("Festo Article No: 12345678")],[ocr("Festo Article No: 1234567-1")],[ocr("Festo Article No: 1234567/1")],[ocr("Festo not Article No: 1234567")],[ocr("Festo Article No: 1234567"),ocr("Article No: 1234568",1)],[]])
+ assert.equal(lookupCatalogue(engineeringResult,evidence,[engineeringRow]),null);
+ for(const change of [{brand:"SMC"},{object:"industrial timing belt"},{object:"replacement pneumatic cylinder"},{model_number:"1234568"}])
+ assert.equal(lookupCatalogue({...engineeringResult,...change},[ocr("Festo Article No: 1234567")],[engineeringRow]),null);
+});
+test("unapproved engineering, missing licence, family-only codes and foreign source domains never match",()=>{
+ for(const change of [{reviewStatus:"pending"},{sourceLicense:""},{permissionRef:""},{matchScope:"family only"},{source:"https://other.invalid/test"},{codeOrigin:"supplier stock number"}])
+ assert.equal(lookupCatalogue(engineeringResult,[ocr("Festo Article No: 1234567")],[{...engineeringRow,...change}]),null);
+});
