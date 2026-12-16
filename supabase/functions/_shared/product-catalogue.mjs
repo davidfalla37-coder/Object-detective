@@ -25,6 +25,24 @@ Object.assign(types,{
  "vehicle wiper blade":/\bwiper blades?\b/,
  "washing machine":/\bwashing machine\b/
 });
+Object.assign(types,{
+ "kettle":/\b(?:electric kettle|kettle)\b/,
+ "toaster":/\btoaster\b(?!\s+oven\b)/,
+ "microwave":/\bmicrowave\b/,
+ "vacuum cleaner":/\b(?:vacuum cleaner|robot vacuum|cordless vacuum|hoover)\b/,
+ "air fryer":/\bair fryer\b/,
+ "fridge freezer":/\b(?:fridge freezer|refrigerator freezer|fridge with freezer|refrigerator with freezer)\b/,
+ "tumble dryer":/\b(?:tumble dryer|clothes dryer)\b/,
+ "oven":/^(?!.*\b(?:microwave|toaster)\b).*\boven\b/,
+ "induction hob":/\b(?:induction hob|induction cooktop)\b/,
+ "hand mixer":/\b(?:hand mixer|electric whisk)\b/,
+ "blender":/\b(?:blender|liquidiser|liquidizer)\b/,
+ "coffee machine":/\b(?:coffee machine|coffee maker|espresso machine|hot drinks machine|tassimo)\b/,
+ "coffee grinder":/\bcoffee grinder\b/,
+ "electric shaver":/\b(?:electric shaver|electric razor|shaver)\b/,
+ "hair dryer":/\b(?:hair dryer|hairdryer|blow dryer)\b/,
+ "steam iron":/\b(?:steam iron|clothes iron|garment iron)\b/
+});
 const requiresPrinted=row=>/^(vehicle |motorcycle |industrial |ball bearing$|circulation pump$|inductive proximity sensor$|electrical contactor$|motor circuit breaker$)/.test(row.type);
 const carBadge=row=>row.type==="car model"&&row.codeOrigin==="vehicle model label";
 const carPart=/\b(?:parts?|accessories|toy|miniature|die cast|diecast|scale model|model car|replica|engine|gearbox|transmission|bumper|wheel|tyre|tire|badge|emblem|key|manual|brochure|poster|photograph|picture|headlamp|headlight|taillight|tail light|grille|door|bonnet|windscreen|windshield|brake|filter|sensor|turbocharger|alternator|battery|mirror|seat cover)\b/;
@@ -90,10 +108,10 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-15.9"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-16.1"};
 }
 
-const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org","www.ia.omron.com","www.bosch-home.co.uk","av.jpn.support.panasonic.com","www.bosch-professional.com","www.lg.com","www.skf.com","www.philips.co.uk","www.hiflofiltro.com","www.abb.com","www.se.com","ap-ecat.boschaftermarket.com","www.mann-filter.com","wilo.com"]);
+const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org","www.ia.omron.com","www.bosch-home.co.uk","av.jpn.support.panasonic.com","www.bosch-professional.com","www.lg.com","www.skf.com","www.philips.co.uk","www.home-appliances.philips","www.hiflofiltro.com","www.abb.com","www.se.com","ap-ecat.boschaftermarket.com","www.mann-filter.com","wilo.com"]);
 export function validCatalogueRow(r,brand){
  try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&(r.type!=="car model"||(r.codeOrigin==="vehicle model label"&&r.sourcePolicy==="external-ocr-only"&&r.codes.length===1&&norm(r.codes[0]).length>=4))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
 }
