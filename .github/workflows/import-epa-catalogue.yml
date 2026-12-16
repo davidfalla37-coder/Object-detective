@@ -1,0 +1,23 @@
+name: Collect free EPA product catalogue candidates
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths:
+      - scripts/import-epa-catalogue.mjs
+      - .github/workflows/import-epa-catalogue.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/import-epa-catalogue.mjs --test
+      - run: node scripts/import-epa-catalogue.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epa-catalogue-candidates
+          path: epa-candidates.json
+          retention-days: 7
