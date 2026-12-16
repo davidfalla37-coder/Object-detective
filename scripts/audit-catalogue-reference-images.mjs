@@ -8,10 +8,20 @@ const out={checkedAt:new Date().toISOString(),inputCount:ids.length,items:{},sto
 const save=async()=>fs.writeFile('reference-image-audit.json',JSON.stringify(out,null,2));
 async function api(host,params){
   const url=new URL('https://'+host+'/w/api.php');url.search=new URLSearchParams({...params,format:'json',maxlag:'5'}).toString();
-  const r=await fetch(url,{headers:{'User-Agent':ua,Accept:'application/json'},signal:AbortSignal.timeout(30000)});
-  if(!r.ok)throw Error(host+' HTTP '+r.status);
-  const j=await r.json();if(j.error)throw Error(host+' '+j.error.code);
-  return j;
+  for(let attempt=0;attempt<3;attempt++){
+    const r=await fetch(url,{headers:{'User-Agent':ua,Accept:'application/json'},signal:AbortSignal.timeout(30000)});
+    const j=r.ok?await r.json():null;
+    if(r.ok&&!j.error)return j;
+    const transient=r.status===429||r.status===503||j?.error?.code==='maxlag';
+    const reason=r.ok?j.error.code:'HTTP '+r.status;
+    if(!transient||attempt===2)throw Error(host+' '+reason);
+    const retry=r.headers.get('Retry-After');
+    const supplied=retry&&(/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now());
+    const delay=Math.max(15000*(attempt+1),Number.isFinite(supplied)?supplied:0);
+    if(delay>120000)throw Error(host+' '+reason+'; retry later');
+    console.log('Provider busy; respecting retry interval '+delay+'ms');
+    await sleep(delay);
+  }
 }
 function media(s){try{const u=new URL(s);return u.protocol==='https:'&&u.hostname==='upload.wikimedia.org'&&!u.username&&!u.password&&!u.port?u.href:''}catch{return ''}}
 try{
