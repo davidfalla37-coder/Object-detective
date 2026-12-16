@@ -84,7 +84,7 @@ const engineeringHosts={"festo":["www.festo.com","media.festo.com","ftp.festo.co
 const isEngineering=r=>!!r&&Object.hasOwn(engineeringTypes,r.type);
 const engineeringContext=r=>Object.values(engineeringTypes).some(rx=>rx.test(norm(r?.object)));
 const numericArticle=/^[0-9]{4,20}$/;
-const labelledNumber=/\b(?:part\s*(?:number|no\.?|#)|article\s*(?:number|no\.?|#)|material\s*(?:number|no\.?|#)|p\s*\/\s*n)\s*[:=#-]?\s*([0-9]{4,20})(?![a-z0-9])/gi;
+const labelledNumber=/\b(?:part\s*(?:number|no\.?|#)|article\s*(?:number|no\.?|#)|material\s*(?:number|no\.?|#)|p\s*\/\s*n)\s*[:=#-]?\s*([0-9]{4,20})(?![a-z0-9]|[._/-][a-z0-9])/gi;
 const labelledNumbers=v=>Array.from(String(v??"").matchAll(labelledNumber),m=>m[1]);
 const engineeringPlain=v=>plainEvidence(String(v).replace(labelledNumber," $1 "));
 export function validEngineeringRow(r,brand){
