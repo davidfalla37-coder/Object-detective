@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const datasets=[['qbg3-d468','monitor'],['bghd-e2wd','washing machine'],['t9u7-4d2j','tumble dryer'],['pd96-rr3d','television'],['t2v6-g4nf','printer']];
+const datasets=[['p5st-her9','fridge freezer'],['q8py-6w3f','dishwasher'],['8t9c-g3tn','freezer'],['5xn2-dv4h','air conditioner'],['gaa3-swy6','air purifier'],['mgiu-hu4z','dehumidifier'],['2te3-nmxp','ceiling fan'],['8dv7-nngq','ventilating fan'],['ifxy-2uty','uninterruptible power supply']];
 function candidate(row,id,type){
  const brand=String(row.brand_name??'').trim(),code=String(row.model_number??'').trim(),uid=String(row.pd_id??'');
  if(!/^[A-Za-z0-9][A-Za-z0-9 &.'-]{0,60}$/.test(brand)||!/^\d{5,12}$/.test(uid)||!/^[A-Za-z0-9][A-Za-z0-9._/-]{3,59}$/.test(code)||!/[a-z]/i.test(code)||!/\d/.test(code))return null;
+ if(type==='fridge freezer'&&!/refrigerator.freezer/i.test(String(row.product_type??'')+' '+String(row.type??'')+' '+String(row.category??'')))return null;
  if(type==='monitor'&&!/^(?:computer )?monitors?$/i.test(String(row.display_type??'').trim()))return null;
  if(type==='television'&&!/^television(?: \(TV\))?$/i.test(String(row.product_type??'').trim()))return null;
  if(type==='printer'&&!/^printers?$/i.test(String(row.product_type??'').trim()))return null;
@@ -22,7 +23,7 @@ if(process.argv.includes('--test')){
    const response=await fetch(url,{headers:{Accept:'application/json','User-Agent':'ObjectDetectiveCatalogue/1.0'},signal:AbortSignal.timeout(25000)});
    if(!response.ok)throw Error('SOURCE_STOP '+id+' HTTP '+response.status);
    const body=await response.json();if(!Array.isArray(body))throw Error('Unexpected dataset response');
-   if(offset===0)console.log('SCHEMA '+id+' '+JSON.stringify(Object.keys(body[0]??{}))+' DISPLAY_TYPES '+JSON.stringify([...new Set(body.map(r=>r.display_type).filter(Boolean))]).slice(0,500)+' PRODUCT_TYPES '+JSON.stringify([...new Set(body.map(r=>r.product_type).filter(Boolean))]).slice(0,500));
+   if(offset===0)console.log('SCHEMA '+id+' '+JSON.stringify(Object.keys(body[0]??{}))+' DISPLAY_TYPES '+JSON.stringify([...new Set(body.map(r=>r.display_type).filter(Boolean))]).slice(0,500)+' PRODUCT_TYPES '+JSON.stringify([...new Set(body.map(r=>r.product_type).filter(Boolean))]).slice(0,500)+' TYPE_VALUES '+JSON.stringify([...new Set(body.map(r=>r.type).filter(Boolean))]).slice(0,500)+' CATEGORY_VALUES '+JSON.stringify([...new Set(body.map(r=>r.category).filter(Boolean))]).slice(0,700));
    const filtered=body.map(r=>candidate(r,id,type)).filter(Boolean);rows.push(...filtered);total+=body.length;valid+=filtered.length;
    if(body.length<pageSize)break;offset+=body.length;
    if(offset>100000)throw Error('Unexpected dataset size; review before retry');
