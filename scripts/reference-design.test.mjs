@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
-const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery,odUpgradeCatalogue,odUpgradeType,odFitmentCheck})',{URL});
+const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery,odUpgradeCatalogue,odUpgradeType,odFitmentCheck,OD_UPGRADE_CATALOGUE})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -135,4 +135,59 @@ test('multi-make fitment leads distinguish variant, generation, year and steerin
  assert.ok(get('Turbosmart','TS-0223-1268','diverter valve'));
  assert.equal(r.odFitmentCheck({},v).status,'unverified');
  assert.match(h,/Related upgrade, not identified from photo/);
+});
+
+test('all catalogue records: unique identities, exact code leads, no cross-vehicle or missing-detail fitment claims',()=>{
+ const catalogue=r.OD_UPGRADE_CATALOGUE;
+ assert.equal(new Set(catalogue.map(x=>x.brand+'|'+x.code)).size,catalogue.length);
+ assert.ok(new Set(catalogue.flatMap(x=>(x.fitments||[]).map(v=>v.make))).size>=10);
+ const objects={filter:'foam air filter',intake:'induction kit',intercooler:'intercooler',oilcooler:'oil cooler',blowoff:'blow-off valve',recirc:'recirculation valve',actuator:'turbo actuator',exhaust:'exhaust system',springs:'lowering springs'};
+ for(const row of catalogue){
+   assert.equal(new URL(row.source).protocol,'https:',row.code);
+   assert.equal(row.imageRights,'link-only',row.code);
+   const input={is_vehicle_part:true,brand:row.brand,manufacturer:row.brand,object:objects[row.type],part_number:row.code};
+   assert.equal(r.odUpgradeCatalogue(input)[0]?.code,row.code,row.brand+' '+row.code);
+   assert.equal(r.odUpgradeCatalogue({...input,is_vehicle_part:false}).length,0,row.code);
+   assert.equal(r.odUpgradeCatalogue({...input,part_number:'INVALID-999999'}).length,0,row.code);
+   if(!row.fitments?.length){assert.equal(r.odFitmentCheck(row,{make:'Ford',model:'Fiesta'}).status,'unverified');continue;}
+   for(const application of row.fitments){
+     const v={make:application.make,model:application.model,variant:application.variant,generation:application.generation,steering:application.steering,year:String(application.fromYear??application.toYear??2020)};
+     assert.equal(r.odFitmentCheck(row,v).status,'listed_lead',row.code+' '+JSON.stringify(v));
+     assert.match(r.odFitmentCheck(row,v).message,/Exact fitment remains unverified/);
+     for(const key of ['make','model','variant','generation','steering']){
+       if(!application[key])continue;
+       const wrong={...v,[key]:'definitely different'};
+       assert.equal(r.odFitmentCheck(row,wrong).status,'not_listed',row.code+' wrong '+key);
+       if(key!=='make'&&key!=='model'){
+         const missing={...v,[key]:''};
+         assert.notEqual(r.odFitmentCheck(row,missing).status,'listed_lead',row.code+' missing '+key);
+       }
+     }
+     if(application.fromYear||application.toYear){
+       assert.notEqual(r.odFitmentCheck(row,{...v,year:''}).status,'listed_lead',row.code+' missing year');
+       assert.equal(r.odFitmentCheck(row,{...v,year:'invalid'}).status,'not_listed',row.code+' invalid year');
+     }
+   }
+ }
+});
+test('independent fitment scenarios beyond Renault, including brakes and unrecorded vehicles',()=>{
+ const find=code=>r.OD_UPGRADE_CATALOGUE.find(x=>x.code===code);
+ const cases=[
+ ['ATIKBMW4',{make:'BMW',model:'M240i',variant:'B58'},'listed_lead'],
+ ['ATIKBMW4',{make:'BMW',model:'M240i',variant:'N55'},'not_listed'],
+ ['ATIKFK801',{make:'Honda',model:'Civic',variant:'Type R',generation:'FL5'},'not_listed'],
+ ['ATIKFK801',{make:'Honda',model:'Civic',variant:'Type R',generation:'FK8'},'listed_lead'],
+ ['FMINDK28',{make:'Hyundai',model:'Kona',variant:'N'},'listed_lead'],
+ ['FMINDK28',{make:'Hyundai',model:'Kona',variant:'N-Line'},'not_listed'],
+ ['TS-0223-1268',{make:'Subaru',model:'WRX',variant:'EJ25'},'not_listed'],
+ ['TS-0223-1268',{make:'Subaru',model:'WRX',variant:'FA24F'},'listed_lead'],
+ ['ATIKFO17',{make:'Ford',model:'Fiesta',variant:'1.0 EcoBoost',generation:'Mk8',year:'2022'},'not_listed'],
+ ['E10-55-019-01-22',{make:'Fiat',model:'124 Spider',variant:'Base',year:'2019'},'listed_lead'],
+ ['ATIKFIL4',{make:'Audi',model:'S3',variant:'2.0 TFSI'},'unverified']
+ ];
+ for(const [code,vehicle,expected] of cases)assert.equal(r.odFitmentCheck(find(code),vehicle).status,expected,code);
+ for(const v of [{brand:'Brembo',object:'brake caliper'},{brand:'Bilstein',object:'shock absorber'},{brand:'Bosch',object:'ABS wheel speed sensor'},{brand:'Garrett',object:'turbocharger'}]){
+   assert.equal(r.odUpgradeCatalogue({...v,is_vehicle_part:true,part_number:'Unknown'}).length,0);
+   assert.equal(r.odFitmentCheck(null,{make:'Volkswagen',model:'Golf'}).status,'unverified');
+ }
 });
