@@ -570,6 +570,7 @@ main{
       <div id="vehicle-shops">
         <h2>Find this vehicle part</h2>
         <div class="buttons">
+          <a id="vehicle-manufacturer-link" class="hidden" target="_blank" rel="noopener noreferrer">Manufacturer catalogue</a>
           <a id="vehicle-ebay" href="#">eBay Motors</a>
           <a id="vehicle-autodoc" href="#">AUTODOC</a>
           <a id="vehicle-euro" href="#">Euro Car Parts</a>
@@ -1294,6 +1295,11 @@ function refRetryDelay(header,now=Date.now()){
   return Math.max(60000,Number.isFinite(ms)?ms:3600000);
 }
 function refManufacturerPage(data){
+  // The manufacturer offers several sizes; link the range, never assert fitment.
+  const filterText=[data.brand,data.manufacturer,data.object,data.category].join(' ');
+  if(/\bairtec\b/i.test(filterText)&&/\bfoam\b/i.test(String(data.object||''))&&/\b(?:air|intake|induction)\b/i.test(String(data.object||''))&&/\bfilter\b/i.test(String(data.object||''))&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(String(data.object||''))){
+    return {url:'https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/',label:'View AIRTEC official foam filter range (size and fitment unconfirmed)'};
+  }
   // Verified external catalogue page: the image is NOT copied or embedded.
   const remote=refRemoteSpec(data), ids=refIds(data);
   if(remote&&refWords(data.brand).includes('tcl')&&ids.some(id=>/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&ids.every(id=>!/^RC[- ]?833/i.test(id)||/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&!/\bFMB[2-9]\b/i.test([data.object,data.model,data.variant,data.model_number,data.reported_model_code].join(' '))){
@@ -1440,6 +1446,19 @@ function refRemoteSpec(data){
 // Search the primary item separately from attached components; do not alter identification.
 function refPrimaryObject(data){
   return String(data.object||'').split(/\s+(?:with|including|alongside|fitted with|and its)\s+/i)[0].trim();
+}
+function refVehiclePartQuery(data){
+  const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
+  const valid=v=>v&&!/^(?:unknown|not confirmed|not available|unconfirmed|n\/a|not identified|not specified)$/i.test(v);
+  const brand=[data.manufacturer,data.brand].map(clean).find(valid)||'';
+  const part=clean(data.part_number);
+  const object=clean(refPrimaryObject(data));
+  if(/\bairtec\b/i.test(brand+' '+object)&&/\bfoam\b/i.test(object)&&/\bfilter\b/i.test(object)&&/\b(?:air|intake|induction)\b/i.test(object)&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(object)){
+    return ['AIRTEC',valid(part)?part:'','foam air filter'].filter(Boolean).join(' ');
+  }
+  const words=refWords(object).filter(w=>!refWords(brand).includes(w)&&!['unknown','unconfirmed','automotive','aftermarket','component'].includes(w));
+  const short=words.slice(0,7).join(' ');
+  return [brand,valid(part)?part:'',short].filter(Boolean).join(' ');
 }
 function refCompactQuery(data){
   const brand=refWords(data.brand),primary=refPrimaryObject(data);
@@ -1877,11 +1896,12 @@ function render(data,saveResult=true){
   if(isVehiclePart){
     for(const id of ['vehicle_type','manufacturer','part_number','compatible_vehicles','fitment_notes','common_failures','fitting_difficulty','vehicle_safety'])
       document.getElementById(id).textContent=data[id]||'Not confirmed from the photograph';
-    const vehicleQuery=encodeURIComponent([data.manufacturer,data.part_number,data.object,data.vehicle_type].filter(Boolean).join(' '));
+    const vehicleQuery=encodeURIComponent(refVehiclePartQuery(data));
     document.getElementById('vehicle-ebay').href='https://www.ebay.co.uk/sch/i.html?_nkw='+vehicleQuery;
     document.getElementById('vehicle-autodoc').href='https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
     document.getElementById('vehicle-euro').href='https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
     document.getElementById('vehicle-gsf').href='https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    const makerLink=document.getElementById('vehicle-manufacturer-link');const makerPage=refManufacturerPage(data);makerLink.classList.toggle('hidden',!makerPage);if(makerPage){makerLink.href=makerPage.url;makerLink.textContent=makerPage.label;}else makerLink.removeAttribute('href');
     document.getElementById('vehicle-motorcycle').href='https://www.google.com/search?q='+encodeURIComponent('UK motorcycle parts '+decodeURIComponent(vehicleQuery));
   }
     const query=encodeURIComponent(buildShopSearchTerms(data));

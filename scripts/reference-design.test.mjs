@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
 const catalogueGuard=h.slice(h.indexOf('function odCatalogueCandidate('),h.indexOf('function odShowCatalogueCandidate('));
-const r=vm.runInNewContext(catalogueGuard+'\n'+h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles})',{URL});
+const r=vm.runInNewContext(catalogueGuard+'\n'+h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -84,4 +84,13 @@ test('catalogue image candidates use only grounded Wikidata entity IDs and non-d
  assert.match(h,/refSearchCatalogueEntity\(target,catalogueQid\)/);
  assert.match(h,/No photo available for this item\./);
  assert.match(h,/empty\.textContent='Searching…'/);
+});
+
+test('AIRTEC device report: automotive search drops Unknown and links official filter range without claiming fitment',()=>{
+ const d={brand:'AIRTEC',manufacturer:'AIRTEC',part_number:'Unknown',object:'AIRTEC clamp-on foam engine air intake filter',vehicle_type:'Unknown'};
+ assert.equal(r.refVehiclePartQuery(d),'AIRTEC foam air filter');
+ assert.equal(r.refVehiclePartQuery({...d,part_number:'CC-501-70'}),'AIRTEC CC-501-70 foam air filter');
+ assert.equal(r.refManufacturerPage(d)?.url,'https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/');
+ assert.notEqual(r.refManufacturerPage({...d,object:'AIRTEC foam air filter sock'})?.url,r.refManufacturerPage(d)?.url);
+ assert.match(h,/encodeURIComponent\(refVehiclePartQuery\(data\)\)/);
 });
