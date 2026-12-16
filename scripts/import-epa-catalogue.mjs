@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const datasets=[['p5st-her9','fridge freezer'],['q8py-6w3f','dishwasher'],['8t9c-g3tn','freezer'],['5xn2-dv4h','air conditioner'],['gaa3-swy6','air purifier'],['mgiu-hu4z','dehumidifier'],['2te3-nmxp','ceiling fan'],['8dv7-nngq','ventilating fan'],['ifxy-2uty','uninterruptible power supply']];
+const datasets=[['p5st-her9','fridge freezer']];
 function candidate(row,id,type){
  const brand=String(row.brand_name??'').trim(),code=String(row.model_number??'').trim(),uid=String(row.pd_id??'');
  if(!/^[A-Za-z0-9][A-Za-z0-9 &.'-]{0,60}$/.test(brand)||!/^\d{5,12}$/.test(uid)||!/^[A-Za-z0-9][A-Za-z0-9._/-]{3,59}$/.test(code)||!/[a-z]/i.test(code)||!/\d/.test(code))return null;
- if(type==='fridge freezer'&&!/refrigerator.freezer/i.test(String(row.product_type??'')+' '+String(row.type??'')+' '+String(row.category??'')))return null;
+ if(type==='fridge freezer'&&!/^(?:Bottom Freezer|Top Freezer|Side-by-Side)$/i.test(String(row.type??'').trim()))return null;
  if(type==='monitor'&&!/^(?:computer )?monitors?$/i.test(String(row.display_type??'').trim()))return null;
  if(type==='television'&&!/^television(?: \(TV\))?$/i.test(String(row.product_type??'').trim()))return null;
  if(type==='printer'&&!/^printers?$/i.test(String(row.product_type??'').trim()))return null;
