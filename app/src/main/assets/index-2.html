@@ -1233,7 +1233,15 @@ let visualUserPhotoUrl='';
 // Independent public licensed catalogue; no AI calls or photo uploads.
 function refWords(s){return [...new Set(String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[])].filter(w=>!['unknown','unconfirmed','not','available','none','the','a','an','of','for','with','and','item','object','product','photo','image','file','jpg','jpeg','png','webp'].includes(w))}
 function refIds(data){
-  return [...new Set([data.model_number,data.reported_model_code,data.part_number,data.model].filter(x=>typeof x==='string'&&/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4))];
+  // Preserve tentative model codes as search leads, never as proof of an exact identification.
+  const normalise=value=>typeof value==='string'?value.trim().replace(/\s*\((?:not independently confirmed|not independently verified|not confirmed|unconfirmed|likely|tentative|possible match|not verified)\)\s*$/i,'').trim():'';
+  const ids=[data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
+  return [...new Set(ids)];
+}
+function refExactQuery(data){
+  const id=refIds(data)[0];if(!id)return '';
+  const brand=String(data.brand||'').trim();
+  return [refWords(brand).length?brand:'',id].filter(Boolean).join(' ');
 }
 function refHasId(text,id){const chunks=id.toLowerCase().match(/[a-z0-9]+/g)||[];return chunks.length>0&&new RegExp('(?:^|[^a-z0-9])'+chunks.join('[^a-z0-9]*')+'(?:$|[^a-z0-9])','i').test(text)}
 function refClean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()}
@@ -1286,6 +1294,11 @@ function refRetryDelay(header,now=Date.now()){
   return Math.max(60000,Number.isFinite(ms)?ms:3600000);
 }
 function refManufacturerPage(data){
+  // Verified external catalogue page: the image is NOT copied or embedded.
+  const remote=refRemoteSpec(data), ids=refIds(data);
+  if(remote&&refWords(data.brand).includes('tcl')&&ids.some(id=>/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&ids.every(id=>!/^RC[- ]?833/i.test(id)||/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&!/\bFMB[2-9]\b/i.test([data.object,data.model,data.variant,data.model_number,data.reported_model_code].join(' '))){
+    return {url:'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television',label:'View RC833A FMB1 reference photo at parts catalogue (possible variant)'};
+  }
   // Source-backed catalogue leads can provide a direct comparison page even when no licensed inline photograph exists.
   const candidate=odCatalogueCandidate(data);
   if(candidate&&candidate.imageRights==='link-only'&&!candidate.source.startsWith('https://www.wikidata.org/'))return {url:candidate.source,label:'View manufacturer catalogue reference (opens source)'};
@@ -1317,7 +1330,7 @@ function refCandidate(data,page){
     return '';
   };
   const remote=refRemoteSpec(data);
-  if(remote?.google&&(!remote.required.test(title+' '+desc)||/\b(?:roku|fire\s*tv)\b/i.test(title)))return null;
+  if(remote?.google&&((!exact&&!remote.required.test(title+' '+desc))||/\b(?:roku|fire\s*tv)\b/i.test(title)))return null;
   const titleAccessory=accessoryKind(title),objectAccessory=accessoryKind(data.object);
   if(titleAccessory&&titleAccessory!==objectAccessory)return null;
   const types=object.filter(w=>!brand.includes(w)&&w.length>=3&&!/\d/.test(w));
@@ -1436,7 +1449,7 @@ function refCompactQuery(data){
 }
 function refQueryPlan(target,query){
   const ids=refIds(target),vehicle=refVehicleFamily(target),family=refFamilySpec(target),design=refDesignSpec(target),remote=refRemoteSpec(target),lead=odReferenceLead(target);
-  const precise=ids[0]&&[target.brand,ids[0]].filter(x=>refWords(x).length).join(' ');
+  const precise=refExactQuery(target);
   return [...new Set([vehicle?.query,precise,ids[0],family?.query,design?.query,remote?.query,refCompactQuery(target),odLikelyFamilyQuery(target),vehicle&&'Renault Megane III Renault Sport',lead&&!ids.length?'TCL TV remote control':query,query,target.object].filter(Boolean))].slice(0,5);
 }
 // AbortSignal.timeout is not present in all supported mobile browsers.
@@ -1501,7 +1514,7 @@ async function searchReferenceCatalogue(data,query){
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
-  const publicQuery=family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  const publicQuery=refExactQuery(target)||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
     refOpenverseInFlight=true;
@@ -1574,7 +1587,7 @@ async function loadVisualReference(data,targetContainer){
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
   if(!query){empty.textContent='No reference available';note.textContent='No clear product name was available to search for a reference photograph.';return;}
-  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query);search.classList.remove('hidden');
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
     let payload=await searchReferenceCatalogue(data,query);
@@ -1585,7 +1598,7 @@ async function loadVisualReference(data,targetContainer){
     const remoteImage=!!refMediaUrl(payload.imageUrl);
     if(!embeddedImage&&!remoteImage){
       empty.textContent='No suitable reference available';
-      note.textContent='No matching reference with verified reuse permission was found. The identification is still available. The image-search link below may show additional candidates.';
+      note.textContent=official?'A possible catalogue reference is available at the link below. Its image cannot be displayed here without verified reuse permission.':'No matching reference with verified reuse permission was found. The identification is still available. The image-search link below may show additional candidates.';
       return;
     }
     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
