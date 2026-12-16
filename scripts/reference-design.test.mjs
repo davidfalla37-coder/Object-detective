@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
 const catalogueGuard=h.slice(h.indexOf('function odCatalogueCandidate('),h.indexOf('function odShowCatalogueCandidate('));
-const r=vm.runInNewContext(catalogueGuard+'\n'+h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage})',{URL});
+const r=vm.runInNewContext(catalogueGuard+'\n'+h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -73,4 +73,15 @@ test('16 Dec TCL RC833A device report: tentative code stays in exact photo searc
  assert.equal(d.exact_match_status,'likely');
  assert.match(h,/const publicQuery=refExactQuery\(target\)/);
  assert.match(h,/encodeURIComponent\(refExactQuery\(data\)/);
+});
+
+test('catalogue image candidates use only grounded Wikidata entity IDs and non-deprecated raster files',()=>{
+ const d={catalogue_match:{level:'candidate',name:'Nikon D5000',brand:'Nikon',source:'https://www.wikidata.org/wiki/Q1030263'}};
+ assert.equal(r.refCatalogueQid(d),'Q1030263');
+ assert.equal(r.refCatalogueQid({catalogue_match:{...d.catalogue_match,source:'https://example.com/wiki/Q1030263'}}),'');
+ const c=(value,rank='normal')=>({rank,mainsnak:{datavalue:{value}}});
+ assert.equal(JSON.stringify(r.refCatalogueFileTitles({claims:{P18:[c('Nikon_D5000.jpg','preferred'),c('Other.jpg'),c('Bad.jpg','deprecated')]}})),JSON.stringify(['File:Nikon D5000.jpg']));
+ assert.match(h,/refSearchCatalogueEntity\(target,catalogueQid\)/);
+ assert.match(h,/No photo available for this item\./);
+ assert.match(h,/empty\.textContent='Searching…'/);
 });

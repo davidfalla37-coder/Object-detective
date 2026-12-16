@@ -280,7 +280,8 @@ main{
     .visual-reference-source{display:inline-block;margin-top:5px;color:#8cddff;font-size:13px;font-weight:750}
     .visual-reference .feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
     .visual-reference .feedback-actions button{min-height:44px;padding:10px;font-size:13px}
-#result .visual-comparison-grid>div:nth-child(2):has(img:not([src]))::after{content:"No reference displayed";display:grid;place-items:center;min-height:112px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:12px;padding:6px}
+#result .visual-comparison-grid .od-reference-empty{display:grid;place-items:center;min-height:112px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:12px;padding:6px}
+#result .visual-comparison-grid .od-reference-empty.hidden{display:none!important}
 .od-compact-detail{font-size:12px;font-weight:400;color:var(--muted);margin:5px 0}.od-compact-detail[hidden]{display:none!important}.od-compact-detail p{margin:4px 0;overflow-wrap:anywhere}
 </style>
 </head>
@@ -357,7 +358,7 @@ main{
       <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
       <div class="visual-comparison-grid">
         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
-        <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
+        <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"><div id="od-reference-empty" class="od-reference-empty">Searching…</div></div>
       </div>
       <p class="visual-reference-credit" style="font-size:13px">Search may use <a href="https://openverse.org/" target="_blank" rel="noopener noreferrer">Openverse</a> (no endorsement).</p>
       <a id="visual-openverse-source" class="hidden" target="_blank" rel="noopener noreferrer">View possible reference at original source (licence not verified)</a>
@@ -1128,6 +1129,26 @@ function refDesignCandidate(data,page){
   return hit?{...hit,title:title.replace(/\.(?:jpe?g|png|webp)$/i,''),score:1,designOnly:true}:null;
 }
 
+function refCatalogueQid(data){
+  const c=odCatalogueCandidate(data);
+  return c?String(c.source).match(/^https:\/\/www\.wikidata\.org\/wiki\/(Q[1-9]\d*)$/)?.[1]||'':'';
+}
+function refCatalogueFileTitles(entity){
+  const claims=(entity?.claims?.P18||[]).filter(c=>c.rank!=='deprecated');
+  const preferred=claims.filter(c=>c.rank==='preferred');
+  return [...new Set((preferred.length?preferred:claims).map(c=>c.mainsnak?.datavalue?.value).filter(x=>typeof x==='string'&&x.length<240&&/\.(jpe?g|png|webp)$/i.test(x)&&!/[|\r\n]/.test(x)).map(x=>'File:'+x.replace(/_/g,' ')))].slice(0,3);
+}
+async function refSearchCatalogueEntity(target,qid){
+  const q=new URLSearchParams({action:'wbgetentities',ids:qid,props:'claims',format:'json',origin:'*',maxlag:'5'});
+  const entity=await refFetch('https://www.wikidata.org/w/api.php?'+q,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!entity.ok||entity.payload?.error)throw Error('Catalogue entity unavailable');
+  const titles=refCatalogueFileTitles(entity.payload?.entities?.[qid]);if(!titles.length)return [];
+  const p=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*',maxlag:'5'});
+  const photos=await refFetch('https://commons.wikimedia.org/w/api.php?'+p,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!photos.ok||photos.payload?.error)throw Error('Catalogue image metadata unavailable');
+  // P18 is only a lead: identity, variant, original metadata and licence checks still apply.
+  return Object.values(photos.payload?.query?.pages||{}).filter(page=>/^image\/(?:jpeg|png|webp)$/.test(page.imageinfo?.[0]?.mime||'')&&!refClean(page.imageinfo?.[0]?.extmetadata?.Restrictions?.value)&&refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
+}
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const ids=refIds(data),lead=odReferenceLead(data);
@@ -1147,6 +1168,7 @@ async function searchReferenceCatalogue(data,query){
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
   const publicQuery=refExactQuery(target)||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  const catalogueQid=refCatalogueQid(target);if(catalogueQid)requests.push(refSearchCatalogueEntity(target,catalogueQid));
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
     refOpenverseInFlight=true;
@@ -1189,6 +1211,7 @@ async function loadVisualReference(data,targetContainer){
   const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
   if(manualComparisonUrl){URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl='';}
   referenceImage.onload=null;referenceImage.onerror=null;
+  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Searching…';
   if(targetContainer)targetContainer.appendChild(panel);
   else{
     const start=result.querySelector('.od-new-investigation');if(start)result.insertBefore(panel,start);
@@ -1219,7 +1242,7 @@ async function loadVisualReference(data,targetContainer){
   const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
-  if(!query){note.textContent='No clear product name was available to search for a reference photograph.';return;}
+  if(!query){empty.textContent='No photo available';note.textContent='No photo available for this item.';return;}
   search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
@@ -1230,7 +1253,7 @@ async function loadVisualReference(data,targetContainer){
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
     const remoteImage=!!refMediaUrl(payload.imageUrl);
     if(!embeddedImage&&!remoteImage){
-      note.textContent=official?'A possible catalogue reference is available at the link below. Its image cannot be displayed here without verified reuse permission.':'No matching reference with verified reuse permission was found. The identification is still available. The image-search link below may show additional candidates.';
+      empty.textContent='No photo available';note.textContent='No photo available for this item.';
       return;
     }
     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
@@ -1239,7 +1262,7 @@ async function loadVisualReference(data,targetContainer){
       if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
-      referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
+      empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
       note.textContent=(payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     referenceImage.onerror=()=>{
@@ -1250,12 +1273,12 @@ async function loadVisualReference(data,targetContainer){
         return;
       }
       const next=alternatives.shift();if(next&&refMediaUrl(next.imageUrl)){payload=next;triedRemoteFallback=false;referenceImage.src=payload.imageUrl;return;}
-      referenceImage.removeAttribute('src');
+      referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');empty.textContent='Photo temporarily unavailable';
       note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
     };
     referenceImage.src=embeddedImage?payload.imageDataUrl:payload.imageUrl;
   }catch(error){
-    if(requestId===visualReferenceRequestId&&generation===investigationGeneration)note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';
+    if(requestId===visualReferenceRequestId&&generation===investigationGeneration){empty.textContent='Photo temporarily unavailable';note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';}
   }
 }
 let manualComparisonUrl='';
@@ -1279,6 +1302,7 @@ document.getElementById('visual-reference-mismatch').onclick=()=>{
   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
   document.getElementById('visual-reference-credit').textContent='';
   document.getElementById('visual-reference').querySelector('.feedback-actions').style.display='none';
+  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Reference rejected';
   document.getElementById('visual-reference-note').textContent='Incorrect comparison removed. Your identification remains available; use the model number to check a suitable reference.';
   document.getElementById('visual-reference-feedback').textContent='The rejected picture is not evidence for this identification.';
 };
