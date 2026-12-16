@@ -127,3 +127,20 @@ test('industrial sensor evidence and CC0-only external data',()=>{
  const ext={...PRODUCTS.find(x=>x.id==='samsung-buds3-pro'),source:'https://www.wikidata.org/wiki/Q123',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'};
  assert.equal(lookupCatalogue({...buds,model_number:'SM-R630',exact_match_status:'likely'},[],[ext]),null);
 });
+
+test('new household catalogue categories require independent maker and printed model evidence',async()=>{
+ const examples=[['kettle','TWK7201GB','electric kettle'],['toaster','TAT7203GB','toaster'],['microwave','BFL523MB0B','microwave oven'],['vacuum cleaner','BCS932BGB','cordless vacuum cleaner'],['air fryer','MAF671B0GB','air fryer'],['fridge freezer','KGN34NWEAG','fridge-freezer'],['tumble dryer','WTH85226GB','tumble dryer'],['oven','HBG7341B1B','built-in oven'],['induction hob','PUE611BB5B','induction hob'],['hand mixer','MFQ2420BGB','hand mixer'],['blender','MSM6M622GB','hand blender'],['coffee machine','TIG20119','coffee machine'],['coffee grinder','MKM6003NGB','coffee grinder'],['electric shaver','S5585/30','electric shaver'],['hair dryer','BHD837/03','hair dryer'],['steam iron','DST8050/26','steam iron']];
+ for(const [type,code,object] of examples){
+  const brand=/^(?:electric shaver|hair dryer|steam iron)$/.test(type)?'Philips':'Bosch';
+  const row={id:'test-'+code.toLowerCase().replace(/[^a-z0-9]+/g,'-'),brand,name:code+' '+type,type,codes:[code],aliases:[],source:brand==='Bosch'?'https://www.bosch-home.co.uk/en/category/small-appliances':'https://www.philips.co.uk/',checked:'2026-12-16',imageRights:'link-only',sourcePolicy:'external-ocr-only'};
+  const data={brand,object,model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+  assert.equal(lookupCatalogue(data,[ocr(brand+' '+code)],[row])?.id,row.id,type);
+  assert.equal(lookupCatalogue(data,[],[row]),null,type);
+  assert.equal(lookupCatalogue(data,[ocr(brand),ocr(code,1)],[row]),null,type);
+  assert.equal(lookupCatalogue({...data,object:'replacement '+object+' part'},[ocr(brand+' '+code)],[row]),null,type);
+  assert.equal(lookupCatalogue({...data,object:'computer mouse'},[ocr(brand+' '+code)],[row]),null,type);
+  const found=await withIndexedCatalogue(data,[ocr(brand+' '+code)],{url:'https://preview.example.invalid',key:'test',fetcher:async()=>({ok:true,json:async()=>[{record:row}]})});
+  assert.equal(found.catalogue_match?.id,row.id,type);
+  assert.equal(found.exact_match_status,'not_confirmed');
+ }
+});
