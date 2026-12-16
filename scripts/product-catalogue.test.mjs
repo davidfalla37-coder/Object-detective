@@ -144,3 +144,17 @@ test('new household catalogue categories require independent maker and printed m
   assert.equal(found.exact_match_status,'not_confirmed');
  }
 });
+
+
+test('EPA source evidence is restricted to approved dataset, category and same-photo printed model',async()=>{
+ const row={id:'epa-qbg3-d468-2341264',brand:'Dell',name:'Dell UP3218Kt monitor',type:'monitor',codes:['UP3218Kt'],aliases:[],source:'https://data.energystar.gov/d/qbg3-d468',checked:'2026-12-16',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'EPA open data',codeOrigin:'model number'};
+ const obj={brand:'Dell',object:'Dell computer monitor',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const opts={url:'https://test.supabase.co',key:'test',fetcher:async()=>({ok:true,json:async()=>[{record:row}]})};
+ const found=await withIndexedCatalogue(obj,[ocr('Dell UP3218Kt')],opts);
+ assert.equal(found.catalogue_match?.id,row.id);assert.equal(found.exact_match_status,'not_confirmed');assert.match(found.catalogue_match.basis,/ENERGY STAR/);
+ assert.equal((await withIndexedCatalogue({...obj,model_number:'UP3218Kt',exact_match_status:'likely'},[],opts)).catalogue_match,null);
+ assert.equal((await withIndexedCatalogue(obj,[ocr('Dell'),ocr('UP3218Kt',1)],opts)).catalogue_match,null);
+ for(const bad of [{...row,source:'https://data.energystar.gov/d/pd96-rr3d'},{...row,source:row.source+'?x=1'},{...row,sourcePolicy:undefined},{...row,codes:['UP3218*']}]){
+  assert.equal((await withIndexedCatalogue(obj,[ocr('Dell UP3218Kt')],{...opts,fetcher:async()=>({ok:true,json:async()=>[{record:bad}]})})).catalogue_match,null);
+ }
+});
