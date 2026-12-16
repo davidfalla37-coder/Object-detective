@@ -47,6 +47,12 @@ jobs:
               assert result.get("found") is True and "Jam Shed Chilli Jam" in result["product"]["name"], result
               assert result.get("code") == code, result
               print(code + ": exact web catalogue reference retrieved")
+          for code, fmt, quantity in [("4062172406932","EAN_13","2 bulbs"),("04062172406932","GTIN_14","2 bulbs"),("4062172420341","EAN_13","1 bulb"),("4062172406949","EAN_13","10 bulbs (shipping pack)"),("4062172420358","EAN_13","5 bulbs (shipping pack)")]:
+              result = lookup(code, fmt)
+              assert result.get("found") is True and result["product"]["brand"] == "OSRAM", result
+              assert result["product"]["quantity"] == quantity and "off-road only" in result["product"]["type"], result
+              assert result.get("code") == code, result
+              print(code + ": manufacturer packaging match retrieved")
           body = json.dumps({"code":"5010134923002","format":"EAN_13","mode":"extras","needImage":False}).encode()
           req = urllib.request.Request(endpoint,data=body,headers={"Content-Type":"application/json"},method="POST")
           with urllib.request.urlopen(req,timeout=20) as res:
