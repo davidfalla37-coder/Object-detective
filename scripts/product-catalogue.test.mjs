@@ -158,3 +158,17 @@ test('EPA source evidence is restricted to approved dataset, category and same-p
   assert.equal((await withIndexedCatalogue(obj,[ocr('Dell UP3218Kt')],{...opts,fetcher:async()=>({ok:true,json:async()=>[{record:bad}]})})).catalogue_match,null);
  }
 });
+
+
+test('additional EPA appliance categories require matching source, brand, category and printed code',async()=>{
+ const datasets={'fridge freezer':'p5st-her9','dishwasher':'q8py-6w3f','freezer':'8t9c-g3tn','air conditioner':'5xn2-dv4h','air purifier':'gaa3-swy6','dehumidifier':'mgiu-hu4z','ceiling fan':'2te3-nmxp','ventilating fan':'8dv7-nngq','uninterruptible power supply':'ifxy-2uty'};
+ for(const [type,ds] of Object.entries(datasets)){
+  const row={id:'epa-'+ds+'-1234567',brand:'Example',name:'Example TX123 '+type,type,codes:['TX123'],aliases:[],source:'https://data.energystar.gov/d/'+ds,checked:'2026-12-16',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'EPA open data',codeOrigin:'model number'};
+  const obj={brand:'Example',object:'Example '+type,model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+  const opts={url:'https://test.supabase.co',key:'test',fetcher:async()=>({ok:true,json:async()=>[{record:row}]})};
+  assert.equal((await withIndexedCatalogue(obj,[ocr('Example TX123')],opts)).catalogue_match?.id,row.id,type);
+  assert.equal((await withIndexedCatalogue(obj,[ocr('Example'),ocr('TX123',1)],opts)).catalogue_match,null,type);
+  assert.equal((await withIndexedCatalogue({...obj,object:'Example replacement '+type+' part'},[ocr('Example TX123')],opts)).catalogue_match,null,type);
+  assert.equal((await withIndexedCatalogue({...obj,object:'Example toaster'},[ocr('Example TX123')],opts)).catalogue_match,null,type);
+ }
+});
