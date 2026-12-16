@@ -1,0 +1,3 @@
+# Performance upgrade catalogue (preview)
+
+First curated batch: 9 individual factual manufacturer listing references from AIRTEC, Forge Motorsport and Ramair. Manufacturer image use is link-only. Price observations are from retrieved source snapshots, not live quotes; conflicting or unavailable listings have null prices. Model-code leads do not establish fitment or exact identity. AIRTEC foam filter range and example complete kit are separated. User condition declaration changes the current display only; no resale price is recalculated or persisted by this feature. Before larger imports, obtain explicit commercial catalogue reuse permission or an authorised feed. No paid API or photo scraping.

@@ -1314,6 +1314,70 @@ async function refSearchCatalogueEntity(target,qid){
   // P18 is only a lead: identity, variant, original metadata and licence checks still apply.
   return Object.values(photos.payload?.query?.pages||{}).filter(page=>/^image\/(?:jpeg|png|webp)$/.test(page.imageinfo?.[0]?.mime||'')&&!refClean(page.imageinfo?.[0]?.extmetadata?.Restrictions?.value)&&refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
 }
+// Curated factual listing references only; no product photos or catalogue descriptions copied.
+const OD_UPGRADE_CATALOGUE=[{"brand":"AIRTEC","code":"ATIKFIL4","name":"Replacement foam air filter range","type":"filter","price":50.99,"from":true,"scope":"replacement component","application":"Various AIRTEC kits; confirm filter diameter and variant","source":"https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/","aliases":["AIRTEC-CC-501-70","AIRTEC-CC-175-70","AIRTEC-CC-175-80","AIRTEC-CC-175-90"],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKREN5","name":"Mégane III RS induction kit","type":"intake","price":255.2,"from":true,"scope":"complete kit","application":"Renault Mégane III RS250/265/275 Trophy","source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-renault-megane-3-rs-250/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATINTREN3","name":"Stage 1 intercooler kit","type":"intercooler","price":636.87,"from":true,"scope":"complete kit","application":"Renault Mégane III RS250/265; see manufacturer","source":"https://www.airtecmotorsport.com/product/megane-3-rs-250-and-265-60mm-core-intercooler-upgrade-with-air-ram-scoop/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATINTREN4","name":"Stage 2 intercooler kit","type":"intercooler","price":700.68,"from":true,"scope":"complete kit","application":"Renault Mégane III RS250/265/275 Trophy","source":"https://www.airtecmotorsport.com/product/airtec-megane-3-rs-250-and-265-stage-2-facelift/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATMSREN12","name":"Oil cooler kit","type":"oilcooler","price":418.89,"from":false,"scope":"complete kit","application":"Renault Mégane III RS250/265/275 Trophy","source":"https://www.airtecmotorsport.com/product/atmsren12-airtec-motorsport-oil-cooler-for-renault-megane-rs-mk3/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Forge Motorsport","code":"FMDVRMA","name":"Blow-off valve kit","type":"blowoff","price":null,"from":false,"scope":"complete kit","application":"Renault Mégane RS250/265/275","source":"https://www.forgemotorsport.co.uk/Blow_Off_Valve_for_Renault_Megane_RS250265275--product--786.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer page marked discontinued; verify availability"},{"brand":"Forge Motorsport","code":"FMDVRMR","name":"Recirculation valve","type":"recirc","price":null,"from":false,"scope":"component and fittings","application":"Multiple vehicles including Renault Mégane III RS; confirm application","source":"https://www.forgemotorsport.co.uk/Recirculation_Valve_for_Honda_Hyundai_Kia_Renault_Saab_and_Volvo--product--787.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer page marked discontinued; verify availability"},{"brand":"Forge Motorsport","code":"FMACMEG","name":"Adjustable turbo actuator","type":"actuator","price":null,"from":false,"scope":"component","application":"Renault Mégane 225/230 and RS250/265/275; turbo specific","source":"https://www.forgemotorsport.co.uk/Adjustable_Actuator_for_Renault_Megane_225230_and_RS250265275--product--84.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer page marked discontinued; verify availability"},{"brand":"Ramair","code":"JSK-314-BK","name":"Mégane III RS foam induction kit","type":"intake","price":null,"from":false,"scope":"complete kit","application":"Renault Mégane III 2.0 RS","source":"https://ramair-filters.co.uk/intake-kits/car-intake-kits/ramair-air-filter-induction-fit-to-fit-renault-megane-3-2-0-rs/","aliases":["5056185633545"],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null}];
+
+function odUpgradeType(object){
+ const s=String(object||'').toLowerCase();
+ if(/\b(?:or|possibly|either|versus|replica|compatible replacement|sock|cleaner|cleaning kit|panel filter|cabin filter)\b/.test(s))return '';
+ if(/\b(?:induction|air intake|intake)\s+(?:kit|system)\b/.test(s)&&!/\b(?:filter (?:for|from)|filter only|replacement filter)\b/.test(s))return 'intake';
+ if(/\b(?:air|intake|induction)\b/.test(s)&&/\bfilter\b/.test(s)&&!/\b(?:oil filter|fuel filter)\b/.test(s))return 'filter';
+ if(/\bintercooler\b/.test(s)&&!/\b(?:hose|pipe|bracket|mount|scoop)\b/.test(s))return 'intercooler';
+ if(/\boil cooler\b/.test(s)&&!/\b(?:hose|pipe|bracket)\b/.test(s))return 'oilcooler';
+ if(/\b(?:blow[- ]off|dump)\s+valve\b/.test(s)&&!/\b(?:recirculat|diverter)/.test(s))return 'blowoff';
+ if(/\b(?:recirculation|diverter)\s+valve\b/.test(s))return 'recirc';
+ if(/\b(?:turbo|wastegate)\b/.test(s)&&/\bactuator\b/.test(s))return 'actuator';
+ return '';
+}
+function odUpgradeBrand(value){
+ const b=refWords(value).join(' ');
+ return b==='airtec'||b==='airtec motorsport'?'AIRTEC':b==='forge'||b==='forge motorsport'?'Forge Motorsport':b==='ramair'||b==='ramair filters'?'Ramair':'';
+}
+function odUpgradeCatalogue(data){
+ if(data.is_vehicle_part!==true)return [];
+ const type=odUpgradeType(data.object);if(!type)return [];
+ const brand=odUpgradeBrand(data.brand)||odUpgradeBrand(data.manufacturer);
+ if(!brand||[data.brand,data.manufacturer].map(odUpgradeBrand).filter(Boolean).some(b=>b!==brand))return [];
+ const codes=refIds(data).map(s=>s.toUpperCase().replace(/[^A-Z0-9]/g,''));
+ const matches=OD_UPGRADE_CATALOGUE.filter(r=>r.brand===brand&&r.type===type&&[r.code,...r.aliases].some(c=>codes.includes(c.toUpperCase().replace(/[^A-Z0-9]/g,''))));
+ if(matches.length>1)return [];
+ if(matches.length===1)return [{...matches[0],basis:'Model-code lead — verify the label and scope'}];
+ if(brand==='AIRTEC'&&type==='filter'&&/\bfoam\b/i.test(data.object)&&!codes.length){
+   const filter=OD_UPGRADE_CATALOGUE.find(r=>r.code==='ATIKFIL4');
+   const kit=OD_UPGRADE_CATALOGUE.find(r=>r.code==='ATIKREN5');
+   return [{...filter,basis:'Replacement filter range — exact variant unconfirmed'},{...kit,basis:'Example complete kit — not the photographed item or confirmed fitment',example:true}];
+ }
+ return [];
+}
+function odRenderUpgradeCatalogue(data){
+ const anchor=document.getElementById('visual-reference');if(!anchor)return;
+ let panel=document.getElementById('od-upgrade-prices');
+ if(!panel){panel=document.createElement('details');panel.id='od-upgrade-prices';panel.className='card';}
+ anchor.after(panel);panel.replaceChildren();
+ const rows=odUpgradeCatalogue(data),summary=document.createElement('summary');
+ summary.textContent=rows.length?'New prices and condition':'Confirm item condition';panel.append(summary);panel.open=rows.length>0;
+ for(const row of rows){
+   const p=document.createElement('p'),a=document.createElement('a');
+   a.href=row.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.brand+' '+row.code+' — '+row.name;
+   const price=row.price==null?'New price not verified':(row.from?'From ':'')+'£'+row.price.toFixed(2)+' incl. VAT';
+   p.append(a,document.createTextNode(' · '+price+' · '+row.scope+'. '+row.basis+'. Listed application: '+row.application+'.'+(row.availability?' '+row.availability+'.':'')));
+   panel.append(p);
+ }
+ if(rows.length){const note=document.createElement('p');note.className='explain';note.textContent='Manufacturer listing snapshots reviewed 16 Dec 2026; prices may have changed. Kit prices are not component resale values. Confirm fitment, scope and current price on the linked page. No manufacturer photos copied.';panel.append(note);}
+ const label=document.createElement('label'),select=document.createElement('select'),note=document.createElement('p');
+ label.textContent='Your known condition (optional)';label.htmlFor='od-owner-condition';select.id='od-owner-condition';
+ for(const [v,s] of [['','Use photo assessment'],['new','Brand new / unused'],['used','Used'],['damaged','Damaged / incomplete'],['unknown','Not sure']]){const o=document.createElement('option');o.value=v;o.textContent=s;select.append(o);}
+ note.className='explain';note.textContent='Your declaration applies to this result only. It is not an independently verified condition.';
+ select.onchange=()=>{
+   const value=document.getElementById('value_estimate'),detail=document.getElementById('od-full-value_estimate');
+   if(!select.value){odApplyCompactResult(data);note.textContent='Your declaration applies to this result only. It is not an independently verified condition.';return;}
+   if(value)value.textContent='Not revalued';
+   if(detail)detail.hidden=true;
+   note.textContent='Owner reports: '+select.options[select.selectedIndex].text+'. Previous AI resale estimate hidden; a fresh valuation for this condition has not been verified.';
+ };
+ panel.append(label,select,note);
+}
+
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const ids=refIds(data),lead=odReferenceLead(data);
@@ -1563,6 +1627,7 @@ function render(data,saveResult=true){
   document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   currentFeedbackData=data;
   loadVisualReference(data);
+  odRenderUpgradeCatalogue(data);
   document.getElementById('feedback-correction').classList.add('hidden');
   document.getElementById('feedback-vote').classList.remove('hidden');
   document.getElementById('feedback-status').textContent=data.user_confirmed_result?'This confirmed result is locked for these exact photos on this device.':data.user_correction?'Your correction is saved for this photo set on this device.':'';
