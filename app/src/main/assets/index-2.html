@@ -1073,6 +1073,11 @@ function refRetryDelay(header,now=Date.now()){
   return Math.max(60000,Number.isFinite(ms)?ms:3600000);
 }
 function refManufacturerPage(data){
+  // Source-backed catalogue leads can provide a direct comparison page even when no licensed inline photograph exists.
+  const candidate=odCatalogueCandidate(data);
+  if(candidate&&candidate.imageRights==='link-only'&&!candidate.source.startsWith('https://www.wikidata.org/'))return {url:candidate.source,label:'View manufacturer catalogue reference (opens source)'};
+  const named=String(data.object||'');
+  if(/\bosram\b/i.test(named)&&/\bledriving\s+hl\s+easy\s+gen\s*2\b/i.test(named)&&/\bh7\s*\/\s*h18\b/i.test(named)&&/\b(?:headlight|headlamp|bulbs?)\b/i.test(named)&&! /\b(?:hlm|h4|h19|h15|h11|adapter|adaptor|replacement cap)\b/i.test(named))return {url:'https://www.osram.com/ecat/LEDriving%20HL%20EASY%20GEN%202%20H7-H18-LEDriving%20HL%20EASY-LED%20high%20and%20low%20beam%20lamps-Car%20lighting-Automotive/com/en/GPS01_32311385/ZMP_4069390/',label:'View OSRAM manufacturer photographs (possible match)'};
   const words=refWords([data.brand,data.object,data.model,data.model_number,data.reported_model_code].join(' ')), raw=[data.model,data.model_number,data.reported_model_code,data.object].join(' ');
   if(words.includes('dualsense')&&words.includes('controller')&&refHasId(raw,'CFI-ZCT2W'))return {url:'https://www.playstation.com/en-gb/accessories/dualsense-wireless-controller/buy-now/',label:'View official PlayStation controller range'};
   if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
@@ -1422,7 +1427,7 @@ function odApplyCompactResult(data){
 function odCatalogueCandidate(data){
  const c=data.catalogue_match;
  if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
- try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
+ try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org','www.ia.omron.com','www.bosch-home.co.uk','av.jpn.support.panasonic.com','www.bosch-professional.com','www.lg.com','www.skf.com','www.philips.co.uk','www.hiflofiltro.com','www.abb.com','www.se.com','ap-ecat.boschaftermarket.com','www.mann-filter.com','wilo.com'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
  return c;
 }
 function odShowCatalogueCandidate(data){
