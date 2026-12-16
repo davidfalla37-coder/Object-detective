@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
-const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject})',{URL});
+const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -57,4 +57,19 @@ test('reference queries preserve model codes and mobile-compatible timeouts',()=
   assert.match(h,/vehicle\?\.query,precise,ids\[0\]/);
   assert.match(h,/new AbortController\(\)/);
   assert.match(h,/finally\{clearTimeout\(timer\);\}/);
+});
+
+test('16 Dec TCL RC833A device report: tentative code stays in exact photo search without upgrading confidence',()=>{
+ const d={brand:'TCL',object:'TCL RC833A smart TV voice remote control',model:'RC833A (not independently confirmed)',identifying_clues:'TCL Channel key, voice assistant',exact_match_status:'likely'};
+ assert.equal(r.refIds(d)[0],'RC833A');
+ assert.equal(r.refExactQuery(d),'TCL RC833A');
+ assert.equal(r.refCandidate(d,page('TCL RC833A remote control'))?.title,'TCL RC833A remote control.jpg');
+ assert.equal(r.refCandidate(d,page('TCL RC833 remote control')),null);
+ assert.equal(r.refCandidate(d,page('TCL RC833A remote control','All rights reserved')),null);
+ assert.equal(r.refCandidate(d,page('TCL RC833A Roku remote control')),null);
+ assert.equal(r.refManufacturerPage(d)?.url,'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television');
+ assert.notEqual(r.refManufacturerPage({...d,model:'RC833A FMB5'})?.url,'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television');
+ assert.equal(d.exact_match_status,'likely');
+ assert.match(h,/const publicQuery=refExactQuery\(target\)/);
+ assert.match(h,/encodeURIComponent\(refExactQuery\(data\)/);
 });
