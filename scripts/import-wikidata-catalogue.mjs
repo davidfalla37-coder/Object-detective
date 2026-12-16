@@ -18,7 +18,7 @@ if(process.argv.includes('--test')){
  assert.equal(result.length,1);assert.deepEqual(result[0].codes,['AB-123','AB-124']);assert.equal(result[0].status,'pending_review');console.log('Import validation passed.');
 }else{
  // Batch acquisition of existing supported classes; no image copying or paid APIs.
- const classes=[['Q109672300','lens model'],['Q135911675','video game controller model'],['Q109736715','washing machine model']];
+ const classes=[['Q136260412','computer monitor model'],['Q109796918','television model'],['Q128493564','printer model'],['Q127604357','earbuds model']];
  const merged=new Map();let sourceRows=0;
  for(const [qid,type] of classes){
   const query='SELECT DISTINCT ?item ?itemLabel ?makerLabel ?code WHERE { { SELECT DISTINCT ?item ?maker ?code WHERE { ?item wdt:P31 wd:'+qid+'; wdt:P176 ?maker . OPTIONAL { ?item wdt:P13351 ?code } } LIMIT 1500 } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . } }';
@@ -39,7 +39,7 @@ if(process.argv.includes('--test')){
    const k=JSON.stringify([row.qid,row.brand,row.type]);const previous=merged.get(k);
    const origins=enriched.filter(x=>x.item.value.endsWith('/'+row.qid)&&x.makerLabel.value===row.brand).map(x=>x.origin);
    // Conservative policy for mixed sources.
-   row.codeOrigin=origins.includes('model label')?'model label':'model number';row.catalogueDomain='electronics-bulk-3';
+   row.codeOrigin=origins.includes('model label')?'model label':'model number';row.catalogueDomain='electronics-bulk-6';
    if(previous){previous.codes=[...new Set([...previous.codes,...row.codes])];if(row.codeOrigin==='model label')previous.codeOrigin='model label';}else merged.set(k,row);
   }
   console.log('CLASS '+qid+' ROWS='+bindings.length);await new Promise(resolve=>setTimeout(resolve,1000));
