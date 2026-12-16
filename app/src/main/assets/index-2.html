@@ -1338,7 +1338,10 @@ function odUpgradeCatalogue(data){
  const type=odUpgradeType(data.object);if(!type)return [];
  const brand=odUpgradeBrand(data.brand)||odUpgradeBrand(data.manufacturer);
  if(!brand||[data.brand,data.manufacturer].map(odUpgradeBrand).filter(Boolean).some(b=>b!==brand))return [];
- const codes=refIds(data).map(s=>s.toUpperCase().replace(/[^A-Z0-9]/g,''));
+ // Some genuine performance-part references are all letters (e.g. FMDVRMR).
+ const normalise=s=>String(s||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|likely|not verified)\)\s*$/i,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const knownCodes=new Set(OD_UPGRADE_CATALOGUE.filter(r=>r.brand===brand).flatMap(r=>[r.code,...r.aliases].map(normalise)));
+ const codes=[...new Set([...refIds(data).map(normalise),...[data.part_number,data.model_number,data.reported_model_code,data.model].map(normalise).filter(c=>knownCodes.has(c))])];
  const matches=OD_UPGRADE_CATALOGUE.filter(r=>r.brand===brand&&r.type===type&&[r.code,...r.aliases].some(c=>codes.includes(c.toUpperCase().replace(/[^A-Z0-9]/g,''))));
  if(matches.length>1)return [];
  if(matches.length===1)return [{...matches[0],basis:'Model-code lead — verify the label and scope'}];
