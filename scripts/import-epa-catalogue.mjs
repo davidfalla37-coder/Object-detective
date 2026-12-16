@@ -5,13 +5,14 @@ function candidate(row,id,type){
  const brand=String(row.brand_name??'').trim(),code=String(row.model_number??'').trim(),uid=String(row.pd_id??'');
  if(!/^[A-Za-z0-9][A-Za-z0-9 &.'-]{0,60}$/.test(brand)||!/^\d{5,12}$/.test(uid)||!/^[A-Za-z0-9][A-Za-z0-9._/-]{3,59}$/.test(code)||!/[a-z]/i.test(code)||!/\d/.test(code))return null;
  if(type==='monitor'&&!/^(?:computer )?monitors?$/i.test(String(row.display_type??'').trim()))return null;
- if(type==='printer'&&!/^printer$/i.test(String(row.product_type??'').trim()))return null;
- if(/combo|combination|all.in.one|laundry center/i.test(String(row.special_type??'')+' '+String(row.product_type??'')))return null;
+ if(type==='television'&&!/^television(?: \(TV\))?$/i.test(String(row.product_type??'').trim()))return null;
+ if(type==='printer'&&!/^printers?$/i.test(String(row.product_type??'').trim()))return null;
+ if(/combo|combination|all.in.one|laundry center/i.test(String(row.special_type??'')+' '+String(row.product_type??'')+' '+String(row.type??'')))return null;
  return {id:'epa-'+id+'-'+uid,brand,code,type,source:'https://data.energystar.gov/d/'+id,sourceLicense:'EPA open data',status:'pending_review',market:'US certification listing; regional availability not verified'};
 }
 if(process.argv.includes('--test')){
  const base={brand_name:'Example',model_number:'AB-123',pd_id:'1234567',display_type:'Computer Monitor'};
- assert(candidate(base,'qbg3-d468','monitor'));assert(candidate({...base,display_type:'Monitor'},'qbg3-d468','monitor'));assert.equal(candidate({...base,model_number:'AB-123*'},'qbg3-d468','monitor'),null);assert.equal(candidate({...base,display_type:'Signage Display'},'qbg3-d468','monitor'),null);assert.equal(candidate({...base,special_type:'Combination all-in-one'},'bghd-e2wd','washing machine'),null);console.log('Validation passed');
+ assert(candidate(base,'qbg3-d468','monitor'));assert(candidate({...base,display_type:'Monitor'},'qbg3-d468','monitor'));assert.equal(candidate({...base,model_number:'AB-123*'},'qbg3-d468','monitor'),null);assert.equal(candidate({...base,display_type:'Signage Display'},'qbg3-d468','monitor'),null);assert.equal(candidate({...base,special_type:'Combination all-in-one'},'bghd-e2wd','washing machine'),null);assert(candidate({...base,product_type:'Printers'},'t2v6-g4nf','printer'));assert.equal(candidate({...base,product_type:'Scanners'},'t2v6-g4nf','printer'),null);assert(candidate({...base,product_type:'Television (TV)'},'pd96-rr3d','television'));console.log('Validation passed');
 }else{
  const rows=[];
  for(const [id,type] of datasets){
