@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
-const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate})',{URL});
+const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -41,4 +41,20 @@ test('all catalogue paths apply the original target variant guard',()=>{
  assert.match(h,/filter\(p=>refVariantCompatible\(target,p\.title\)\)/);
  assert.match(h,/filter\(page=>refVariantCompatible\(target,page\.title\)\)/);
  assert.match(h,/if\(!refVariantCompatible\(data,item\.title\)\)return null/);
+});
+
+test('primary-item search ignores attached equipment but rejects accessories and other brands',()=>{
+  const d={brand:'Bosch',object:'Bosch cordless drill driver with an attached auxiliary handle',model:'Unknown'};
+  assert.equal(r.refDesignSpec(d).query,'Bosch cordless drill driver');
+  assert.equal(r.refCompactQuery(d),'Bosch cordless drill driver');
+  assert.ok(r.refDesignCandidate(d,page('Bosch cordless drill driver'))?.designOnly);
+  assert.equal(r.refDesignCandidate(d,page('Makita cordless drill driver')),null);
+  assert.equal(r.refDesignCandidate(d,page('Bosch cordless drill driver replacement parts')),null);
+  assert.equal(r.refDesignCandidate({...d,model_number:'AB-1234'},page('Bosch cordless drill driver')),null);
+});
+test('reference queries preserve model codes and mobile-compatible timeouts',()=>{
+  assert.match(h,/const queries=refQueryPlan\(target,query\)/);
+  assert.match(h,/vehicle\?\.query,precise,ids\[0\]/);
+  assert.match(h,/new AbortController\(\)/);
+  assert.match(h,/finally\{clearTimeout\(timer\);\}/);
 });
