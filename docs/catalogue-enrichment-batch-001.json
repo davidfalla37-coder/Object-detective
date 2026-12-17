@@ -1,0 +1,1207 @@
+[
+  {
+    "id": "wd-q101097021",
+    "brand": "Sigma",
+    "name": "Sigma 105mm F2.8 EX DG OS HSM Macro",
+    "codes": [
+      "105mm F2.8 EX DG OS HSM Macro"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q101097021",
+    "type": "camera lens"
+  },
+  {
+    "id": "wd-q10332718",
+    "brand": "Motorola",
+    "name": "Motorola Accompli 009",
+    "codes": [
+      "Accompli 009"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10332718",
+    "type": "mobile phone"
+  },
+  {
+    "id": "wd-q1033539",
+    "brand": "Canon",
+    "name": "Canon PowerShot S100",
+    "codes": [
+      "PowerShot S100"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1033539",
+    "type": "digital camera"
+  },
+  {
+    "id": "wd-q10367304",
+    "brand": "Samsung",
+    "name": "Samsung GT-i6220",
+    "codes": [
+      "GT-i6220"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10367304",
+    "type": "smartphone"
+  },
+  {
+    "id": "wd-q106554895",
+    "brand": "IBM",
+    "name": "IBM ThinkPad 700",
+    "codes": [
+      "ThinkPad 700"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106554895",
+    "type": "laptop"
+  },
+  {
+    "id": "wd-q106727147",
+    "brand": "Logitech",
+    "name": "Logitech K400 Plus",
+    "codes": [
+      "Y-R0055"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106727147",
+    "type": "computer keyboard"
+  },
+  {
+    "id": "wd-q108794860",
+    "brand": "ASUS",
+    "name": "Asus VivoTab Note 8",
+    "codes": [
+      "VivoTab Note 8"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q108794860",
+    "type": "tablet"
+  },
+  {
+    "id": "wd-q111154626",
+    "brand": "Apple",
+    "name": "Apple Studio Display",
+    "codes": [
+      "MK0U3"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q111154626",
+    "type": "monitor"
+  },
+  {
+    "id": "wd-q111968488",
+    "brand": "Microsoft",
+    "name": "Microsoft SideWinder 3D Pro",
+    "codes": [
+      "SideWinder 3D Pro"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q111968488",
+    "type": "game controller"
+  },
+  {
+    "id": "wd-q116046113",
+    "brand": "Casio",
+    "name": "Casio HL-820A",
+    "codes": [
+      "HL-820A"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q116046113",
+    "type": "calculator"
+  },
+  {
+    "id": "wd-q132157941",
+    "brand": "Logitech",
+    "name": "Logitech G300s",
+    "codes": [
+      "M-U0029"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q132157941",
+    "type": "computer mouse"
+  },
+  {
+    "id": "wd-q134294994",
+    "brand": "Xerox",
+    "name": "Xerox Phaser 860",
+    "codes": [
+      "Phaser 860"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q134294994",
+    "type": "printer"
+  },
+  {
+    "id": "wd-q136323318",
+    "brand": "Logitech",
+    "name": "Logitech Brio 300",
+    "codes": [
+      "VU0065"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q136323318",
+    "type": "webcam"
+  },
+  {
+    "id": "wd-q139618380",
+    "brand": "Logitech",
+    "name": "Logitech H390 USB Computer Headset",
+    "codes": [
+      "H390"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q139618380",
+    "type": "headphones"
+  },
+  {
+    "id": "wd-q23775152",
+    "brand": "Ryobi",
+    "name": "Ryobi BE321VS",
+    "codes": [
+      "BE321VS"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775152",
+    "type": "belt sander"
+  },
+  {
+    "id": "wd-q23775177",
+    "brand": "Makita",
+    "name": "Makita 5277NB",
+    "codes": [
+      "5277NB"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775177",
+    "type": "circular saw"
+  },
+  {
+    "id": "wd-q23775448",
+    "brand": "DeWALT",
+    "name": "DeWalt DW268",
+    "codes": [
+      "DW268"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775448",
+    "type": "power screwdriver"
+  },
+  {
+    "id": "wd-q23775469",
+    "brand": "Makita",
+    "name": "Makita JR3030T",
+    "codes": [
+      "JR3030T"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775469",
+    "type": "reciprocating saw"
+  },
+  {
+    "id": "wd-q23775491",
+    "brand": "Hitachi",
+    "name": "Hitachi SV12SG",
+    "codes": [
+      "SV12SG"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775491",
+    "type": "orbital sander"
+  },
+  {
+    "id": "wd-q23775507",
+    "brand": "Tradesman",
+    "name": "Tradesman M3052LW",
+    "codes": [
+      "M3052LW"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775507",
+    "type": "mitre saw"
+  },
+  {
+    "id": "wd-q23775518",
+    "brand": "DeWALT",
+    "name": "DeWalt DW318",
+    "codes": [
+      "DW318"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775518",
+    "type": "jigsaw"
+  },
+  {
+    "id": "wd-q23775519",
+    "brand": "DeWALT",
+    "name": "DeWalt DW290",
+    "codes": [
+      "DW290"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775519",
+    "type": "impact wrench"
+  },
+  {
+    "id": "wd-q23775528",
+    "brand": "Hitachi",
+    "name": "Hitachi FDV16VB2",
+    "codes": [
+      "FDV16VB2"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775528",
+    "type": "drill"
+  },
+  {
+    "id": "wd-q23775545",
+    "brand": "DeWALT",
+    "name": "DeWalt 28402K",
+    "codes": [
+      "28402K"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775545",
+    "type": "grinder"
+  },
+  {
+    "id": "wd-q30896835",
+    "brand": "Casio",
+    "name": "Casio CA-53W",
+    "codes": [
+      "CA-53W"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q30896835",
+    "type": "wristwatch"
+  },
+  {
+    "id": "wd-q51077264",
+    "brand": "Jabra",
+    "name": "Jabra Elite 65T",
+    "codes": [
+      "Elite 65T"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q51077264",
+    "type": "wireless earbuds"
+  },
+  {
+    "id": "wd-q10332720",
+    "brand": "Motorola",
+    "name": "Motorola Accompli 388",
+    "codes": [
+      "Accompli 388"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10332720",
+    "type": "mobile phone"
+  },
+  {
+    "id": "wd-q10373386",
+    "brand": "Sony",
+    "name": "Sony Cyber-shot DSC-W35",
+    "codes": [
+      "Cyber-shot DSC-W35"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10373386",
+    "type": "digital camera"
+  },
+  {
+    "id": "wd-q105044113",
+    "brand": "Sony",
+    "name": "Sony FE 28-60mm F4-5.6",
+    "codes": [
+      "SEL2860"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q105044113",
+    "type": "camera lens"
+  },
+  {
+    "id": "wd-q1061068",
+    "brand": "Sony",
+    "name": "Sony Ericsson Xperia X1",
+    "codes": [
+      "Ericsson Xperia X1"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1061068",
+    "type": "smartphone"
+  },
+  {
+    "id": "wd-q106942963",
+    "brand": "IBM",
+    "name": "IBM ThinkPad 701",
+    "codes": [
+      "ThinkPad 701"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106942963",
+    "type": "laptop"
+  },
+  {
+    "id": "wd-q114876174",
+    "brand": "Logitech",
+    "name": "Logitech G910 Orion Spectrum",
+    "codes": [
+      "Y-U0023"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q114876174",
+    "type": "computer keyboard"
+  },
+  {
+    "id": "wd-q115041645",
+    "brand": "JXD",
+    "name": "JXD S7100",
+    "codes": [
+      "S7100"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q115041645",
+    "type": "tablet"
+  },
+  {
+    "id": "wd-q119808370",
+    "brand": "Logitech",
+    "name": "Logitech F710",
+    "codes": [
+      "F710"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q119808370",
+    "type": "game controller"
+  },
+  {
+    "id": "wd-q124080593",
+    "brand": "Casio",
+    "name": "Casio fx-3600Pv",
+    "codes": [
+      "fx-3600Pv"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q124080593",
+    "type": "calculator"
+  },
+  {
+    "id": "wd-q134594853",
+    "brand": "Olivetti",
+    "name": "Olivetti DM 105 S",
+    "codes": [
+      "DM 105 S"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q134594853",
+    "type": "printer"
+  },
+  {
+    "id": "wd-q135904145",
+    "brand": "Logitech",
+    "name": "Logitech Wheel Mouse Optical",
+    "codes": [
+      "M-BJ58",
+      "M-BJ69"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135904145",
+    "type": "computer mouse"
+  },
+  {
+    "id": "wd-q136388950",
+    "brand": "ViewSonic",
+    "name": "ViewSonic VX710",
+    "codes": [
+      "VX710"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q136388950",
+    "type": "monitor"
+  },
+  {
+    "id": "wd-q139888187",
+    "brand": "Sonos",
+    "name": "Sonos Ace",
+    "codes": [
+      "ACEG1US1"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q139888187",
+    "type": "headphones"
+  },
+  {
+    "id": "wd-q23775155",
+    "brand": "DeWALT",
+    "name": "DeWalt DW433K",
+    "codes": [
+      "DW433K"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775155",
+    "type": "belt sander"
+  },
+  {
+    "id": "wd-q23775179",
+    "brand": "Makita",
+    "name": "Makita 5057KB",
+    "codes": [
+      "5057KB"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775179",
+    "type": "circular saw"
+  },
+  {
+    "id": "wd-q23775450",
+    "brand": "DeWALT",
+    "name": "DeWalt DW257",
+    "codes": [
+      "DW257"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775450",
+    "type": "power screwdriver"
+  },
+  {
+    "id": "wd-q23775474",
+    "brand": "Ridgid",
+    "name": "Ridgid R3000",
+    "codes": [
+      "R3000"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775474",
+    "type": "reciprocating saw"
+  },
+  {
+    "id": "wd-q23775492",
+    "brand": "Makita",
+    "name": "Makita B04552",
+    "codes": [
+      "B04552"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775492",
+    "type": "orbital sander"
+  },
+  {
+    "id": "wd-q23775509",
+    "brand": "Tradesman",
+    "name": "Tradesman M2501W",
+    "codes": [
+      "M2501W"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775509",
+    "type": "mitre saw"
+  },
+  {
+    "id": "wd-q23775521",
+    "brand": "Ridgid",
+    "name": "Ridgid R6300",
+    "codes": [
+      "R6300"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775521",
+    "type": "impact wrench"
+  },
+  {
+    "id": "wd-q23775536",
+    "brand": "Makita",
+    "name": "Makita HP1501",
+    "codes": [
+      "HP1501"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775536",
+    "type": "drill"
+  },
+  {
+    "id": "wd-q23775548",
+    "brand": "DeWALT",
+    "name": "DeWalt DW400",
+    "codes": [
+      "DW400"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775548",
+    "type": "grinder"
+  },
+  {
+    "id": "wd-q51077267",
+    "brand": "Jabra",
+    "name": "Jabra Elite Active 65T",
+    "codes": [
+      "Elite Active 65T"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q51077267",
+    "type": "wireless earbuds"
+  },
+  {
+    "id": "wd-q10366521",
+    "brand": "Samsung",
+    "name": "Samsung SGH-X480",
+    "codes": [
+      "SGH-X480"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10366521",
+    "type": "mobile phone"
+  },
+  {
+    "id": "wd-q1039918",
+    "brand": "Nikon",
+    "name": "Nikon D5100",
+    "codes": [
+      "D5100"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1039918",
+    "type": "digital camera"
+  },
+  {
+    "id": "wd-q10614901",
+    "brand": "ASUS",
+    "name": "Asus Padfone 2",
+    "codes": [
+      "Padfone 2"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10614901",
+    "type": "smartphone"
+  },
+  {
+    "id": "wd-q107622677",
+    "brand": "Tamron",
+    "name": "Tamron 70-180mm F/2.8 Di III VXD",
+    "codes": [
+      "70-180mm F/2.8 Di III VXD"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q107622677",
+    "type": "camera lens"
+  },
+  {
+    "id": "wd-q107695044",
+    "brand": "Alienware",
+    "name": "Alienware M11x",
+    "codes": [
+      "M11x"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q107695044",
+    "type": "laptop"
+  },
+  {
+    "id": "wd-q120735591",
+    "brand": "Logitech",
+    "name": "Logitech F310",
+    "codes": [
+      "F310"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q120735591",
+    "type": "game controller"
+  },
+  {
+    "id": "wd-q123515246",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy Tab S9 FE",
+    "codes": [
+      "Galaxy Tab S9 FE"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q123515246",
+    "type": "tablet"
+  },
+  {
+    "id": "wd-q125208351",
+    "brand": "Casio",
+    "name": "Casio HL-805",
+    "codes": [
+      "HL-805"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q125208351",
+    "type": "calculator"
+  },
+  {
+    "id": "wd-q135904150",
+    "brand": "Logitech",
+    "name": "Logitech Click!",
+    "codes": [
+      "M-BQ85",
+      "M-BT85"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135904150",
+    "type": "computer mouse"
+  },
+  {
+    "id": "wd-q135910100",
+    "brand": "Logitech",
+    "name": "Logitech G15 Refresh",
+    "codes": [
+      "Y-UW92"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135910100",
+    "type": "computer keyboard"
+  },
+  {
+    "id": "wd-q136388967",
+    "brand": "ViewSonic",
+    "name": "ViewSonic VX2452mh",
+    "codes": [
+      "VX2452mh"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q136388967",
+    "type": "monitor"
+  },
+  {
+    "id": "wd-q2284328",
+    "brand": "Siemens",
+    "name": "Siemens PT88",
+    "codes": [
+      "PT88"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q2284328",
+    "type": "printer"
+  },
+  {
+    "id": "wd-q23775158",
+    "brand": "Ridgid",
+    "name": "Ridgid R2720",
+    "codes": [
+      "R2720"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775158",
+    "type": "belt sander"
+  },
+  {
+    "id": "wd-q23775187",
+    "brand": "Hitachi",
+    "name": "Hitachi C7SB2",
+    "codes": [
+      "C7SB2"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775187",
+    "type": "circular saw"
+  },
+  {
+    "id": "wd-q23775452",
+    "brand": "DeWALT",
+    "name": "DeWalt DW272",
+    "codes": [
+      "DW272"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775452",
+    "type": "power screwdriver"
+  },
+  {
+    "id": "wd-q23775475",
+    "brand": "DeWALT",
+    "name": "DeWalt DW308M",
+    "codes": [
+      "DW308M"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775475",
+    "type": "reciprocating saw"
+  },
+  {
+    "id": "wd-q23775494",
+    "brand": "Ryobi",
+    "name": "Ryobi RS280VS",
+    "codes": [
+      "RS280VS"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775494",
+    "type": "orbital sander"
+  },
+  {
+    "id": "wd-q23775510",
+    "brand": "DeWALT",
+    "name": "DeWalt DW706",
+    "codes": [
+      "DW706"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775510",
+    "type": "mitre saw"
+  },
+  {
+    "id": "wd-q23775522",
+    "brand": "Husky",
+    "name": "Husky H4103",
+    "codes": [
+      "H4103"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775522",
+    "type": "impact wrench"
+  },
+  {
+    "id": "wd-q23775538",
+    "brand": "DeWALT",
+    "name": "DeWalt DW505",
+    "codes": [
+      "DW505"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775538",
+    "type": "drill"
+  },
+  {
+    "id": "wd-q23775551",
+    "brand": "DeWALT",
+    "name": "DeWalt D28110",
+    "codes": [
+      "D28110"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775551",
+    "type": "grinder"
+  },
+  {
+    "id": "wd-q1040045",
+    "brand": "Nikon",
+    "name": "Nikon D7000",
+    "codes": [
+      "D7000"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1040045",
+    "type": "digital camera"
+  },
+  {
+    "id": "wd-q1049763",
+    "brand": "Sony",
+    "name": "Sony Ericsson K510i",
+    "codes": [
+      "Ericsson K510i"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1049763",
+    "type": "mobile phone"
+  },
+  {
+    "id": "wd-q106153498",
+    "brand": "Realme",
+    "name": "Realme Narzo 30 Pro",
+    "codes": [
+      "Narzo 30 Pro"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106153498",
+    "type": "smartphone"
+  },
+  {
+    "id": "wd-q10853028",
+    "brand": "Lenovo",
+    "name": "Lenovo ThinkPad X300",
+    "codes": [
+      "ThinkPad X300"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10853028",
+    "type": "laptop"
+  },
+  {
+    "id": "wd-q111794229",
+    "brand": "Sigma",
+    "name": "Sigma 14mm F1.8 DG HSM Art",
+    "codes": [
+      "14mm F1.8 DG HSM Art"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q111794229",
+    "type": "camera lens"
+  },
+  {
+    "id": "wd-q126210721",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy Tab 4 10.1 Wi-Fi",
+    "codes": [
+      "SM-T530",
+      "SM-T530NU"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q126210721",
+    "type": "tablet"
+  },
+  {
+    "id": "wd-q127496759",
+    "brand": "Logitech",
+    "name": "Logitech G923",
+    "codes": [
+      "G923"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q127496759",
+    "type": "game controller"
+  },
+  {
+    "id": "wd-q135904173",
+    "brand": "Logitech",
+    "name": "Logitech V220",
+    "codes": [
+      "M-RBS136"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135904173",
+    "type": "computer mouse"
+  },
+  {
+    "id": "wd-q135910127",
+    "brand": "Logitech",
+    "name": "Logitech MX Keys",
+    "codes": [
+      "Y-R0073"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135910127",
+    "type": "computer keyboard"
+  },
+  {
+    "id": "wd-q139406529",
+    "brand": "Casio",
+    "name": "Casio fx-8000G",
+    "codes": [
+      "fx-8000G"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q139406529",
+    "type": "calculator"
+  },
+  {
+    "id": "wd-q142376891",
+    "brand": "Lenovo",
+    "name": "Lenovo ThinkCentre Tiny-In-One 24 Gen 5",
+    "codes": [
+      "ThinkCentre TIO-24 Gen 5"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q142376891",
+    "type": "monitor"
+  },
+  {
+    "id": "wd-q23775165",
+    "brand": "Hitachi",
+    "name": "Hitachi SB-75",
+    "codes": [
+      "SB-75"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775165",
+    "type": "belt sander"
+  },
+  {
+    "id": "wd-q23775196",
+    "brand": "Skil",
+    "name": "Skil SHD77",
+    "codes": [
+      "SHD77"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775196",
+    "type": "circular saw"
+  },
+  {
+    "id": "wd-q23775454",
+    "brand": "Hitachi",
+    "name": "Hitachi W6V3",
+    "codes": [
+      "W6V3"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775454",
+    "type": "power screwdriver"
+  },
+  {
+    "id": "wd-q23775476",
+    "brand": "Hitachi",
+    "name": "Hitachi CR13V",
+    "codes": [
+      "CR13V"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775476",
+    "type": "reciprocating saw"
+  },
+  {
+    "id": "wd-q23775496",
+    "brand": "Ridgid",
+    "name": "Ridgid R2500",
+    "codes": [
+      "R2500"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775496",
+    "type": "orbital sander"
+  },
+  {
+    "id": "wd-q23775511",
+    "brand": "Global Machinery Company",
+    "name": "Global Machinery Company MS1015AUL",
+    "codes": [
+      "MS1015AUL"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775511",
+    "type": "mitre saw"
+  },
+  {
+    "id": "wd-q23775523",
+    "brand": "DeWALT",
+    "name": "DeWalt DW292",
+    "codes": [
+      "DW292"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775523",
+    "type": "impact wrench"
+  },
+  {
+    "id": "wd-q23775542",
+    "brand": "DeWALT",
+    "name": "DeWalt D25103",
+    "codes": [
+      "D25103"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775542",
+    "type": "drill"
+  },
+  {
+    "id": "wd-q23775552",
+    "brand": "DeWALT",
+    "name": "DeWalt D28115",
+    "codes": [
+      "D28115"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775552",
+    "type": "grinder"
+  },
+  {
+    "id": "wd-q51742355",
+    "brand": "Ricoh",
+    "name": "Ricoh MP C306",
+    "codes": [
+      "MP C306"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q51742355",
+    "type": "printer"
+  },
+  {
+    "id": "wd-q1041905",
+    "brand": "Sony",
+    "name": "Sony Alpha 550",
+    "codes": [
+      "Alpha 550"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1041905",
+    "type": "digital camera"
+  },
+  {
+    "id": "wd-q105176473",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy S21 Ultra",
+    "codes": [
+      "Galaxy S21 Ultra"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q105176473",
+    "type": "mobile phone"
+  },
+  {
+    "id": "wd-q106581484",
+    "brand": "Sony",
+    "name": "Sony Xperia 10 III",
+    "codes": [
+      "Xperia 10 III"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106581484",
+    "type": "smartphone"
+  },
+  {
+    "id": "wd-q109917944",
+    "brand": "IBM",
+    "name": "IBM ThinkPad T43",
+    "codes": [
+      "ThinkPad T43"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q109917944",
+    "type": "laptop"
+  },
+  {
+    "id": "wd-q114790465",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy S8 Rear Camera",
+    "codes": [
+      "Galaxy S8 Rear Camera"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q114790465",
+    "type": "camera lens"
+  },
+  {
+    "id": "wd-q126211655",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy Tab 4 8.0 Wi-Fi",
+    "codes": [
+      "SM-T330",
+      "SM-T330NU"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q126211655",
+    "type": "tablet"
+  },
+  {
+    "id": "wd-q134596861",
+    "brand": "Nintendo",
+    "name": "Nintendo Switch 2 Pro Controller",
+    "codes": [
+      "Switch 2 Pro Controller"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q134596861",
+    "type": "game controller"
+  },
+  {
+    "id": "wd-q135904184",
+    "brand": "Logitech",
+    "name": "Logitech M510",
+    "codes": [
+      "M-R0056",
+      "M-R0019"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135904184",
+    "type": "computer mouse"
+  },
+  {
+    "id": "wd-q136086723",
+    "brand": "Logitech",
+    "name": "Logitech K120",
+    "codes": [
+      "YU0036"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q136086723",
+    "type": "computer keyboard"
+  },
+  {
+    "id": "wd-q139476990",
+    "brand": "Casio",
+    "name": "Casio fx-140",
+    "codes": [
+      "fx-140"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q139476990",
+    "type": "calculator"
+  },
+  {
+    "id": "wd-q142376892",
+    "brand": "Samsung",
+    "name": "Samsung ViewFinity S6 S60UD",
+    "codes": [
+      "S27D600UAU"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q142376892",
+    "type": "monitor"
+  },
+  {
+    "id": "wd-q23775201",
+    "brand": "DeWALT",
+    "name": "DeWalt DW364",
+    "codes": [
+      "DW364"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775201",
+    "type": "circular saw"
+  },
+  {
+    "id": "wd-q23775481",
+    "brand": "DeWALT",
+    "name": "DeWalt DW304P",
+    "codes": [
+      "DW304P"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775481",
+    "type": "reciprocating saw"
+  },
+  {
+    "id": "wd-q23775497",
+    "brand": "Ryobi",
+    "name": "Ryobi RS2418",
+    "codes": [
+      "RS2418"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775497",
+    "type": "orbital sander"
+  },
+  {
+    "id": "wd-q23775512",
+    "brand": "Hitachi",
+    "name": "Hitachi C10FCE",
+    "codes": [
+      "C10FCE"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775512",
+    "type": "mitre saw"
+  },
+  {
+    "id": "wd-q23775524",
+    "brand": "Husky",
+    "name": "Husky H4140",
+    "codes": [
+      "H4140"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775524",
+    "type": "impact wrench"
+  },
+  {
+    "id": "wd-q23775553",
+    "brand": "Hitachi",
+    "name": "Hitachi G12SE2",
+    "codes": [
+      "G12SE2"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q23775553",
+    "type": "grinder"
+  },
+  {
+    "id": "wd-q5635678",
+    "brand": "HP",
+    "name": "HP LaserJet 1012",
+    "codes": [
+      "BOISB-0207-00"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q5635678",
+    "type": "printer"
+  },
+  {
+    "id": "wd-q10441732",
+    "brand": "Canon",
+    "name": "Canon Digital IXUS 30",
+    "codes": [
+      "Digital IXUS 30"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q10441732",
+    "type": "digital camera"
+  },
+  {
+    "id": "wd-q106080852",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy A72",
+    "codes": [
+      "Galaxy A72"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106080852",
+    "type": "mobile phone"
+  },
+  {
+    "id": "wd-q106661429",
+    "brand": "Xiaomi",
+    "name": "Xiaomi Mi 11 Ultra",
+    "codes": [
+      "Mi 11 Ultra"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q106661429",
+    "type": "smartphone"
+  },
+  {
+    "id": "wd-q109967268",
+    "brand": "IBM",
+    "name": "IBM ThinkPad T40",
+    "codes": [
+      "ThinkPad T40"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q109967268",
+    "type": "laptop"
+  },
+  {
+    "id": "wd-q114796008",
+    "brand": "Sigma",
+    "name": "Sigma 28mm F1.4 DG HSM",
+    "codes": [
+      "28mm F1.4 DG HSM"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q114796008",
+    "type": "camera lens"
+  },
+  {
+    "id": "wd-q135497",
+    "brand": "Samsung",
+    "name": "Samsung Galaxy Note 10.1",
+    "codes": [
+      "Galaxy Note 10.1"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135497",
+    "type": "tablet"
+  },
+  {
+    "id": "wd-q135904188",
+    "brand": "Logitech",
+    "name": "Logitech M110",
+    "codes": [
+      "M-B0001"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q135904188",
+    "type": "computer mouse"
+  },
+  {
+    "id": "wd-q136142159",
+    "brand": "OLKB",
+    "name": "OLKB Planck",
+    "codes": [
+      "OLKB-48"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q136142159",
+    "type": "computer keyboard"
+  },
+  {
+    "id": "wd-q136307304",
+    "brand": "Logitech",
+    "name": "Logitech ChillStream controller for PlayStation 3",
+    "codes": [
+      "ChillStream controller for PlayStation 3"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q136307304",
+    "type": "game controller"
+  },
+  {
+    "id": "wd-q142441130",
+    "brand": "ASUS",
+    "name": "ASUS TUF Gaming VG34VQL3A",
+    "codes": [
+      "VG34VQL3A"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q142441130",
+    "type": "monitor"
+  },
+  {
+    "id": "wd-q1565784",
+    "brand": "HP",
+    "name": "HP-35",
+    "codes": [
+      "HP-35"
+    ],
+    "source": "https://www.wikidata.org/wiki/Q1565784",
+    "type": "calculator"
+  }
+]
