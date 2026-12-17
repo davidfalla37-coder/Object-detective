@@ -206,3 +206,18 @@ test('17 Dec battery device report: installed context removed, examples are alwa
  assert.match(h,/Same object type only — not a model match/);
  assert.match(h,/candidates\.push\(\.\.\.categoryExamples\)/);
 });
+
+test('stored catalogue photo is checked against original file, licence and model before display',async()=>{
+ const source='https://commons.wikimedia.org/wiki/File:Nikon_D5000_body_(front).jpg';
+ const url='https://upload.wikimedia.org/wikipedia/commons/9/95/Nikon_D5000_body_(front).jpg';
+ const data={brand:'Nikon',object:'Nikon digital camera',catalogue_match:{referenceImage:{source,url,licence:'CC-BY-SA-4.0',licenceEvidence:'https://creativecommons.org/licenses/by-sa/4.0/',match:'exact-model',codes:['D5000']}}};
+ const page={title:'File:Nikon D5000 body (front).jpg',imageinfo:[{url,mime:'image/jpeg',extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'}}}]};
+ data.catalogue_match.brand='Nikon';
+ let response={ok:true,payload:{query:{pages:{1:page}}}};
+ const fn=vm.runInNewContext(h.slice(h.indexOf('async function refStoredCataloguePhoto('),h.indexOf('async function searchReferenceCatalogue('))+'\nrefStoredCataloguePhoto',{URLSearchParams,odCatalogueCandidate:d=>d.catalogue_match,refCommonsTitle:s=>s===source?page.title:'',refMediaUrl:s=>typeof s==='string'&&s.startsWith('https://upload.wikimedia.org/')?s:'',refHasId:(s,id)=>s.includes(id),refVariantCompatible:()=>true,refClean:s=>String(s||''),refFetch:async()=>response,refCandidate:(d,p)=>({imageUrl:p.imageinfo[0].url,title:d.model_number,credit:'Example photographer'})});
+ const hits=await fn(data);assert.equal(hits[0].score,500);assert.equal(hits[0].title,'D5000');
+ page.imageinfo[0].extmetadata.LicenseShortName.value='All rights reserved';assert.equal((await fn(data)).length,0);
+ page.imageinfo[0].extmetadata.LicenseShortName.value='CC BY-SA 4.0';page.imageinfo[0].url='https://upload.wikimedia.org/other.jpg';assert.equal((await fn(data)).length,0);
+ assert.equal((await fn({...data,catalogue_match:{...data.catalogue_match,referenceImage:{...data.catalogue_match.referenceImage,codes:['D5100']}}})).length,0);
+ assert.match(h,/requests\.push\(refStoredCataloguePhoto\(target\)\)/);
+});
