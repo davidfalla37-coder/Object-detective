@@ -280,3 +280,20 @@ test('battery supplier discovery is independent of a single retailer and does no
  assert.equal(r.refBatterySupplierLinks({object:'car battery charger'}),null);
  assert.equal(r.refBatterySupplierLinks({object:'car battery terminal'}),null);
 });
+
+test('supplier routing works across categories, including stop-start batteries without a vehicle-part flag',()=>{
+ const f=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n'+h.slice(h.indexOf('function odSupplierSearchPlan('),h.indexOf('function odRenderSupplierSearch('))+'\n'+h.slice(h.indexOf('function isWholeVehicleResult('),h.indexOf('function buildVehicleSearchTerms('))+'\n({odSupplierSearchPlan,isWholeVehicleResult,refVehiclePartQuery})',{URL,usefulText:v=>typeof v==='string'?v:''});
+ const battery={brand:'Renault',manufacturer:'Renault-branded; actual battery producer unknown',object:'Renault Hi-Life stop-start battery',is_vehicle_part:false};
+ assert.equal(f.isWholeVehicleResult(battery),false);
+ assert.match(f.refVehiclePartQuery(battery),/stop-start/);
+ assert.equal(f.odSupplierSearchPlan(battery,'Renault stop-start battery').length,8);
+ assert.ok(f.odSupplierSearchPlan(battery,'Renault stop-start battery').some(s=>s.name==='Halfords'));
+ assert.equal(f.odSupplierSearchPlan({object:'Car battery charger'},'charger').length,0);
+ for(const [object,expected] of [['Bosch cordless drill','Screwfix'],['Omron proximity sensor','RS'],['Samsung wireless earbuds','Currys'],['Bosch washing machine','AO'],['Waterfall bath mixer tap','Toolstation']]){
+  const plan=f.odSupplierSearchPlan({object},object);
+  assert.ok(plan.some(s=>s.name===expected),object);
+  assert.ok(plan.every(s=>new URL(s.url).protocol==='https:'),object);
+ }
+ assert.match(h,/odRenderSupplierSearch\(data,decodeURIComponent\(query\)\)/);
+ assert.match(h,/odRenderSupplierSearch\(data,rawQuery\)/);
+});
