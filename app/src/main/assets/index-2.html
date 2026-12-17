@@ -1086,7 +1086,7 @@ function refRetryDelay(header,now=Date.now()){
 function odCatalogueCandidate(data){
  const c=data.catalogue_match;
  if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
- try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org','www.ia.omron.com','www.bosch-home.co.uk','av.jpn.support.panasonic.com','www.bosch-professional.com','www.lg.com','www.skf.com','www.philips.co.uk','www.home-appliances.philips','www.hiflofiltro.com','www.abb.com','www.se.com','ap-ecat.boschaftermarket.com','www.mann-filter.com','wilo.com'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
+ try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org','www.ia.omron.com','www.bosch-home.co.uk','av.jpn.support.panasonic.com','www.bosch-professional.com','www.lg.com','www.skf.com','www.philips.co.uk','www.home-appliances.philips','www.hiflofiltro.com','www.abb.com','www.se.com','ap-ecat.boschaftermarket.com','www.mann-filter.com','wilo.com','data.energystar.gov'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
  return c;
 }
 function refManufacturerPage(data){
@@ -1685,6 +1685,20 @@ function odShowCatalogueCandidate(data){
  el.replaceChildren();const c=odCatalogueCandidate(data);el.hidden=!c;if(!c)return;
  const a=document.createElement('a');a.href=c.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent='View catalogue source';
  el.append(document.createTextNode('Catalogue candidate: '+c.brand+' '+c.name+' — '+c.basis+'. '),a);
+ const t=c.technical;
+ if(t&&Array.isArray(t.fields)&&t.fields.length&&t.fields.length<=12){
+   try{
+     const u=new URL(t.source);
+     if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.nikon.com','imaging.nikon.com','data.energystar.gov'].includes(u.hostname))return;
+     const details=document.createElement('span');details.style.display='block';details.style.marginTop='6px';
+     const fields=t.fields.filter(f=>typeof f.label==='string'&&f.label.length<=80&&typeof f.value==='string'&&f.value.length<=160);
+     if(!fields.length)return;
+     details.textContent='Catalogue specifications (candidate model, not measured on your item): '+fields.map(f=>f.label+': '+f.value).join(' · ')+'. ';
+     const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Specification source';
+     details.appendChild(link);el.appendChild(details);
+   }catch{}
+ }
+
 }
 
 function odLikelyFamilyQuery(data){
