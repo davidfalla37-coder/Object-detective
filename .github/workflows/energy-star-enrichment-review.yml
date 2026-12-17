@@ -1,0 +1,26 @@
+name: Bulk Energy Star catalogue enrichment
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview]
+    paths:
+      - '.github/workflows/energy-star-enrichment-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/enrich-energy-star-review.mjs --test
+      - run: node scripts/enrich-energy-star-review.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: energy-star-enrichment-review
+          path: energy-star-enrichment-review.json
+          if-no-files-found: warn
