@@ -518,7 +518,9 @@ main{
         <a id="shop-etsy" href="#">Etsy</a>
         <a id="shop-vinted" href="#">Vinted</a>
         <a id="shop-google" href="#">Google Shopping</a>
+        <a id="shop-more-suppliers" href="#">Find more suppliers</a>
       </div>
+      <div id="od-specialist-shops" class="buttons" hidden></div>
     </div>
     <section class="card sell-card" id="sell-card">
     <h2>Sell this item</h2>
@@ -1137,6 +1139,7 @@ function render(data,saveResult=true){
   document.getElementById('confidence').textContent=Number.isFinite(confidencePercent)?`${Math.round(confidencePercent)}%`:'Unknown';
   const exactRaw=Number(data.exact_match_confidence);
   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
+  const catalogueModel=odVerifiedCatalogueModel(data);
   const exactStatus=data.exact_match_status||'not_confirmed';
   const valueBasis=document.getElementById('value-basis');valueBasis.textContent=usefulText(data.value_reasoning)||'AI estimate only; not checked against completed sales.';
   const soldLink=document.getElementById('sold-comparison');const soldQuery=[data.brand,data.model_number,data.reported_model_code,data.model,data.object].map(usefulText).filter(Boolean).join(' ');soldLink.classList.toggle('hidden',!soldQuery);soldLink.href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+encodeURIComponent(soldQuery);
@@ -1146,7 +1149,9 @@ function render(data,saveResult=true){
   document.getElementById('reported-model').textContent=modelText+(modelText&&exactStatus!=='exact'?' (not independently confirmed)':'');
   const exactLabels={exact:'AI reports an exact match',likely:'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
   document.getElementById('exact-match').textContent=(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
+  if(catalogueModel)document.getElementById('exact-match').textContent=catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record';
   document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
+  if(catalogueModel)document.getElementById('exact-match-evidence').textContent=catalogueModel.model+' — '+catalogueModel.code+'. '+catalogueModel.scope;
   currentFeedbackData=data;
   loadVisualReference(data);
   document.getElementById('feedback-correction').classList.add('hidden');
@@ -1162,16 +1167,18 @@ function render(data,saveResult=true){
   odCompactWarning(warning,data.warning);
   configureMatchHelper(data);
   const vehicleDetails=document.getElementById('vehicle-details');
-  const isVehiclePart=data.is_vehicle_part===true;
+  const isVehiclePart=data.is_vehicle_part===true||refStarterBattery(data);
   vehicleDetails.classList.toggle('hidden',!isVehiclePart);
   if(isVehiclePart){
     for(const id of ['vehicle_type','manufacturer','part_number','compatible_vehicles','fitment_notes','common_failures','fitting_difficulty','vehicle_safety'])
       document.getElementById(id).textContent=data[id]||'Not confirmed from the photograph';
-    const vehicleQuery=encodeURIComponent([data.manufacturer,data.part_number,data.object,data.vehicle_type].filter(Boolean).join(' '));
+    const vehicleQuery=encodeURIComponent(refVehiclePartQuery(data));
+    const batteryLinks=refBatterySupplierLinks(data);
     document.getElementById('vehicle-ebay').href='https://www.ebay.co.uk/sch/i.html?_nkw='+vehicleQuery;
-    document.getElementById('vehicle-autodoc').href='https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
-    document.getElementById('vehicle-euro').href='https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
-    document.getElementById('vehicle-gsf').href='https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-autodoc').href=batteryLinks?.autodoc||'https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-euro').href=batteryLinks?.euro||'https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-gsf').href=batteryLinks?.gsf||'https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-motorcycle').classList.toggle('hidden',!!batteryLinks);
     document.getElementById('vehicle-motorcycle').href='https://www.google.com/search?q='+encodeURIComponent('UK motorcycle parts '+decodeURIComponent(vehicleQuery));
   }
     const query=encodeURIComponent(buildShopSearchTerms(data));
@@ -1209,6 +1216,7 @@ function render(data,saveResult=true){
       disclosure.classList.toggle('hidden',!amazonAffiliateActive);
     }
   }
+  odRenderSupplierSearch(data,decodeURIComponent(query));
   document.getElementById('shops').classList.toggle('hidden',!query&&!isWholeVehicle);
   updateSellDraft(data);resetChat(data);
   window.odResetResultFolds?.();
@@ -1219,10 +1227,10 @@ function render(data,saveResult=true){
 }
 
 function isWholeVehicleResult(data){
-  if(data.is_vehicle_part===true)return false;
-  const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
-  const words=clues.split(/[^a-z0-9]+/).filter(Boolean);
-  return ["car","vehicle","van","automobile","motorcycle","motorbike"].some(word=>words.includes(word));
+  if(data.is_vehicle_part===true||refStarterBattery(data))return false;
+  const clues=[data.category,data.object].map(usefulText).join(" ").toLowerCase();
+  if(/\b(toys?|collectibles?|collectables?|miniatures?|die[ -]?cast|replicas?|scale models?|model cars?|model vehicles?|model motorcycles?|parts?|accessories|posters?|photographs?|pictures?|books?|manuals?|kits?|remote.controlled|rc cars?)\b/.test(clues))return false;
+  return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv)\b/.test(clues);
 }
 function buildVehicleSearchTerms(data){
   return{make:usefulText(data.brand),model:usefulText(data.model)};
@@ -1255,6 +1263,85 @@ function configureMatchHelper(data){
   document.getElementById("match-fit").value="";
   document.getElementById("update-match-search").onclick=()=>updateShoppingSearches(data);
 }
+function refPrimaryObject(data){
+  return String(data.object||'').split(/,?\s+(?:with|including|alongside|fitted with|and its|installed in|mounted in|located in|sitting in)\s+/i)[0].trim();
+}
+function refStarterBattery(data){
+  const raw=refPrimaryObject(data);
+  if(!/\b(?:battery|batteries)\b/i.test(raw)||!/\b(?:car|automotive|vehicle|starter|starting|sli|stop.start|start.stop)\b/i.test(raw))return false;
+  return !/\b(?:charger|tester|terminal|clamp|tray|cover|cable|sensor|bracket|isolator|traction|high.voltage|lithium|hybrid battery|motorcycle|toy|diagram)\b/i.test(raw);
+}
+function refVehicleSearchBrand(data){
+  for(const v of [data.manufacturer,data.brand]){
+    const clean=String(v||'').split(/[;—]/)[0].replace(/[- ]branded\b/i,'').trim();
+    if(clean&&clean.length<=60&&!/\b(?:unknown|unconfirmed|unclear|not confirmed|not verified|not identified|not specified|not available|actual|possibly|maybe|producer|manufacturer)\b/i.test(clean))return clean;
+  }
+  return '';
+}
+function refBatterySupplierLinks(data){
+  if(!refStarterBattery(data))return null;
+  const brand=refVehicleSearchBrand(data);
+  return {euro:'https://www.eurocarparts.com/car-battery',gsf:'https://www.gsfcarparts.com/parts/electrical/car-batteries/battery',autodoc:/^renault$/i.test(brand)?'https://www.autodoc.co.uk/car-parts/battery-10142/renault':'https://www.autodoc.co.uk/s/car-battery-finder',
+    halfords:'https://www.halfords.com/motoring/batteries/',
+    tayna:'https://www.tayna.co.uk/car-batteries/',
+    batterygroup:'https://batterygroup.co.uk/battery-finder/',
+    bms:'https://www.bmstechnologies.co.uk/car-battery-finder-by-reg/',
+    varta:'https://www.varta-automotive.com/en-gb/battery-finder',
+    more:'https://www.google.com/search?q='+encodeURIComponent(refVehiclePartQuery(data)+' UK suppliers battery finder')};
+}
+function refVehiclePartQuery(data){
+  const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
+  const valid=v=>v&&!/^(?:unknown|not confirmed|not available|unconfirmed|n\/a|not identified|not specified)$/i.test(v);
+  const brand=refVehicleSearchBrand(data);
+  const part=clean(data.part_number);
+  const object=clean(refPrimaryObject(data));
+  if(refStarterBattery(data)){
+    const application=/\b(?:stop[ -]start|start[ -]stop)\b/i.test(object)?'stop-start':'';
+    return [brand,valid(part)&&/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(part)&&! /\b(?:unknown|unconfirmed|not|possibly|maybe)\b/i.test(part)?part:'',application,'car starter battery'].filter(Boolean).join(' ');
+  }
+  if(/\bairtec\b/i.test(brand+' '+object)&&/\bfoam\b/i.test(object)&&/\bfilter\b/i.test(object)&&/\b(?:air|intake|induction)\b/i.test(object)&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(object)){
+    return ['AIRTEC',valid(part)?part:'','foam air filter'].filter(Boolean).join(' ');
+  }
+  const words=refWords(object).filter(w=>!refWords(brand).includes(w)&&!['unknown','unconfirmed','automotive','aftermarket','component'].includes(w));
+  const short=words.slice(0,7).join(' ');
+  return [brand,valid(part)?part:'',short].filter(Boolean).join(' ');
+}
+function odSupplierSearchPlan(data,query){
+ const battery=refBatterySupplierLinks(data);
+ const site=(host)=>'https://www.google.com/search?q='+encodeURIComponent('site:'+host+' '+query);
+ const clues=refPrimaryObject(data).toLowerCase();
+ const link=(name,url)=>({name,url});
+ if(battery)return [link('Halfords',battery.halfords),link('Euro Car Parts',battery.euro),link('GSF Car Parts',battery.gsf),link('AUTODOC',battery.autodoc),link('Tayna Batteries',battery.tayna),link('Battery Group',battery.batterygroup),link('BMS Technologies',battery.bms),link('VARTA battery finder',battery.varta)];
+ if(data.is_vehicle_part===true)return [link('Halfords',site('halfords.com')),link('Euro Car Parts',site('eurocarparts.com')),link('GSF Car Parts',site('gsfcarparts.com')),link('AUTODOC',site('autodoc.co.uk'))];
+ if(/\b(?:bearing|contactor|proximity sensor|circuit breaker|industrial motor|circulation pump)\b/.test(clues))return [link('RS',site('uk.rs-online.com')),link('Farnell',site('uk.farnell.com')),link('CPC',site('cpc.farnell.com'))];
+ if(/\b(?:drill|saw|sander|grinder|impact wrench|screwdriver|toolbox|power tool)\b/.test(clues))return [link('Screwfix',site('screwfix.com')),link('Toolstation',site('toolstation.com')),link('B&Q',site('diy.com'))];
+ if(/\b(?:tap|faucet|mixer tap|shower|plumbing|valve)\b/.test(clues))return [link('Screwfix',site('screwfix.com')),link('Toolstation',site('toolstation.com')),link('B&Q',site('diy.com'))];
+ if(/\b(?:earbuds?|headphones?|smartphone|mobile phone|tablet|television|tv|camera|controller|computer|monitor|laptop|printer|keyboard|remote control)\b/.test(clues))return [link('Currys',site('currys.co.uk')),link('Argos',site('argos.co.uk')),link('CeX',site('uk.webuy.com'))];
+ if(/\b(?:washing machine|dishwasher|fridge|freezer|oven|dryer|microwave|kettle|toaster|vacuum|air fryer|coffee machine)\b/.test(clues))return [link('Currys',site('currys.co.uk')),link('AO',site('ao.com')),link('Argos',site('argos.co.uk'))];
+ return [];
+}
+function odRenderSupplierSearch(data,query){
+ const host=document.getElementById('od-specialist-shops'),more=document.getElementById('shop-more-suppliers');
+ if(!host||!more)return;
+ host.replaceChildren();
+ const links=query&&!isWholeVehicleResult(data)?odSupplierSearchPlan(data,query):[];
+ host.hidden=!links.length;
+ for(const item of links){const a=document.createElement('a');a.textContent=item.name;a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';host.appendChild(a);}
+ more.href='https://www.google.com/search?q='+encodeURIComponent(query+' UK suppliers');
+}
+function odCatalogueCandidate(data){
+ const c=data.catalogue_match;
+ if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
+ try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org','www.ia.omron.com','www.bosch-home.co.uk','av.jpn.support.panasonic.com','www.bosch-professional.com','www.lg.com','www.skf.com','www.philips.co.uk','www.home-appliances.philips','www.hiflofiltro.com','www.abb.com','www.se.com','ap-ecat.boschaftermarket.com','www.mann-filter.com','wilo.com','data.energystar.gov'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
+ return c;
+}
+function odVerifiedCatalogueModel(data){
+ const c=odCatalogueCandidate(data),v=c?.modelVerification;
+ if(data.user_correction||!v||!['exact-catalogue-model','printed-code-source-match'].includes(v.status)||v.source!==c.source||v.model!==c.name||typeof v.code!=='string'||v.code.length>80||!v.code.trim())return null;
+ if(v.status==='exact-catalogue-model'&&!['official-model-number','manufacturer-catalogue'].includes(v.authority))return null;
+ if(v.status==='printed-code-source-match'&&v.authority!=='community-catalogue')return null;
+ return v;
+}
 function buildShopSearchTerms(data){
   const manual=[
     document.getElementById("match-model").value.trim(),
@@ -1266,20 +1353,29 @@ function buildShopSearchTerms(data){
     const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
     return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
   }
+  if(refStarterBattery(data))return [refVehiclePartQuery(data),...manual].join(' ');
+  const verified=odVerifiedCatalogueModel(data);
+  if(verified)return [refVehicleSearchBrand(data),verified.code,...manual].filter(Boolean).join(' ');
   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
-  const detected=(exactCode?[data.brand,exactCode,data.exact_match_status==="exact"?"":data.model]:[data.brand,data.model,data.object])
+  if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
+    const named=typeof refFamilySpec==='function'?refFamilySpec(data):null;
+    if(named)return named.query;
+  }
+  const likelyName=!exactCode&&typeof odLikelyFamilyQuery==='function'&&odLikelyFamilyQuery(data);
+  const detected=(exactCode?[refVehicleSearchBrand(data),exactCode,data.exact_match_status==="exact"?"":data.model]:likelyName?[likelyName]:[refVehicleSearchBrand(data),data.model,refPrimaryObject(data)])
     .map(usefulText).filter(Boolean);
   // Preserve explicit technical specifications without adding unrelated prose.
   const evidence=[data.object,data.variant,data.identifying_clues,data.exact_match_evidence].map(usefulText).join(" ");
   const specs=[...evidence.matchAll(/\b\d+(?:\.\d+)?\s*(?:mAh|Ah|kWh|Wh|kW|W|V|A|GHz|MHz|GB|TB|mm|cm)\b/gi)].map(m=>m[0].replace(/\s+/g,""));
-  const terms=[...detected,...manual,...(exactCode&&data.exact_match_status==="exact"?[]:specs)];
+  const terms=[...detected.filter(x=>! /\b(?:unknown|unconfirmed|unclear|not confirmed|not verified|actual producer|actual manufacturer)\b/i.test(x)),...manual,...(exactCode&&data.exact_match_status==="exact"?[]:specs)];
   if(!terms.length&&usefulText(data.category))terms.push(data.category);
   const unique=[];
   for(const term of terms){if(!unique.some(x=>x.toLowerCase()===term.toLowerCase()))unique.push(term);}
   return unique.join(" ");
 }
 function updateShoppingSearches(data){
-  const query=encodeURIComponent(buildShopSearchTerms(data));
+  const rawQuery=buildShopSearchTerms(data),query=encodeURIComponent(rawQuery);
+  odRenderSupplierSearch(data,rawQuery);
   const shops={
     ebay:"https://www.ebay.co.uk/sch/i.html?_nkw=",
     amazon:"https://www.amazon.co.uk/s?k=",
