@@ -139,7 +139,7 @@ jobs:
           import base64, hashlib, json, re, zipfile
           with zipfile.ZipFile("app/build/outputs/apk/release/object-detective-preview.apk") as apk:
               html = apk.read("assets/index-2.html").decode("utf-8")
-          photos = json.loads(re.search(r"const OD_PACKAGED_REFERENCE_PHOTOS=(\{[^;]+\});", html).group(1))
+          photos, _ = json.JSONDecoder().raw_decode(html.split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
           for key, digest in [("starterBattery","39db9596e663d758cac962398d4de7068059a5ff"),("renaultBattery","3b8ff7aed97610ff6449ebfdf24b4179e888ffbb")]:
               assert hashlib.sha1(base64.b64decode(photos[key].split(",",1)[1])).hexdigest() == digest
               print(key + ": verified in signed APK")
