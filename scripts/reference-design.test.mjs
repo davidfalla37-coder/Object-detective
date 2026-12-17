@@ -192,3 +192,18 @@ test('independent fitment scenarios beyond Renault, including brakes and unrecor
    assert.equal(r.odFitmentCheck(null,{make:'Volkswagen',model:'Golf'}).status,'unverified');
  }
 });
+
+test('toy and collectable supplier routing rejects road vehicle classification even if AI flags vehicle part',()=>{
+ const helpers=h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('));
+ const f=vm.runInNewContext(helpers+'\n'+h.slice(h.indexOf('function odToyCategory('),h.indexOf('function odRenderSupplierSearch('))+'\n'+h.slice(h.indexOf('function isWholeVehicleResult('),h.indexOf('function buildVehicleSearchTerms('))+'\n({odToyCategory,odSupplierSearchPlan,isWholeVehicleResult})',{URL,usefulText:v=>typeof v==='string'?v:''});
+ for(const [object,expected] of [['Hot Wheels die-cast Ford Mustang model car','Mattel product instructions'],['LEGO Technic racing car','LEGO official instructions'],['Hornby model train','Hornby'],['Barbie doll','Mattel product instructions'],['Board game','Smyths Toys'],['Plush teddy bear','The Entertainer'],['Scalextric slot car','Scalextric']]){
+  const item={object,is_vehicle_part:true};
+  assert.equal(f.odToyCategory(item),true,object);
+  assert.equal(f.isWholeVehicleResult(item),false,object);
+  const links=f.odSupplierSearchPlan(item,object);
+  assert.ok(links.some(x=>x.name===expected),object);
+  assert.ok(links.every(x=>!['Halfords','Euro Car Parts','AUTODOC'].includes(x.name)),object);
+ }
+ assert.equal(f.odToyCategory({object:'Renault Megane car'}),false);
+ assert.equal(f.isWholeVehicleResult({object:'Renault Megane car'}),true);
+});
