@@ -1158,7 +1158,7 @@ function render(data,saveResult=true){
   odCompactWarning(warning,data.warning);
   configureMatchHelper(data);
   const vehicleDetails=document.getElementById('vehicle-details');
-  const isVehiclePart=data.is_vehicle_part===true||refStarterBattery(data);
+  const isVehiclePart=!odToyCategory(data)&&(data.is_vehicle_part===true||refStarterBattery(data));
   vehicleDetails.classList.toggle('hidden',!isVehiclePart);
   if(isVehiclePart){
     for(const id of ['vehicle_type','manufacturer','part_number','compatible_vehicles','fitment_notes','common_failures','fitting_difficulty','vehicle_safety'])
@@ -1218,7 +1218,7 @@ function render(data,saveResult=true){
 }
 
 function isWholeVehicleResult(data){
-  if(data.is_vehicle_part===true||refStarterBattery(data))return false;
+  if(data.is_vehicle_part===true||refStarterBattery(data)||odToyCategory(data))return false;
   const clues=[data.category,data.object].map(usefulText).join(" ").toLowerCase();
   if(/\b(toys?|collectibles?|collectables?|miniatures?|die[ -]?cast|replicas?|scale models?|model cars?|model vehicles?|model motorcycles?|parts?|accessories|posters?|photographs?|pictures?|books?|manuals?|kits?|remote.controlled|rc cars?)\b/.test(clues))return false;
   return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv)\b/.test(clues);
@@ -1297,11 +1297,24 @@ function refVehiclePartQuery(data){
   const short=words.slice(0,7).join(' ');
   return [brand,valid(part)?part:'',short].filter(Boolean).join(' ');
 }
+function odToyCategory(data){
+ const text=[data.object,data.category].join(' ');
+ if(/\b(?:toy(?:s)?|lego|duplo|playmobil|die[ -]?cast|hot wheels|matchbox|scalextric|hornby|model (?:car|vehicle|train|railway|locomotive|aircraft|motorcycle|truck|kit)s?|action figures?|dolls?|plush|teddy bear|board games?|jigsaw puzzles?|remote[ -]controlled (?:car|truck|toy)|rc (?:car|truck|toy)|funko|trading cards?)\b/i.test(text))return true;
+ return false;
+}
 function odSupplierSearchPlan(data,query){
  const battery=refBatterySupplierLinks(data);
  const site=(host)=>'https://www.google.com/search?q='+encodeURIComponent('site:'+host+' '+query);
  const clues=refPrimaryObject(data).toLowerCase();
  const link=(name,url)=>({name,url});
+ if(odToyCategory(data)){
+   const links=[link('Smyths Toys',site('smythstoys.com')),link('The Entertainer',site('thetoyshop.com')),link('Argos',site('argos.co.uk'))];
+   if(/\b(?:lego|duplo)\b/i.test(clues))links.unshift(link('LEGO official instructions','https://www.lego.com/en-gb/service/building-instructions'));
+   if(/\b(?:mattel|hot wheels|matchbox|barbie|fisher.price)\b/i.test(clues))links.unshift(link('Mattel product instructions','https://service.mattel.com/uk/InstructionSheets.aspx'));
+   if(/\b(?:hornby|model railway|model train|locomotive)\b/i.test(clues))links.unshift(link('Hornby',site('uk.hornby.com')));
+   if(/\b(?:scalextric|slot car)\b/i.test(clues))links.unshift(link('Scalextric',site('uk.scalextric.com')));
+   return links;
+ }
  if(battery)return [link('Halfords',battery.halfords),link('Euro Car Parts',battery.euro),link('GSF Car Parts',battery.gsf),link('AUTODOC',battery.autodoc),link('Tayna Batteries',battery.tayna),link('Battery Group',battery.batterygroup),link('BMS Technologies',battery.bms),link('VARTA battery finder',battery.varta)];
  if(data.is_vehicle_part===true)return [link('Halfords',site('halfords.com')),link('Euro Car Parts',site('eurocarparts.com')),link('GSF Car Parts',site('gsfcarparts.com')),link('AUTODOC',site('autodoc.co.uk'))];
  if(/\b(?:bearing|contactor|proximity sensor|circuit breaker|industrial motor|circulation pump)\b/.test(clues))return [link('RS',site('uk.rs-online.com')),link('Farnell',site('uk.farnell.com')),link('CPC',site('cpc.farnell.com'))];
