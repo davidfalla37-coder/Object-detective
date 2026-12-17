@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
-const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery,odUpgradeCatalogue,odUpgradeType,odFitmentCheck,OD_UPGRADE_CATALOGUE})',{URL});
+const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery,refStarterBattery,refCategoryExamples,odUpgradeCatalogue,odUpgradeType,odFitmentCheck,OD_UPGRADE_CATALOGUE})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -190,4 +190,19 @@ test('independent fitment scenarios beyond Renault, including brakes and unrecor
    assert.equal(r.odUpgradeCatalogue({...v,is_vehicle_part:true,part_number:'Unknown'}).length,0);
    assert.equal(r.odFitmentCheck(null,{make:'Volkswagen',model:'Golf'}).status,'unverified');
  }
+});
+
+test('17 Dec battery device report: installed context removed, examples are always category-only',()=>{
+ const d=Object.freeze({brand:'Renault',object:'Renault Hi-Life car starter battery, installed in its engine-bay tray',model:'Unknown',exact_match_status:'not_confirmed'});
+ assert.equal(r.refPrimaryObject(d),'Renault Hi-Life car starter battery');
+ const examples=r.refCategoryExamples(d);
+ assert.equal(examples.length,2);
+ assert.match(examples[0].title,/not the identified model/);
+ assert.match(examples[0].sourceUrl,/FIAMM_SIL-Batteries/);
+ assert.ok(examples.every(x=>x.categoryOnly&&x.score<0&&x.credit));
+ assert.equal(r.refCategoryExamples({object:'Bosch car starter battery',model_number:'S4-005'}).length,1);
+ for(const object of ['car battery charger','car battery tray','car battery terminal','electric vehicle traction battery','car lithium battery','motorcycle starter battery','AA battery','car battery tester','starter motor'])assert.equal(r.refCategoryExamples({object}).length,0,object);
+ assert.equal(d.exact_match_status,'not_confirmed');
+ assert.match(h,/Same object type only — not a model match/);
+ assert.match(h,/candidates\.push\(\.\.\.categoryExamples\)/);
 });
