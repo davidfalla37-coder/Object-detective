@@ -1022,10 +1022,17 @@ let visualReferenceRequestId=0;
 let visualUserPhotoUrl='';
 // Independent public licensed catalogue; no AI calls or photo uploads.
 function refWords(s){return [...new Set(String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[])].filter(w=>!['unknown','unconfirmed','not','available','none','the','a','an','of','for','with','and','item','object','product','photo','image','file','jpg','jpeg','png','webp'].includes(w))}
+function odVerifiedCatalogueModel(data){
+ const c=odCatalogueCandidate(data),v=c?.modelVerification;
+ if(data.user_correction||!v||!['exact-catalogue-model','printed-code-source-match'].includes(v.status)||v.source!==c.source||v.model!==c.name||typeof v.code!=='string'||v.code.length>80||!v.code.trim())return null;
+ if(v.status==='exact-catalogue-model'&&!['official-model-number','manufacturer-catalogue'].includes(v.authority))return null;
+ if(v.status==='printed-code-source-match'&&v.authority!=='community-catalogue')return null;
+ return v;
+}
 function refIds(data){
   // Preserve tentative model codes as search leads, never as proof of an exact identification.
   const normalise=value=>typeof value==='string'?value.trim().replace(/\s*\((?:not independently confirmed|not independently verified|not confirmed|unconfirmed|likely|tentative|possible match|not verified)\)\s*$/i,'').trim():'';
-  const ids=[data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
+  const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
   return [...new Set(ids)];
 }
 function refExactQuery(data){
@@ -1677,13 +1684,6 @@ function odApplyCompactResult(data){
     if(!details){details=document.createElement('details');details.id='od-full-'+id;details.className='od-compact-detail';const label=document.createElement('summary'),body=document.createElement('p');label.textContent=id==='object'?'Full identification':'Estimate details';details.append(label,body);el.after(details);}
     details.querySelector('p').textContent=s.full;details.hidden=s.text===s.full;details.open=false;
   }
-}
-function odVerifiedCatalogueModel(data){
- const c=odCatalogueCandidate(data),v=c?.modelVerification;
- if(data.user_correction||!v||!['exact-catalogue-model','printed-code-source-match'].includes(v.status)||v.source!==c.source||v.model!==c.name||typeof v.code!=='string'||v.code.length>80||!v.code.trim())return null;
- if(v.status==='exact-catalogue-model'&&!['official-model-number','manufacturer-catalogue'].includes(v.authority))return null;
- if(v.status==='printed-code-source-match'&&v.authority!=='community-catalogue')return null;
- return v;
 }
 function odShowCatalogueCandidate(data){
  const anchor=document.getElementById('object');if(!anchor)return;
