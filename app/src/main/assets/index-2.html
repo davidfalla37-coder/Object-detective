@@ -806,7 +806,7 @@ async function buildInvestigationImages(inputs,maxSide,quality){
 let visualReferenceRequestId=0;
 let visualUserPhotoUrl='';
 async function loadVisualReference(data,targetContainer){
-  window.odCloseComparisonZoom?.();
+  globalThis.odCloseComparisonZoom?.();
   const panel=document.getElementById('visual-reference');
   const note=document.getElementById('visual-reference-note');
   const referenceImage=document.getElementById('visual-reference-image');
@@ -1522,7 +1522,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     document.getElementById("od-start-investigation").addEventListener("click",()=>showScreen("identify"));
   }
   function showScreen(name){
-    window.odCloseComparisonZoom?.();
+    globalThis.odCloseComparisonZoom?.();
     const selected=name;
     Object.values(screens).forEach(screen=>screen.classList.toggle("active",screen.dataset.screen===selected));
     nav.querySelectorAll("button[data-page]").forEach(button=>{
