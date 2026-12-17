@@ -221,3 +221,35 @@ test('stored catalogue photo is checked against original file, licence and model
  assert.equal((await fn({...data,catalogue_match:{...data.catalogue_match,referenceImage:{...data.catalogue_match.referenceImage,codes:['D5100']}}})).length,0);
  assert.match(h,/requests\.push\(refStoredCataloguePhoto\(target\)\)/);
 });
+
+test('comparison zoom opens either loaded photo, scales and pans, and closes safely',()=>{
+ const code=h.split('// OD_COMPARISON_ZOOM_START')[1].split('// OD_COMPARISON_ZOOM_END')[0];
+ class Element{
+   constructor(id){this.id=id;this.style={};this.attrs={};this.events={};this.clientWidth=320;this.clientHeight=400;this.complete=true;this.naturalWidth=640;this.naturalHeight=480;this.open=false;this.alt=id;}
+   addEventListener(n,f){(this.events[n]??=[]).push(f);}
+   fire(n,e={}){for(const f of this.events[n]||[])f({preventDefault(){},...e});}
+   setAttribute(n,v){this.attrs[n]=v;}getAttribute(n){return n==='src'?this.src||null:this.attrs[n]||null;}
+   removeAttribute(n){if(n==='src')this.src='';else delete this.attrs[n];}
+   getClientRects(){return this.visible===false?[]:[{}];}getBoundingClientRect(){return {left:0,top:0,width:320,height:400};}
+   showModal(){this.open=true;}close(){this.open=false;this.fire('close');}focus(){this.focused=true;}setPointerCapture(){}
+ }
+ const ids=['od-photo-zoom','od-zoom-stage','od-zoom-photo','od-photo-zoom-title','od-zoom-out','od-zoom-in','od-zoom-reset','od-zoom-close','visual-user-photo','visual-reference-image'];
+ const els=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
+ const user=els['visual-user-photo'],ref=els['visual-reference-image'],dialog=els['od-photo-zoom'],stage=els['od-zoom-stage'],pic=els['od-zoom-photo'],reset=els['od-zoom-reset'];
+ user.src='blob:original';ref.src='https://upload.wikimedia.org/reference.jpg';
+ const body={style:{overflow:'auto'}},win={addEventListener(){}};
+ vm.runInNewContext(code,{document:{body,getElementById:id=>els[id]},window:win,getComputedStyle:()=>({visibility:'visible'}),requestAnimationFrame:f=>f(),MutationObserver:class{observe(){};}});
+ user.fire('click');assert.equal(dialog.open,true);assert.equal(pic.src,user.src);assert.equal(reset.textContent,'100%');assert.equal(body.style.overflow,'hidden');
+ els['od-zoom-in'].fire('click');assert.equal(reset.textContent,'150%');
+ stage.fire('pointerdown',{pointerId:1,clientX:100,clientY:200,pointerType:'touch'});
+ stage.fire('pointerdown',{pointerId:2,clientX:220,clientY:200,pointerType:'touch'});
+ stage.fire('pointermove',{pointerId:2,clientX:280,clientY:200});
+ assert.equal(reset.textContent,'225%');
+ stage.fire('pointerup',{pointerId:2});stage.fire('pointermove',{pointerId:1,clientX:130,clientY:200});
+ assert.match(pic.style.transform,/scale\(2.25\)/);
+ reset.fire('click');assert.equal(reset.textContent,'100%');
+ els['od-zoom-close'].fire('click');assert.equal(dialog.open,false);assert.equal(body.style.overflow,'auto');assert.equal(pic.src,'');assert.equal(user.focused,true);
+ ref.fire('click');assert.equal(pic.src,ref.src);assert.equal(els['od-photo-zoom-title'].textContent,'Reference photograph');
+ ref.src='https://upload.wikimedia.org/different.jpg';ref.fire('load');assert.equal(dialog.open,false);assert.equal(pic.src,'');
+ ref.complete=false;ref.fire('click');assert.equal(dialog.open,false);
+});
