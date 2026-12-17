@@ -93,6 +93,13 @@ jobs:
           sed -i "s|$SOURCE_URL|$PREVIEW_URL|g" "$FILE"
           grep -Fq "$PREVIEW_URL" "$FILE"
           ! grep -Fq "${PREVIEW_URL}-preview" "$FILE"
+      - name: Restore reviewed reference photograph cache
+        uses: actions/cache@v4
+        with:
+          path: .od-reference-cache
+          key: od-reference-originals-39db9596-3b8ff7ae-v1
+      - name: Package verified offline reference photographs
+        run: python3 scripts/package-reviewed-reference-photos.py
       - name: Build isolated preview APK
         run: |
           set -o pipefail
@@ -126,6 +133,17 @@ jobs:
           BADGING=$("$BUILD_TOOLS/aapt" dump badging app/build/outputs/apk/release/object-detective-preview.apk)
           echo "$BADGING" | grep -F "package: name='com.objectdetective.app.test'"
           echo "$BADGING" | grep -F "application-label:'Object Detective Test'"
+      - name: Verify packaged reference photographs survived APK build
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, re, zipfile
+          with zipfile.ZipFile("app/build/outputs/apk/release/object-detective-preview.apk") as apk:
+              html = apk.read("assets/index-2.html").decode("utf-8")
+          photos = json.loads(re.search(r"const OD_PACKAGED_REFERENCE_PHOTOS=(\{[^;]+\});", html).group(1))
+          for key, digest in [("starterBattery","39db9596e663d758cac962398d4de7068059a5ff"),("renaultBattery","3b8ff7aed97610ff6449ebfdf24b4179e888ffbb")]:
+              assert hashlib.sha1(base64.b64decode(photos[key].split(",",1)[1])).hexdigest() == digest
+              print(key + ": verified in signed APK")
+          PY
       - name: Verify installable APK exists
         run: test -s app/build/outputs/apk/release/object-detective-preview.apk
       - name: Upload isolated preview APK
