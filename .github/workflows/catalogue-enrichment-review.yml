@@ -21,9 +21,10 @@ jobs:
       - name: Test strict review gates
         run: node scripts/enrich-catalogue-review.mjs --test
       - name: Acquire public metadata in bounded batches
+        if: github.event_name == 'workflow_dispatch'
         run: node scripts/enrich-catalogue-review.mjs docs/catalogue-enrichment-batch-001.json
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: catalogue-enrichment-review
           path: catalogue-enrichment-review.json
