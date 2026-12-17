@@ -172,3 +172,17 @@ test('additional EPA appliance categories require matching source, brand, catego
   assert.equal((await withIndexedCatalogue({...obj,object:'Example toaster'},[ocr('Example TX123')],opts)).catalogue_match,null,type);
  }
 });
+
+test('reviewed photo metadata requires same-photo printed model, approved original and matching filename',async()=>{
+ const {catalogueReference}=await import('../supabase/functions/_shared/product-catalogue.mjs');
+ const row={brand:'Nikon',codes:['D5000'],referenceImage:{source:'https://commons.wikimedia.org/wiki/File:Nikon_D5000_body_(front).jpg',url:'https://upload.wikimedia.org/wikipedia/commons/9/95/Nikon_D5000_body_(front).jpg',credit:'Alessandro Pace',licence:'CC-BY-SA-4.0',licenceEvidence:'https://creativecommons.org/licenses/by-sa/4.0/',checked:'2026-12-17',match:'exact-model'}};
+ assert.ok(catalogueReference(row,true));
+ assert.equal(catalogueReference(row,false),null);
+ for(const patch of [{licence:'all-rights-reserved'},{url:'https://evil.example/image.jpg'},{source:'https://commons.wikimedia.org/wiki/File:Nikon_D5100.jpg'},{match:'family'}])assert.equal(catalogueReference({...row,referenceImage:{...row.referenceImage,...patch}},true),null);
+ const product={...row,id:'wd-q1030263',name:'Nikon D5000',type:'digital camera',source:'https://www.wikidata.org/wiki/Q1030263',checked:'2026-12-17',aliases:[],imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0'};
+ const d={brand:'Nikon',object:'Nikon digital camera',model:'Unknown',exact_match_status:'not_confirmed'};
+ const result=withCatalogue(d,[ocr('Nikon D5000')],[product]);
+ assert.ok(result.catalogue_match.referenceImage);
+ assert.equal(result.exact_match_status,'not_confirmed');
+ assert.equal(withCatalogue(d,[ocr('Nikon'),ocr('D5000',1)],[product]).catalogue_match,null);
+});
