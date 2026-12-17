@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
 const begin=h.indexOf('function refWords('),end=h.indexOf('async function loadVisualReference(',begin);
-const r=vm.runInNewContext(h.slice(begin,end)+'\n({refFamilySpec,refFamilyCandidate,refCandidate,refDualSenseFamily})',{URL});
+const catalogueGuard=h.slice(h.indexOf('function odCatalogueCandidate('),h.indexOf('function odShowCatalogueCandidate('));
+const r=vm.runInNewContext(catalogueGuard+'\n'+h.slice(begin,end)+'\n({refFamilySpec,refFamilyCandidate,refCandidate,refDualSenseFamily})',{URL});
 const page=(title,license='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:license}}}]});
 const sony={brand:'Sony',object:'Sony DualSense CFI-ZCT2W wireless controller for PlayStation 5',model_number:'CFI-ZCT2W'};
 const vax={brand:'Vax',object:'Vax SpotWash Home Pet-Design portable carpet and upholstery spot cleaner',model_number:'CDSW-MPXA'};
