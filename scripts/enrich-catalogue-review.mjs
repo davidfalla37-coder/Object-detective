@@ -1,0 +1,83 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const chunks=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n,(i+1)*n));
+const normal=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const text=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+const titleOf=s=>'File:'+String(s).replace(/_/g,' ');
+const licenseMap={'CC BY 4.0':'CC-BY-4.0','CC BY-SA 4.0':'CC-BY-SA-4.0','CC0 1.0':'CC0-1.0','Public domain':'public-domain'};
+const host=(value,hosts)=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&hosts.includes(u.hostname)?u.href:''}catch{return ''}};
+function titleContains(title,code){
+ const parts=normal(code).split(' ').filter(Boolean);
+ if(!parts.length||parts.join('').length<4)return false;
+ return new RegExp('(?:^|[^a-z0-9])'+parts.join('[^a-z0-9]*')+'(?:$|[^a-z0-9])','i').test(title);
+}
+function claims(entity,property){return (entity?.claims?.[property]||[]).filter(c=>c.rank!=='deprecated'&&c.mainsnak?.snaktype==='value'&&c.mainsnak?.datavalue);}
+function photos(entity){const all=claims(entity,'P18'),preferred=all.filter(c=>c.rank==='preferred');return [...new Set((preferred.length?preferred:all).map(c=>c.mainsnak.datavalue.value).filter(v=>typeof v==='string'&&/\.(?:jpg|jpeg|png|webp)$/i.test(v)&&v.length<200&&!/[|\n\r]/.test(v)))].slice(0,2).map(titleOf)}
+function reviewImage(row,page,checked){
+ const title=String(page?.title||'');
+ const meta=page?.imageinfo?.[0];
+ if(!meta||!/^image\/(?:jpeg|png|webp)$/.test(meta.mime)||!row.codes.some(code=>titleContains(title,code))||!normal(title).includes(normal(row.brand))||/\b(?:box|packaging|manual|diagram|screenshot|logo|charger|case|replacement|accessory|replica|toy|disassembled|parts)\b/i.test(title))return null;
+ const ext=meta.extmetadata||{},licence=licenseMap[text(ext.LicenseShortName?.value)],credit=text(ext.Artist?.value).slice(0,200);
+ if(!licence||!credit||text(ext.Restrictions?.value))return null;
+ const url=host(meta.url,['upload.wikimedia.org','thumb.wikimedia.org']);
+ if(!url)return null;
+ const source='https://commons.wikimedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_')).replace(/^File%3A/,'File:');
+ const licenceEvidence=licence==='public-domain'?source:host(ext.LicenseUrl?.value,['creativecommons.org']);
+ if(!licenceEvidence)return null;
+ return {url,source,credit,licence,licenceEvidence,checked,match:'candidate-model-photo',requiresHumanReview:true};
+}
+// Preserve structured claims, including source references. Do not invent values, units or fitment.
+function specs(entity){
+ const output={};
+ for(const property of ['P2048','P2049','P5524','P2067','P2076','P2252','P306','P400','P571','P577','P275','P4080','P2669','P2109','P2120','P2240']){
+  const entries=claims(entity,property).filter(c=>Array.isArray(c.references)&&c.references.length).map(c=>({statement:c.id,rank:c.rank,value:c.mainsnak.datavalue.value,qualifiers:c.qualifiers||{},references:c.references}));
+  if(entries.length)output[property]=entries;
+ }
+ return output;
+}
+async function get(base,params){
+ const u=new URL(base);for(const [k,v] of Object.entries({...params,format:'json',maxlag:'5'}))u.searchParams.set(k,v);
+ const res=await fetch(u,{headers:{'User-Agent':'ObjectDetectiveCatalogue/1.0 (https://github.com/davidfalla37-coder/Object-detective)','Accept':'application/json'},signal:AbortSignal.timeout(30000)});
+ if(!res.ok)throw Error('Source HTTP '+res.status+'; stopped without repeated retries');
+ const payload=await res.json();if(payload.error)throw Error('Source API '+payload.error.code+'; stopped');
+ return payload;
+}
+async function main(){
+ const rows=JSON.parse(await fs.readFile(process.argv[2]||'docs/catalogue-enrichment-batch-001.json','utf8'));
+ if(!Array.isArray(rows)||rows.length>500||rows.some(r=>!/^wd-q[1-9]\d*$/.test(r.id)||!Array.isArray(r.codes)||!r.codes.length||r.codes.some(c=>typeof c!=='string'||c.length>80)||r.source!=='https://www.wikidata.org/wiki/'+r.id.slice(3).toUpperCase()))throw Error('Invalid input');
+ const date=new Date().toISOString().slice(0,10),results=[];
+ let stopped='';
+ for(const batch of chunks(rows,20)){
+  try{
+   const ids=batch.map(r=>r.id.slice(3).toUpperCase());
+   const e=await get('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:ids.join('|'),props:'claims'});
+   const links=new Map(batch.map(r=>[r.id,photos(e.entities?.[r.id.slice(3).toUpperCase()])]));
+   const titles=[...new Set([...links.values()].flat())],pages=new Map();
+   for(const ts of chunks(titles,20)){
+    const p=await get('https://commons.wikimedia.org/w/api.php',{action:'query',titles:ts.join('|'),prop:'imageinfo',iiprop:'url|mime|extmetadata'});
+    for(const item of Object.values(p.query?.pages||{}))pages.set(item.title,item);
+   }
+   for(const row of batch){
+    const entity=e.entities?.[row.id.slice(3).toUpperCase()];
+    const imageCandidates=(links.get(row.id)||[]).map(t=>reviewImage(row,pages.get(t),date)).filter(Boolean);
+    results.push({id:row.id,brand:row.brand,name:row.name,type:row.type,codes:row.codes,source:row.source,checked:date,imageCandidates,structuredClaimCandidates:specs(entity),status:'pending_review',missing:['verified physical features','price or reason','fitment or not-applicable','human verification of source and image rights']});
+   }
+   console.log('BATCH reviewed='+results.length+' photoCandidates='+results.filter(r=>r.imageCandidates.length).length);
+   await new Promise(resolve=>setTimeout(resolve,1000));
+  }catch(e){stopped=String(e.message||e);console.log('SOURCE STOP '+stopped);break;}
+ }
+ await fs.writeFile('catalogue-enrichment-review.json',JSON.stringify({input:rows.length,processed:results.length,stopped,results},null,2));
+ console.log('SUMMARY '+JSON.stringify({input:rows.length,processed:results.length,photoCandidates:results.filter(r=>r.imageCandidates.length).length,specificationCandidates:results.filter(r=>Object.keys(r.structuredClaimCandidates).length).length,stopped}));
+ if(!results.length)process.exitCode=1;
+}
+if(process.argv.includes('--test')){
+ const row={brand:'Nikon',codes:['D5000']};
+ const base={title:'File:Nikon D5000 body.jpg',imageinfo:[{mime:'image/jpeg',url:'https://upload.wikimedia.org/photo.jpg',extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by-sa/4.0/'},Artist:{value:'Photographer'}}}]};
+ assert.ok(reviewImage(row,base,'2026-12-17'));
+ for(const title of ['File:Nikon D50000.jpg','File:Nikon D5100.jpg','File:Nikon D5000 box.jpg','File:Canon D5000.jpg'])assert.equal(reviewImage(row,{...base,title},'2026-12-17'),null);
+ assert.equal(reviewImage(row,{...base,imageinfo:[{...base.imageinfo[0],extmetadata:{...base.imageinfo[0].extmetadata,Restrictions:{value:'Restricted'}}}]},'2026-12-17'),null);
+ assert.equal(reviewImage(row,{...base,imageinfo:[{...base.imageinfo[0],url:'https://example.com/photo.jpg'}]},'2026-12-17'),null);
+ assert.deepEqual(specs({claims:{P2067:[{mainsnak:{snaktype:'value',datavalue:{value:100}}}]}}),{});
+ assert.equal(photos({claims:{P18:[{rank:'deprecated',mainsnak:{snaktype:'value',datavalue:{value:'Old.jpg'}}}]}}).length,0);
+ console.log('Enrichment source and review safeguards passed');
+}else await main();
