@@ -1,0 +1,39 @@
+name: Prepare existing technical evidence for database review
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview]
+    paths:
+      - '.github/workflows/review-energy-star-evidence.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: energy-star-enrichment-review
+          run-id: 50148151290
+          github-token: ${{ github.token }}
+      - name: Emit validated existing source rows for controlled database review
+        run: |
+          python3 - <<'PY'
+          import json, re
+          with open('energy-star-enrichment-review.json') as f: data=json.load(f)
+          rows=data['results']
+          assert len(rows)==3277 and not data['failures']
+          assert len(set(row['id'] for row in rows))==len(rows)
+          for row in rows:
+              assert re.fullmatch(r'epa-[a-z0-9]{4}-[a-z0-9]{4}-[0-9]{5,12}',row['id'])
+              assert row['source']=='https://data.energystar.gov/d/'+row['id'][4:13]
+              assert row['id'].endswith('-'+row['sourceRowId'])
+              assert row['status']=='pending_review' and row['imageStatus']=='not-supplied'
+              specs=row['specificationCandidates']
+              assert isinstance(specs,dict) and 0<len(specs)<=50
+              assert all(isinstance(v,str) and len(v)<500 for v in specs.values())
+              print('OD_TECH_REVIEW '+json.dumps([row['id'],row['brand'],row['model'],specs],ensure_ascii=True,separators=(',',':')))
+          print('OD_TECH_COUNT '+str(len(rows)))
+          PY
