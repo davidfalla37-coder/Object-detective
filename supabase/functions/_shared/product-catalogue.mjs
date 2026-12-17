@@ -82,6 +82,18 @@ export function catalogueReference(row,printed){
  }catch{return null;}
 }
 
+// Source-backed specifications describe the catalogue candidate, not the photographed item's condition.
+export function catalogueTechnical(row,printed){
+ if(!printed||!row?.specifications||typeof row.specifications!=="object"||Array.isArray(row.specifications))return null;
+ try{
+  const u=new URL(row.specificationSource);
+  if(u.protocol!=="https:"||u.username||u.password||u.port||!(approvedHosts.has(u.hostname)||["www.nikon.com","imaging.nikon.com"].includes(u.hostname)))return null;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(row.checked))return null;
+  const entries=Object.entries(row.specifications).filter(([k,v])=>/^[\w .()/%-]{1,80}$/.test(k)&&(typeof v==="number"&&Number.isFinite(v)||typeof v==="string"&&v.trim()&&v.length<=160&&!/[\x00-\x1f<>]/.test(v))).slice(0,12);
+  return entries.length?{source:u.href,checked:row.checked,fields:entries.map(([label,value])=>({label,value:String(value)}))}:null;
+ }catch{return null;}
+}
+
 export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  const regularProducts=products.filter(row=>!carBadge(row));
  const codeIndex=buildCodeIndex(regularProducts);if(!codeIndex)return null;
@@ -127,8 +139,8 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
    if(visual.length===1){row=visual[0];basis="reported design features (family lead only)";}
  }
  if(row&&requiresPrinted(row)&&printed.length!==1)return null;
- const referenceImage=catalogueReference(row,printed.length===1);
- return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights,...(referenceImage?{referenceImage}:{})}:null;
+ const referenceImage=catalogueReference(row,printed.length===1),technical=catalogueTechnical(row,printed.length===1);
+ return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights,...(referenceImage?{referenceImage}:{}),...(technical?{technical}:{})}:null;
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
