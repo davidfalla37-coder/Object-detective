@@ -1678,13 +1678,21 @@ function odApplyCompactResult(data){
     details.querySelector('p').textContent=s.full;details.hidden=s.text===s.full;details.open=false;
   }
 }
+function odVerifiedCatalogueModel(data){
+ const c=odCatalogueCandidate(data),v=c?.modelVerification;
+ if(data.user_correction||!v||!['exact-catalogue-model','printed-code-source-match'].includes(v.status)||v.source!==c.source||v.model!==c.name||typeof v.code!=='string'||v.code.length>80||!v.code.trim())return null;
+ if(v.status==='exact-catalogue-model'&&!['official-model-number','manufacturer-catalogue'].includes(v.authority))return null;
+ if(v.status==='printed-code-source-match'&&v.authority!=='community-catalogue')return null;
+ return v;
+}
 function odShowCatalogueCandidate(data){
  const anchor=document.getElementById('object');if(!anchor)return;
  let el=document.getElementById('od-catalogue-candidate');
  if(!el){el=document.createElement('p');el.id='od-catalogue-candidate';el.className='explain';anchor.after(el);}
  el.replaceChildren();const c=odCatalogueCandidate(data);el.hidden=!c;if(!c)return;
  const a=document.createElement('a');a.href=c.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent='View catalogue source';
- el.append(document.createTextNode('Catalogue candidate: '+c.brand+' '+c.name+' — '+c.basis+'. '),a);
+ const v=odVerifiedCatalogueModel(data);
+ el.append(document.createTextNode((v?'Catalogue model: ':'Catalogue candidate: ')+c.name+' — '+(v?'printed code '+v.code+' matches the source record':c.basis)+'. '),a);
  const t=c.technical;
  if(t&&Array.isArray(t.fields)&&t.fields.length&&t.fields.length<=12){
    try{
@@ -1736,13 +1744,14 @@ function render(data,saveResult=true){
   const exactStatus=data.exact_match_status||'not_confirmed';
   const valueBasis=document.getElementById('value-basis');valueBasis.textContent=usefulText(data.value_reasoning)||'AI estimate only; not checked against completed sales.';
   const soldLink=document.getElementById('sold-comparison');const soldQuery=[data.brand,data.model_number,data.reported_model_code,data.model,data.object].map(usefulText).filter(Boolean).join(' ');soldLink.classList.toggle('hidden',!soldQuery);soldLink.href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+encodeURIComponent(soldQuery);
-  const modelText=usefulText(data.model_number)||usefulText(data.model)||usefulText(data.reported_model_code);
+  const catalogueModel=odVerifiedCatalogueModel(data);
+  const modelText=catalogueModel?.code||usefulText(data.model_number)||usefulText(data.model)||usefulText(data.reported_model_code);
   const reference=document.getElementById('reference-search');const referenceQuery=[data.brand,modelText,data.object].map(usefulText).filter(Boolean).join(' ');reference.classList.toggle('hidden',!referenceQuery);reference.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(referenceQuery);
   document.getElementById('reported-model-row').classList.toggle('hidden',!modelText);
-  document.getElementById('reported-model').textContent=modelText+(modelText&&exactStatus!=='exact'?' (not independently confirmed)':'');
+  document.getElementById('reported-model').textContent=modelText+(modelText&&!catalogueModel&&exactStatus!=='exact'?' (not independently confirmed)':'');
   const exactLabels={exact:'AI reports an exact match',likely:'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
-  document.getElementById('exact-match').textContent=(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
-  document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
+  document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
+  document.getElementById('exact-match-evidence').textContent=catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   currentFeedbackData=data;
   loadVisualReference(data);
   odRenderUpgradeCatalogue(data);
@@ -2002,7 +2011,7 @@ function applyCorrection(data,correction){
   corrected.object=typedObject||[brand,existingObject].filter(Boolean).join(' ');
   corrected.manufacturer=corrected.brand;
   corrected.model='Unknown';corrected.model_number='Unknown';corrected.variant='Unknown';corrected.reported_model_code='';corrected.value_reasoning='A manual correction requires a fresh valuation.';corrected.compatibility='Compatibility is unverified after this correction.';corrected.user_confirmed_result=false;
-  corrected.exact_match_status='not_confirmed';corrected.exact_match_confidence=0;
+  corrected.exact_match_status='not_confirmed';corrected.exact_match_confidence=0;corrected.catalogue_match=null;
   corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
   corrected.value_estimate='Unconfirmed';
   corrected.explanation=`User-corrected identification: ${corrected.object}. Exact make/model and resale value remain unconfirmed; functionality was not tested.`;
