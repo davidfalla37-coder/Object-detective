@@ -186,3 +186,15 @@ test('reviewed photo metadata requires same-photo printed model, approved origin
  assert.equal(result.exact_match_status,'not_confirmed');
  assert.equal(withCatalogue(d,[ocr('Nikon'),ocr('D5000',1)],[product]).catalogue_match,null);
 });
+
+test('catalogue technical feedback comes from printed model evidence, not visual guess',async()=>{
+ const {catalogueTechnical}=await import('../supabase/functions/_shared/product-catalogue.mjs');
+ const row={id:'wd-q1040045',brand:'Nikon',name:'Nikon D7000',type:'digital camera',codes:['D7000'],aliases:[],source:'https://www.wikidata.org/wiki/Q1040045',checked:'2026-12-17',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'CC0-1.0',specifications:{Sensor:'DX CMOS','Effective pixels':16.2},specificationSource:'https://imaging.nikon.com/imaging/information/products_history/2010/'};
+ const obj={brand:'Nikon',object:'Nikon digital camera',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const match=withCatalogue(obj,[ocr('Nikon D7000')],[row]);
+ assert.equal(match.catalogue_match.technical.fields.find(f=>f.label==='Sensor').value,'DX CMOS');
+ assert.equal(match.exact_match_status,'not_confirmed');
+ assert.equal(catalogueTechnical(row,false),null);
+ assert.equal(catalogueTechnical({...row,specificationSource:'https://untrusted.example/spec'},true),null);
+ assert.equal(withCatalogue(obj,[ocr('Nikon'),ocr('D7000',1)],[row]).catalogue_match,null);
+});
