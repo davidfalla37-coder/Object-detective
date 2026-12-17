@@ -1,5 +1,8 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {createReadStream} from 'node:fs';
+import {createGunzip} from 'node:zlib';
+import {createInterface} from 'node:readline';
 const chunks=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n,(i+1)*n));
 const normal=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const text=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
@@ -42,33 +45,60 @@ async function get(base,params){
  const payload=await res.json();if(payload.error)throw Error('Source API '+payload.error.code+'; stopped');
  return payload;
 }
+// Official JSON dumps are line-oriented; stream them, retaining only requested entities.
+async function snapshotEntities(path,ids){
+ const wanted=new Set(ids),entities=Object.create(null);
+ const input=createReadStream(path);
+ const lines=createInterface({input:path.endsWith('.gz')?input.pipe(createGunzip()):input,crlfDelay:Infinity});
+ for await(const line of lines){
+  const s=line.trim().replace(/,$/,'');
+  if(!s||s==='['||s===']')continue;
+  const entity=JSON.parse(s);
+  if(wanted.has(entity.id)){entities[entity.id]=entity;wanted.delete(entity.id);}
+  if(!wanted.size)break;
+ }
+ return entities;
+}
+function arg(name){const i=process.argv.indexOf(name);return i<0?'':process.argv[i+1]||'';}
+
 async function main(){
  const raw=JSON.parse(await fs.readFile(process.argv[2]||'docs/catalogue-enrichment-batch-001.json','utf8'));
  // Initial import and historical repair use the same review pipeline.
  const rows=(Array.isArray(raw)?raw:raw.candidates||[]).map(r=>({...r,id:r.id||(r.qid?'wd-'+r.qid.toLowerCase():'')}));
  if(!Array.isArray(rows)||rows.length>5000||rows.some(r=>!/^wd-q[1-9]\d*$/.test(r.id)||!Array.isArray(r.codes)||!r.codes.length||r.codes.some(c=>typeof c!=='string'||c.length>80)||r.source!=='https://www.wikidata.org/wiki/'+r.id.slice(3).toUpperCase()))throw Error('Invalid input');
  const date=new Date().toISOString().slice(0,10),results=[];
+ const snapshot=arg('--snapshot'),commonsSnapshot=arg('--commons-snapshot');
+ const offline=process.argv.includes('--offline');
+ if(offline&&!snapshot)throw Error('Offline mode requires a local Wikidata snapshot or extract');
+ if(offline&&!commonsSnapshot)console.log('OFFLINE: image candidates need separate cached Commons licence evidence; no live API calls');
+ const localEntities=snapshot?await snapshotEntities(snapshot,rows.map(r=>r.id.slice(3).toUpperCase())):null;
+ const localPages=commonsSnapshot?JSON.parse(await fs.readFile(commonsSnapshot,'utf8')):null;
+ if(localPages&&!Array.isArray(localPages))throw Error('Expected array of previously acquired Commons imageinfo pages');
+ const save=async stopped=>fs.writeFile('catalogue-enrichment-review.json',JSON.stringify({input:rows.length,processed:results.length,stopped,results},null,2));
  let stopped='';
  for(const batch of chunks(rows,20)){
   try{
    const ids=batch.map(r=>r.id.slice(3).toUpperCase());
-   const e=await get('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:ids.join('|'),props:'claims'});
+   const e=localEntities?{entities:localEntities}:await get('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:ids.join('|'),props:'claims'});
    const links=new Map(batch.map(r=>[r.id,photos(e.entities?.[r.id.slice(3).toUpperCase()])]));
    const titles=[...new Set([...links.values()].flat())],pages=new Map();
-   for(const ts of chunks(titles,20)){
+   if(localPages){for(const item of localPages)if(titles.includes(item.title))pages.set(item.title,item);}
+   else if(!offline)for(const ts of chunks(titles,20)){
     const p=await get('https://commons.wikimedia.org/w/api.php',{action:'query',titles:ts.join('|'),prop:'imageinfo',iiprop:'url|mime|extmetadata'});
     for(const item of Object.values(p.query?.pages||{}))pages.set(item.title,item);
    }
    for(const row of batch){
     const entity=e.entities?.[row.id.slice(3).toUpperCase()];
+    if(!entity||entity.missing!==undefined)continue;
     const imageCandidates=(links.get(row.id)||[]).map(t=>reviewImage(row,pages.get(t),date)).filter(Boolean);
     results.push({id:row.id,brand:row.brand,name:row.name,type:row.type,codes:row.codes,source:row.source,checked:date,imageCandidates,structuredClaimCandidates:specs(entity),status:'pending_review',missing:['verified physical features','price or reason','fitment or not-applicable','human verification of source and image rights']});
    }
    console.log('BATCH reviewed='+results.length+' photoCandidates='+results.filter(r=>r.imageCandidates.length).length);
-   await new Promise(resolve=>setTimeout(resolve,1000));
+   await save('checkpoint');
+   if(!offline)await new Promise(resolve=>setTimeout(resolve,1000));
   }catch(e){stopped=String(e.message||e);console.log('SOURCE STOP '+stopped);break;}
  }
- await fs.writeFile('catalogue-enrichment-review.json',JSON.stringify({input:rows.length,processed:results.length,stopped,results},null,2));
+ await save(stopped);
  console.log('SUMMARY '+JSON.stringify({input:rows.length,processed:results.length,photoCandidates:results.filter(r=>r.imageCandidates.length).length,specificationCandidates:results.filter(r=>Object.keys(r.structuredClaimCandidates).length).length,stopped}));
  if(!results.length)process.exitCode=1;
 }
