@@ -1236,11 +1236,12 @@ function refStarterBattery(data){
   if(!/\b(?:battery|batteries)\b/i.test(raw)||!/\b(?:car|automotive|vehicle|starter|starting|sli)\b/i.test(raw))return false;
   return !/\b(?:charger|tester|terminal|clamp|tray|cover|cable|sensor|bracket|isolator|traction|high.voltage|lithium|hybrid battery|motorcycle|toy|diagram)\b/i.test(raw);
 }
+const OD_PACKAGED_REFERENCE_PHOTOS=/*OD_PACKAGED_REFERENCE_PHOTOS*/{};
 function refCategoryExamples(data){
   if(!refStarterBattery(data))return [];
-  const generic={imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Photo-CarBattery-top.jpg/330px-Photo-CarBattery-top.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/f/f0/Photo-CarBattery-top.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Photo-CarBattery-top.jpg',title:'Car starter battery, top view — different brand/model',credit:'Shaddack — public domain · Wikimedia Commons · unmodified photograph',score:-20,categoryOnly:true};
+  const generic={imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.starterBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Photo-CarBattery-top.jpg/330px-Photo-CarBattery-top.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/f/f0/Photo-CarBattery-top.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Photo-CarBattery-top.jpg',title:'Car starter battery, top view — different brand/model',credit:'Shaddack — public domain · Wikimedia Commons · unmodified photograph',score:-20,categoryOnly:true};
   if(!/\b(?:renault|nissan)\b/i.test([data.brand,data.object].join(' ')))return [generic];
-  return [{imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg/330px-FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Renault/Nissan and FIAMM starter battery examples — not the identified model',credit:'J. Lunau — CC BY-SA 4.0 · Wikimedia Commons · displayed without modification',score:-10,categoryOnly:true},generic];
+  return [{imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.renaultBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg/330px-FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Renault/Nissan and FIAMM starter battery examples — not the identified model',credit:'J. Lunau — CC BY-SA 4.0 · Wikimedia Commons · displayed without modification',score:-10,categoryOnly:true},generic];
 }
 function refVehiclePartQuery(data){
   const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
@@ -1569,8 +1570,8 @@ async function loadVisualReference(data,targetContainer){
     const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
     const startImage=url=>{
       clearReferenceImageTimer();
-      referenceImage.src=url;
       referenceImageTimer=setTimeout(()=>{if(active())referenceImage.onerror?.();},6500);
+      referenceImage.src=url;
     };
     const nextCandidate=()=>{
       if(!active())return false;
@@ -1580,7 +1581,7 @@ async function loadVisualReference(data,targetContainer){
       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
       empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
-      startImage(payload.imageUrl);return true;
+      startImage(payload.imageDataUrl||payload.imageUrl);return true;
     };
     referenceNextCandidate=nextCandidate;
     referenceImage.onload=()=>{
