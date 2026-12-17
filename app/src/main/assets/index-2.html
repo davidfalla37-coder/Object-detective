@@ -283,6 +283,21 @@ main{
     @media(max-width:360px){.visual-comparison-grid img{height:115px}}
 
 </style>
+<style id="od-photo-zoom-style">
+#visual-user-photo,#visual-reference-image{cursor:zoom-in;touch-action:manipulation}
+#visual-user-photo:focus-visible,#visual-reference-image:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#visual-reference .od-zoom-hint{font-size:12px;margin:6px 0;color:var(--muted)}
+#od-photo-zoom{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;height:100dvh;box-sizing:border-box;border:0;border-radius:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px));background:#080d17;color:#fff;overflow:hidden;overscroll-behavior:contain}
+#od-photo-zoom[open]{display:flex;flex-direction:column;gap:8px}
+#od-photo-zoom::backdrop{background:#080d17}
+#od-photo-zoom .od-zoom-top,#od-photo-zoom .od-zoom-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+#od-photo-zoom .od-zoom-controls{justify-content:center}
+#od-photo-zoom button{min-width:48px;min-height:44px;width:auto;margin:0;padding:8px 16px;border:1px solid #65738a;border-radius:10px;background:#18253a;color:white;box-shadow:none;font-size:16px;flex:none}
+#od-photo-zoom button:disabled{opacity:.45}
+#od-zoom-stage{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;background:#02050a;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
+#od-zoom-photo{position:absolute;top:50%;left:50%;max-width:none;max-height:none;width:auto;height:auto;object-fit:contain;transform-origin:center;pointer-events:none;user-select:none;-webkit-user-drag:none}
+#od-photo-zoom .od-zoom-help{text-align:center;font-size:12px;margin:0;color:#c3cbd8;flex:none}
+</style>
 </head>
 <body>
 <main>
@@ -351,6 +366,7 @@ main{
     <section class="card visual-reference hidden" id="visual-reference" aria-live="polite">
       <h3>Visual reference comparison</h3>
       <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
+      <p class="od-zoom-hint">Tap either photograph to enlarge and zoom.</p>
       <div class="visual-comparison-grid">
         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
         <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
@@ -537,6 +553,13 @@ main{
     <div class="guide-actions"><button class="secondary" id="guide-skip" type="button">Skip guide</button><button class="primary" id="guide-next" type="button">Continue</button></div>
   </section>
 </div>
+<dialog id="od-photo-zoom" aria-labelledby="od-photo-zoom-title">
+  <div class="od-zoom-top"><strong id="od-photo-zoom-title">Photo comparison</strong><button type="button" id="od-zoom-close" aria-label="Close enlarged photo">Close</button></div>
+  <div id="od-zoom-stage"><img id="od-zoom-photo" alt="" draggable="false"></div>
+  <div class="od-zoom-controls"><button type="button" id="od-zoom-out" aria-label="Zoom out">−</button><button type="button" id="od-zoom-reset" aria-label="Reset zoom">100%</button><button type="button" id="od-zoom-in" aria-label="Zoom in">+</button></div>
+  <p class="od-zoom-help">Pinch or use + and − to zoom. Drag to inspect details.</p>
+</dialog>
+
 <script>
 const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object';
 const AMAZON_ASSOCIATE_TAG='';
@@ -783,6 +806,7 @@ async function buildInvestigationImages(inputs,maxSide,quality){
 let visualReferenceRequestId=0;
 let visualUserPhotoUrl='';
 async function loadVisualReference(data,targetContainer){
+  window.odCloseComparisonZoom?.();
   const panel=document.getElementById('visual-reference');
   const note=document.getElementById('visual-reference-note');
   const referenceImage=document.getElementById('visual-reference-image');
@@ -1498,6 +1522,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     document.getElementById("od-start-investigation").addEventListener("click",()=>showScreen("identify"));
   }
   function showScreen(name){
+    window.odCloseComparisonZoom?.();
     const selected=name;
     Object.values(screens).forEach(screen=>screen.classList.toggle("active",screen.dataset.screen===selected));
     nav.querySelectorAll("button[data-page]").forEach(button=>{
@@ -1519,6 +1544,97 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   });
   showScreen("home");
 })();
+
+// OD_COMPARISON_ZOOM_START
+function odComparisonZoomGeometry(view,base,current,target,anchor,shift={x:0,y:0}){
+ const scale=Math.min(6,Math.max(1,Number(target)||1));
+ const ratio=scale/current.scale;
+ const x=(current.x-anchor.x)*ratio+anchor.x+shift.x;
+ const y=(current.y-anchor.y)*ratio+anchor.y+shift.y;
+ const maxX=Math.max(0,(base.width*scale-view.width)/2),maxY=Math.max(0,(base.height*scale-view.height)/2);
+ return {scale,x:Math.max(-maxX,Math.min(maxX,x)),y:Math.max(-maxY,Math.min(maxY,y))};
+}
+(function(){
+ const dialog=document.getElementById('od-photo-zoom'),stage=document.getElementById('od-zoom-stage'),photo=document.getElementById('od-zoom-photo');
+ const title=document.getElementById('od-photo-zoom-title'),minus=document.getElementById('od-zoom-out'),plus=document.getElementById('od-zoom-in'),reset=document.getElementById('od-zoom-reset');
+ const photos=['visual-user-photo','visual-reference-image'].map(id=>document.getElementById(id));
+ let active=null,sourceUrl='',base={width:0,height:0},view={width:0,height:0},state={scale:1,x:0,y:0},points=new Map(),savedOverflow='';
+ const usable=img=>!!(img&&img.getAttribute('src')&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0&&img.getClientRects().length&&getComputedStyle(img).visibility!=='hidden');
+ const sync=img=>{img.tabIndex=usable(img)?0:-1;img.setAttribute('aria-disabled',String(!usable(img)));};
+ function draw(){
+   photo.style.width=base.width+'px';photo.style.height=base.height+'px';
+   photo.style.transform='translate(-50%,-50%) translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
+   reset.textContent=Math.round(state.scale*100)+'%';minus.disabled=state.scale<=1;plus.disabled=state.scale>=6;
+ }
+ function fit(){
+   if(!active||!dialog.open)return;
+   view={width:stage.clientWidth,height:stage.clientHeight};
+   if(!view.width||!view.height)return;
+   const factor=Math.min(view.width/active.naturalWidth,view.height/active.naturalHeight);
+   base={width:active.naturalWidth*factor,height:active.naturalHeight*factor};
+   state=odComparisonZoomGeometry(view,base,state,state.scale,{x:0,y:0});draw();
+ }
+ function change(target,anchor={x:0,y:0},shift={x:0,y:0}){
+   state=odComparisonZoomGeometry(view,base,state,target,anchor,shift);draw();
+ }
+ function cleanup(){
+   if(!active)return;
+   const previous=active;active=null;sourceUrl='';points.clear();photo.removeAttribute('src');
+   document.body.style.overflow=savedOverflow;
+   if(usable(previous))previous.focus({preventScroll:true});
+ }
+ function close(){if(dialog.open)dialog.close();cleanup();}
+ window.odCloseComparisonZoom=close;
+ function open(img){
+   if(!usable(img)||dialog.open||typeof dialog.showModal!=='function')return;
+   active=img;sourceUrl=img.currentSrc||img.src;points.clear();state={scale:1,x:0,y:0};
+   title.textContent=img.id==='visual-user-photo'?'Your photograph':'Reference photograph';
+   photo.alt=img.alt||title.textContent;photo.src=sourceUrl;
+   savedOverflow=document.body.style.overflow;
+   try{dialog.showModal();}catch{cleanup();return;}
+   document.body.style.overflow='hidden';fit();
+   requestAnimationFrame(()=>{if(active===img&&dialog.open)fit();});
+ }
+ document.getElementById('od-zoom-close').addEventListener('click',close);
+ dialog.addEventListener('close',cleanup);
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+ minus.addEventListener('click',()=>change(state.scale/1.5));
+ plus.addEventListener('click',()=>change(state.scale*1.5));
+ reset.addEventListener('click',()=>{state={scale:1,x:0,y:0};draw();});
+ const pos=e=>{const r=stage.getBoundingClientRect();return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2};};
+ const middle=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ stage.addEventListener('pointerdown',e=>{
+   if(!active||points.size>=2||(e.pointerType==='mouse'&&e.button!==0))return;
+   e.preventDefault();points.set(e.pointerId,pos(e));try{stage.setPointerCapture(e.pointerId);}catch{}
+ });
+ stage.addEventListener('pointermove',e=>{
+   if(!points.has(e.pointerId))return;
+   e.preventDefault();const before=[...points.values()];points.set(e.pointerId,pos(e));const after=[...points.values()];
+   if(after.length===2){const a=middle(...before),b=middle(...after);const d=distance(...before);if(d>0)change(state.scale*distance(...after)/d,a,{x:b.x-a.x,y:b.y-a.y});}
+   else change(state.scale,{x:0,y:0},{x:after[0].x-before[0].x,y:after[0].y-before[0].y});
+ });
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(name,e=>points.delete(e.pointerId));
+ stage.addEventListener('wheel',e=>{e.preventDefault();change(state.scale*Math.exp(-e.deltaY*.002),pos(e));},{passive:false});
+ stage.addEventListener('dblclick',e=>change(state.scale>1?1:2,pos(e)));
+ dialog.addEventListener('keydown',e=>{
+   if(e.key==='+'||e.key==='='){e.preventDefault();change(state.scale*1.5);}
+   else if(e.key==='-'){e.preventDefault();change(state.scale/1.5);}
+   else if(e.key==='0'){state={scale:1,x:0,y:0};draw();}
+ });
+ window.addEventListener('resize',fit);
+ window.addEventListener('pagehide',close);
+ for(const img of photos){
+   img.setAttribute('role','button');img.setAttribute('aria-label',img.id==='visual-user-photo'?'Enlarge your photograph':'Enlarge reference photograph');
+   img.addEventListener('click',()=>open(img));
+   img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(img);}});
+   const refresh=()=>{sync(img);if(active===img&&(!usable(img)||(img.currentSrc||img.src)!==sourceUrl))close();};
+   img.addEventListener('load',refresh);img.addEventListener('error',refresh);
+   new MutationObserver(refresh).observe(img,{attributes:true,attributeFilter:['src','style','class','hidden']});
+   sync(img);
+ }
+})();
+// OD_COMPARISON_ZOOM_END
 
 </script>
 </body>
