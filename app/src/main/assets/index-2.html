@@ -1436,6 +1436,23 @@ function odRenderUpgradeCatalogue(data){
  odRenderFitment(panel,data,rows);
 }
 
+
+async function refStoredCataloguePhoto(data){
+ const c=odCatalogueCandidate(data),x=c?.referenceImage;
+ const title=refCommonsTitle(x?.source);
+ if(!title||x.match!=='exact-model'||!Array.isArray(x.codes)||!x.codes.length||x.codes.length>20||!refMediaUrl(x.url)||!x.codes.some(code=>typeof code==='string'&&refHasId(title,code)))return [];
+ if(!refVariantCompatible(data,title))return [];
+ const expected={'CC0-1.0':'CC0 1.0','CC-BY-4.0':'CC BY 4.0','CC-BY-SA-4.0':'CC BY-SA 4.0','public-domain':'Public domain'}[x.licence];
+ if(!expected)return [];
+ const params=new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*',maxlag:'5'});
+ const res=await refFetch('https://commons.wikimedia.org/w/api.php?'+params,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!res.ok||res.payload?.error)return [];
+ return Object.values(res.payload?.query?.pages||{}).filter(p=>{
+   const i=p.imageinfo?.[0];
+   return p.title?.replace(/_/g,' ')===title&&/^image\/(?:jpeg|png|webp)$/.test(i?.mime||'')&&refMediaUrl(i.url)===refMediaUrl(x.url)&&refClean(i.extmetadata?.LicenseShortName?.value)===expected&&!refClean(i.extmetadata?.Restrictions?.value);
+ }).map(p=>refCandidate({...data,brand:c.brand,model_number:x.codes[0],model:'',reported_model_code:'',part_number:''},p)).filter(Boolean).map(p=>({...p,score:500,storedCatalogue:true,licenseUrl:x.licenceEvidence}));
+}
+
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
   const ids=refIds(data),lead=odReferenceLead(data);
@@ -1456,6 +1473,7 @@ async function searchReferenceCatalogue(data,query){
   // serial numbers or account data sent; only the proposed public product name/code.
   const publicQuery=refExactQuery(target)||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
   const catalogueQid=refCatalogueQid(target);if(catalogueQid)requests.push(refSearchCatalogueEntity(target,catalogueQid));
+  if(odCatalogueCandidate(target)?.referenceImage)requests.push(refStoredCataloguePhoto(target));
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
     refOpenverseInFlight=true;
@@ -1571,7 +1589,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+      note.textContent=(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     referenceImage.onerror=()=>{
       if(!active())return;
