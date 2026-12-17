@@ -1,0 +1,30 @@
+name: Review catalogue enrichment batch
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview]
+    paths:
+      - 'scripts/enrich-catalogue-review.mjs'
+      - 'docs/catalogue-enrichment-batch-001.json'
+      - '.github/workflows/catalogue-enrichment-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test strict review gates
+        run: node scripts/enrich-catalogue-review.mjs --test
+      - name: Acquire public metadata in bounded batches
+        run: node scripts/enrich-catalogue-review.mjs docs/catalogue-enrichment-batch-001.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-enrichment-review
+          path: catalogue-enrichment-review.json
+          if-no-files-found: warn
