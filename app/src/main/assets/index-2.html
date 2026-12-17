@@ -1228,7 +1228,19 @@ function refRemoteSpec(data){
 }
 // Search the primary item separately from attached components; do not alter identification.
 function refPrimaryObject(data){
-  return String(data.object||'').split(/\s+(?:with|including|alongside|fitted with|and its)\s+/i)[0].trim();
+  return String(data.object||'').split(/,?\s+(?:with|including|alongside|fitted with|and its|installed in|mounted in|located in|sitting in)\s+/i)[0].trim();
+}
+// Category photographs are illustrative, never exact-model or compatibility evidence.
+function refStarterBattery(data){
+  const raw=refPrimaryObject(data);
+  if(!/\b(?:battery|batteries)\b/i.test(raw)||!/\b(?:car|automotive|vehicle|starter|starting|sli)\b/i.test(raw))return false;
+  return !/\b(?:charger|tester|terminal|clamp|tray|cover|cable|sensor|bracket|isolator|traction|high.voltage|lithium|hybrid battery|motorcycle|toy|diagram)\b/i.test(raw);
+}
+function refCategoryExamples(data){
+  if(!refStarterBattery(data))return [];
+  const generic={imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Photo-CarBattery-top.jpg/330px-Photo-CarBattery-top.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/f/f0/Photo-CarBattery-top.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Photo-CarBattery-top.jpg',title:'Car starter battery, top view — different brand/model',credit:'Shaddack — public domain · Wikimedia Commons · unmodified photograph',score:-20,categoryOnly:true};
+  if(!/\b(?:renault|nissan)\b/i.test([data.brand,data.object].join(' ')))return [generic];
+  return [{imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg/330px-FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Renault/Nissan and FIAMM starter battery examples — not the identified model',credit:'J. Lunau — CC BY-SA 4.0 · Wikimedia Commons · displayed without modification',score:-10,categoryOnly:true},generic];
 }
 function refVehiclePartQuery(data){
   const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
@@ -1425,7 +1437,7 @@ function odRenderUpgradeCatalogue(data){
 }
 
 async function searchReferenceCatalogue(data,query){
-  const known=refKnownCatalogue(data);
+  const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
   const ids=refIds(data),lead=odReferenceLead(data);
   const brandWords=refWords(data.brand);
   const target=lead&&!ids.length&&(!brandWords.length||brandWords.includes('tcl'))?{...data,brand:'TCL'}:data;
@@ -1469,8 +1481,8 @@ async function searchReferenceCatalogue(data,query){
     }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
-  if(settled.every(x=>x.status==='rejected')&&!familyFallback&&!known)throw Error('Reference catalogue unavailable');
-  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.sort((a,b)=>b.score-a.score);
+  if(settled.every(x=>x.status==='rejected')&&!familyFallback&&!known&&!categoryExamples.length)throw Error('Reference catalogue unavailable');
+  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.push(...categoryExamples);candidates.sort((a,b)=>b.score-a.score);
   const unique=[...new Map(candidates.reverse().map(item=>[item.imageUrl,item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
   return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead}:{sourceLead};
 
@@ -1559,7 +1571,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+      note.textContent=(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     referenceImage.onerror=()=>{
       if(!active())return;
