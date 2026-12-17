@@ -549,6 +549,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
           <a id="vehicle-euro" href="#">Euro Car Parts</a>
           <a id="vehicle-gsf" href="#">GSF Car Parts</a>
           <a id="vehicle-motorcycle" href="#">Motorcycle parts</a>
+          <p id="od-battery-fitment-note" class="explain" hidden>Open a supplier’s battery finder and enter your vehicle registration or make, model and engine there. Verify battery technology, capacity, CCA, dimensions and terminal layout before buying. These links do not confirm fitment.</p>
         </div>
       </div>
     </section>
@@ -1273,12 +1274,25 @@ function refCategoryExamples(data){
   if(!/\b(?:renault|nissan)\b/i.test([data.brand,data.object].join(' ')))return [generic];
   return [{imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.renaultBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg/330px-FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Renault/Nissan and FIAMM starter battery examples — not the identified model',credit:'J. Lunau — CC BY-SA 4.0 · Wikimedia Commons · displayed without modification',score:-10,categoryOnly:true},generic];
 }
+function refVehicleSearchBrand(data){
+  for(const v of [data.manufacturer,data.brand]){
+    const clean=String(v||'').split(/[;—]/)[0].replace(/[- ]branded\b/i,'').trim();
+    if(clean&&clean.length<=60&&!/\b(?:unknown|unconfirmed|unclear|not confirmed|not verified|not identified|not specified|not available|actual|possibly|maybe|producer|manufacturer)\b/i.test(clean))return clean;
+  }
+  return '';
+}
+function refBatterySupplierLinks(data){
+  if(!refStarterBattery(data))return null;
+  const brand=refVehicleSearchBrand(data);
+  return {euro:'https://www.eurocarparts.com/car-battery',gsf:'https://www.gsfcarparts.com/parts/electrical/car-batteries/battery',autodoc:/^renault$/i.test(brand)?'https://www.autodoc.co.uk/car-parts/battery-10142/renault':'https://www.autodoc.co.uk/car-parts/battery-10142'};
+}
 function refVehiclePartQuery(data){
   const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
   const valid=v=>v&&!/^(?:unknown|not confirmed|not available|unconfirmed|n\/a|not identified|not specified)$/i.test(v);
-  const brand=[data.manufacturer,data.brand].map(clean).find(valid)||'';
+  const brand=refVehicleSearchBrand(data);
   const part=clean(data.part_number);
   const object=clean(refPrimaryObject(data));
+  if(refStarterBattery(data))return [brand,valid(part)&&/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(part)&&! /\b(?:unknown|unconfirmed|not|possibly|maybe)\b/i.test(part)?part:'','car starter battery'].filter(Boolean).join(' ');
   if(/\bairtec\b/i.test(brand+' '+object)&&/\bfoam\b/i.test(object)&&/\bfilter\b/i.test(object)&&/\b(?:air|intake|induction)\b/i.test(object)&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(object)){
     return ['AIRTEC',valid(part)?part:'','foam air filter'].filter(Boolean).join(' ');
   }
@@ -1691,7 +1705,8 @@ function odCompactWarning(node,message){
 function odResultSummary(data){
   const raw=String(data.object||'Unknown').trim();
   // Remove only redundant trailing feature descriptions, never model qualifiers.
-  const compact=raw.replace(/\s+with detachable round brush head$/i,'').replace(/\brechargeable oscillating(?:[- ]rotating)? electric toothbrush\b/i,'electric toothbrush');
+  const primary=refStarterBattery(data)?refPrimaryObject(data):raw;
+  const compact=primary.replace(/\s+with detachable round brush head$/i,'').replace(/\brechargeable oscillating(?:[- ]rotating)? electric toothbrush\b/i,'electric toothbrush');
   return {text:compact,full:raw};
 }
 function odCompactValue(value){
@@ -1799,9 +1814,12 @@ function render(data,saveResult=true){
       document.getElementById(id).textContent=data[id]||'Not confirmed from the photograph';
     const vehicleQuery=encodeURIComponent(refVehiclePartQuery(data));
     document.getElementById('vehicle-ebay').href='https://www.ebay.co.uk/sch/i.html?_nkw='+vehicleQuery;
-    document.getElementById('vehicle-autodoc').href='https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
-    document.getElementById('vehicle-euro').href='https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
-    document.getElementById('vehicle-gsf').href='https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    const batteryLinks=refBatterySupplierLinks(data);
+    document.getElementById('vehicle-autodoc').href=batteryLinks?.autodoc||'https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-euro').href=batteryLinks?.euro||'https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-gsf').href=batteryLinks?.gsf||'https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    const batteryNote=document.getElementById('od-battery-fitment-note');batteryNote.hidden=!batteryLinks;
+    document.getElementById('vehicle-motorcycle').classList.toggle('hidden',!!batteryLinks);
     const makerLink=document.getElementById('vehicle-manufacturer-link');const makerPage=refManufacturerPage(data);makerLink.classList.toggle('hidden',!makerPage);if(makerPage){makerLink.href=makerPage.url;makerLink.textContent=makerPage.label;}else makerLink.removeAttribute('href');
     document.getElementById('vehicle-motorcycle').href='https://www.google.com/search?q='+encodeURIComponent('UK motorcycle parts '+decodeURIComponent(vehicleQuery));
   }
@@ -1899,6 +1917,7 @@ function buildShopSearchTerms(data){
     const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
     return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
   }
+  if(refStarterBattery(data))return [refVehiclePartQuery(data),...manual].join(' ');
   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
   if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
     const named=refFamilySpec(data);
