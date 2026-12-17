@@ -701,7 +701,7 @@ let selectedFiles=[];
 let photoChecks=[];
 let mainPreviewUrl="";
 let investigationGeneration=0,activeInvestigation=null,thumbUrls=[];
-function cancelInvestigation(){window.odCloseComparisonZoom?.();investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;}
+function cancelInvestigation(){globalThis.odCloseComparisonZoom?.();investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;}
 
 function fitMainPhoto(){if(!preview.naturalWidth||!preview.naturalHeight)return;const width=photoArea.clientWidth||320;const naturalHeight=width*preview.naturalHeight/preview.naturalWidth;photoArea.style.setProperty("--photo-height",Math.round(Math.max(140,Math.min(naturalHeight,window.innerHeight*.72)))+"px");photoArea.classList.add("has-photo")}
 preview.addEventListener("load",fitMainPhoto);window.addEventListener("resize",()=>{if(photoArea.classList.contains("has-photo"))fitMainPhoto()});
@@ -1035,7 +1035,7 @@ async function searchReferenceCatalogue(data,query){
   return settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score)[0]||{};
 }
 async function loadVisualReference(data,targetContainer){
-  window.odCloseComparisonZoom?.();
+  globalThis.odCloseComparisonZoom?.();
   const panel=document.getElementById('visual-reference');
   const note=document.getElementById('visual-reference-note');
   const referenceImage=document.getElementById('visual-reference-image');
@@ -1781,7 +1781,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     document.getElementById("od-start-investigation").addEventListener("click",()=>{clear.onclick();showScreen("identify");});
   }
   function showScreen(name){
-    window.odCloseComparisonZoom?.();
+    globalThis.odCloseComparisonZoom?.();
     const selected=name;
     Object.values(screens).forEach(screen=>screen.classList.toggle("active",screen.dataset.screen===selected));
     nav.querySelectorAll("button[data-page]").forEach(button=>{
