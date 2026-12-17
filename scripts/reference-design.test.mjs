@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const h=fs.readFileSync('app/src/main/assets/index-2.html','utf8');
-const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery,refStarterBattery,refCategoryExamples,odUpgradeCatalogue,odUpgradeType,odFitmentCheck,OD_UPGRADE_CATALOGUE})',{URL});
+const r=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n({refDesignSpec,refDesignCandidate,refCompactQuery,refPrimaryObject,refIds,refExactQuery,refCandidate,refManufacturerPage,refCatalogueQid,refCatalogueFileTitles,refVehiclePartQuery,refVehicleSearchBrand,refBatterySupplierLinks,refStarterBattery,refCategoryExamples,odUpgradeCatalogue,odUpgradeType,odFitmentCheck,OD_UPGRADE_CATALOGUE})',{URL});
 const page=(title,licence='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/example.jpg',extmetadata:{Artist:{value:'Creator'},LicenseShortName:{value:licence}}}]});
 const brush={brand:'Oral-B',object:'Oral-B rechargeable oscillating-rotating electric toothbrush with detachable round brush head',model:'Unknown'};
 const tap={brand:'Unknown',object:'Deck-mounted twin-lever waterfall bath mixer tap',model:'Unknown'};
@@ -252,4 +252,17 @@ test('comparison zoom opens either loaded photo, scales and pans, and closes saf
  ref.fire('click');assert.equal(pic.src,ref.src);assert.equal(els['od-photo-zoom-title'].textContent,'Reference photograph');
  ref.src='https://upload.wikimedia.org/different.jpg';ref.fire('load');assert.equal(dialog.open,false);assert.equal(pic.src,'');
  ref.complete=false;ref.fire('click');assert.equal(dialog.open,false);
+});
+
+test('17 Dec supplier search regression uses battery fitment finders, not AI caveats',()=>{
+ const d={brand:'Renault',manufacturer:'Renault-branded; actual battery producer unknown',object:'Renault Hi-Life car starter battery installed in its under-bonnet tray, with hold-down and terminal wiring',part_number:'Unknown'};
+ assert.equal(r.refVehiclePartQuery(d),'Renault car starter battery');
+ assert.equal(r.refVehiclePartQuery({...d,part_number:'7711234567'}),'Renault 7711234567 car starter battery');
+ assert.equal(r.refBatterySupplierLinks(d).euro,'https://www.eurocarparts.com/car-battery');
+ assert.equal(r.refBatterySupplierLinks(d).gsf,'https://www.gsfcarparts.com/parts/electrical/car-batteries/battery');
+ assert.equal(r.refBatterySupplierLinks(d).autodoc,'https://www.autodoc.co.uk/car-parts/battery-10142/renault');
+ assert.equal(r.refBatterySupplierLinks({object:'car battery charger'}),null);
+ assert.equal(r.refBatterySupplierLinks({object:'car battery terminal'}),null);
+ assert.equal(r.refBatterySupplierLinks({object:'vehicle oil filter'}),null);
+ assert.equal(r.refVehicleSearchBrand({manufacturer:'actual battery producer unknown',brand:'Renault'}),'Renault');
 });
