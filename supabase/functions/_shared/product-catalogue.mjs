@@ -68,6 +68,20 @@ function plainEvidence(v){
  const text=norm(v);
  return !/\b(?:not|no|without|missing|unclear|possibly|maybe|unreadable|compatible|replacement|replica|different|conflict)\b/.test(text);
 }
+
+// Only expose reviewed exact-model reference metadata on a same-photo printed identity.
+export function catalogueReference(row,printed){
+ const x=row?.referenceImage;
+ if(!printed||!x||x.match!=="exact-model"||!["CC0-1.0","CC-BY-4.0","CC-BY-SA-4.0","public-domain"].includes(x.licence)||!/^\d{4}-\d{2}-\d{2}$/.test(x.checked)||typeof x.credit!=="string"||!x.credit.trim()||x.credit.length>200)return null;
+ try{
+  const source=new URL(x.source),img=new URL(x.url),rights=new URL(x.licenceEvidence);
+  if([source,img,rights].some(u=>u.protocol!=="https:"||u.username||u.password||u.port)||source.hostname!=="commons.wikimedia.org"||!/^\/wiki\/File:/.test(source.pathname)||!["upload.wikimedia.org","thumb.wikimedia.org"].includes(img.hostname)||!["commons.wikimedia.org","creativecommons.org"].includes(rights.hostname))return null;
+  const title=decodeURIComponent(source.pathname.slice(11)).replace(/_/g," ");
+  if(!row.codes.some(code=>codeIn(title,code))||!contains(title,row.brand))return null;
+  return {source:x.source,url:x.url,credit:x.credit,licence:x.licence,licenceEvidence:x.licenceEvidence,checked:x.checked,match:x.match,codes:row.codes.slice(0,20)};
+ }catch{return null;}
+}
+
 export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  const regularProducts=products.filter(row=>!carBadge(row));
  const codeIndex=buildCodeIndex(regularProducts);if(!codeIndex)return null;
@@ -113,7 +127,8 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
    if(visual.length===1){row=visual[0];basis="reported design features (family lead only)";}
  }
  if(row&&requiresPrinted(row)&&printed.length!==1)return null;
- return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights}:null;
+ const referenceImage=catalogueReference(row,printed.length===1);
+ return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights,...(referenceImage?{referenceImage}:{})}:null;
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
