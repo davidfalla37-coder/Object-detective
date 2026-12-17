@@ -266,3 +266,17 @@ test('17 Dec supplier search regression uses battery fitment finders, not AI cav
  assert.equal(r.refBatterySupplierLinks({object:'vehicle oil filter'}),null);
  assert.equal(r.refVehicleSearchBrand({manufacturer:'actual battery producer unknown',brand:'Renault'}),'Renault');
 });
+
+test('battery supplier discovery is independent of a single retailer and does not assume fitment',()=>{
+ const d={brand:'Renault',manufacturer:'Renault-branded; actual battery producer unknown',object:'Renault Hi-Life car starter battery installed in its tray',part_number:'Unknown'};
+ const links=r.refBatterySupplierLinks(d);
+ assert.equal(Object.keys(links).length,9);
+ assert.equal(new Set(Object.values(links).map(x=>new URL(x).hostname)).size,9);
+ for(const [key,link] of Object.entries(links)){
+  assert.equal(new URL(link).protocol,'https:',key);
+  assert.doesNotMatch(decodeURIComponent(link),/producer unknown|actual battery producer|installed in/i);
+ }
+ assert.match(new URL(links.more).searchParams.get('q'),/UK suppliers/);
+ assert.equal(r.refBatterySupplierLinks({object:'car battery charger'}),null);
+ assert.equal(r.refBatterySupplierLinks({object:'car battery terminal'}),null);
+});
