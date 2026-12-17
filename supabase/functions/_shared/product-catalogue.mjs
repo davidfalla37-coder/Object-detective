@@ -3,7 +3,7 @@ const norm=v=>String(v??"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/
 const contains=(v,p)=>(" "+norm(v)+" ").includes(" "+norm(p)+" ");
 const known=v=>!!norm(v)&&! /^(unknown|not confirmed|unconfirmed|none)( |$)/.test(norm(v));
 const codeKey=v=>norm(v).replace(/ /g,"");
-function buildCodeIndex(products){const index=new Map();for(const row of products)for(const code of row.codes){const key=codeKey(code);if(index.has(key))return null;index.set(key,row);}return index;}
+function buildCodeIndex(products){const index=new Map();for(const row of products)for(const code of row.codes){const key=codeKey(code);const owners=index.get(key)||new Set();owners.add(row);index.set(key,owners);}return index;}
 const types={"wireless earbuds":/\b(?:earbuds?|buds[23]|earphones?)\b/,"remote control":/\bremote\b/,"game controller":/\b(?:controller|gamepad)\b/,"wristwatch":/\b(?:watch|wristwatch)\b/,"electric toothbrush":/\btoothbrush\b/,"drill":/\bdrill\b/,"bath mixer tap":/\b(?:bath|bathtub)\b.*\b(?:mixer|tap|faucet|filler)\b/};
 Object.assign(types,{"computer mouse":/\b(?:computer mouse|mouse|pointing device)\b/,"computer keyboard":/\bkeyboard\b/,"webcam":/\b(?:webcam|web camera)\b/,"smartphone":/\b(?:smartphone|mobile phone|cell phone|cellphone)\b/,"headphones":/\b(?:headphones|headset)\b/});
 Object.assign(types,{"calculator":/^(?!.*\b(?:watch|wristwatch)\b).*\bcalculator\b/,"printer":/\bprinter\b/,"monitor":/\b(?:computer monitor|monitor|display screen|computer display)\b/,"digital camera":/^(?!.*\b(?:lens|webcam)\b).*\b(?:digital camera|camera|dslr|mirrorless)\b/,"tablet":/\b(?:tablet|tablet computer)\b/,"microphone":/\bmicrophone\b/,"synthesizer":/\b(?:synthesizer|synthesiser|synth)\b/,"camera lens":/\b(?:camera lens|lens)\b/,"laptop":/\b(?:laptop|notebook computer)\b/});
@@ -94,9 +94,32 @@ export function catalogueTechnical(row,printed){
  }catch{return null;}
 }
 
+// Exact catalogue model-number evidence is separate from AI confidence,
+// authenticity, condition, variant, vehicle fitment and whole-item verification.
+export function verifiedCatalogueModel(row,result,byPhoto,printed,index){
+ if(!row||!printed||result.is_vehicle_part===true&&row.type==='car model'||carBadge(row))return null;
+ if(/\b(?:mixed|different|conflicting|conflict|mismatch|disagree|ambiguous|unreadable|unclear)\b/.test(norm([result.warning,result.exact_match_evidence,result.identifying_clues].join(' '))))return null;
+ const codes=[...new Map(row.codes.map(c=>[codeKey(c),c])).values()].filter(c=>codeKey(c).length>=4&&/[a-z]/i.test(c)&&/\d/.test(c)&&index.get(codeKey(c))?.size===1&&[...byPhoto.values()].some(text=>contains(text,row.brand)&&codeIn(text,c)&&plainEvidence(text)));
+ if(codes.length!==1)return null;
+ const code=codes[0];
+ // A labelled model must not contradict a different model name or part number.
+ const consistent=value=>!known(value)||[row.name,code,...row.aliases].some(x=>norm(x)===norm(value)||codeKey(x)===codeKey(value));
+ if(!consistent(result.model)||!consistent(result.model_number)||!consistent(result.reported_model_code)||!consistent(result.part_number))return null;
+ let authority='source-record';
+ try{
+  const u=new URL(row.source);
+  if(u.protocol!=='https:'||u.username||u.password||u.port||!approvedHosts.has(u.hostname))return null;
+  if(u.hostname==='data.energystar.gov'&&row.sourceLicense==='EPA open data'&&row.codeOrigin==='model number'&&validCatalogueRow(row,norm(row.brand)))authority='official-model-number';
+  else if(!external(row)&&['www.samsung.com','www.playstation.com','www.bosch-diy.com','www.bosch-professional.com','www.ia.omron.com','www.abb.com','www.se.com','www.skf.com','www.mann-filter.com','www.lg.com','wilo.com','ap-ecat.boschaftermarket.com','av.jpn.support.panasonic.com','www.bosch-home.co.uk','www.philips.co.uk'].includes(u.hostname)&&validCatalogueRow(row,norm(row.brand)))authority='manufacturer-catalogue';
+  else if(u.hostname==='www.wikidata.org'&&row.sourceLicense==='CC0-1.0'&&validCatalogueRow(row,norm(row.brand)))authority='community-catalogue';
+  else return null;
+ }catch{return null;}
+ return {status:authority==='community-catalogue'?'printed-code-source-match':'exact-catalogue-model',authority,code,model:row.name,source:row.source,scope:'Model designation only; not proof of variant, authenticity, condition or fitment.'};
+}
+
 export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  const regularProducts=products.filter(row=>!carBadge(row));
- const codeIndex=buildCodeIndex(regularProducts);if(!codeIndex)return null;
+ const codeIndex=buildCodeIndex(regularProducts);
  if(!result||result.user_correction||result.user_confirmed_result||isAccessory(result.object)||conflict([result.warning,result.exact_match_evidence,result.identifying_clues].join(" ")))return null;
  const brand=result.brand;
  if(!known(brand))return null;
@@ -124,7 +147,8 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  if(observed.length>1||observed.some(row=>!eligible.includes(row)))return null;
  const printed=eligible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code)&&contains(text,row.brand)&&plainEvidence(text))));
  const model=String(result.model_number||"");
- const reported=known(model)?codeIndex.get(codeKey(model)):null;
+ const owners=known(model)?codeIndex.get(codeKey(model)):null;
+ const reported=owners?.size===1?[...owners][0]:null;
  if(printed.length===1&&known(model)&&(!reported||reported!==printed[0]))return null;
  const named=eligible.filter(row=>row.aliases.some(a=>norm(a)===norm(result.model)));
  if(printed.length===1&&named.length&&!named.includes(printed[0]))return null;
@@ -139,12 +163,13 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
    if(visual.length===1){row=visual[0];basis="reported design features (family lead only)";}
  }
  if(row&&requiresPrinted(row)&&printed.length!==1)return null;
+ const modelVerification=verifiedCatalogueModel(row,result,byPhoto,printed.length===1,codeIndex);
  const referenceImage=catalogueReference(row,printed.length===1),technical=catalogueTechnical(row,printed.length===1);
- return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights,...(referenceImage?{referenceImage}:{}),...(technical?{technical}:{})}:null;
+ return row?{id:row.id,brand:row.brand,name:row.name,type:row.type,source:row.source,checked:row.checked,basis,level:"candidate",imageRights:row.imageRights,...(referenceImage?{referenceImage}:{}),...(technical?{technical}:{}),...(modelVerification?{modelVerification}:{})}:null;
 }
 export function withCatalogue(result,ocr,products=PRODUCTS){
  const candidate=lookupCatalogue(result,ocr,products);
- return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-16.1"};
+ return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-17.2"};
 }
 
 const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org","www.ia.omron.com","www.bosch-home.co.uk","av.jpn.support.panasonic.com","www.bosch-professional.com","www.lg.com","www.skf.com","www.philips.co.uk","www.home-appliances.philips","www.hiflofiltro.com","www.abb.com","www.se.com","ap-ecat.boschaftermarket.com","www.mann-filter.com","wilo.com","data.energystar.gov"]);
