@@ -549,6 +549,12 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
           <a id="vehicle-euro" href="#">Euro Car Parts</a>
           <a id="vehicle-gsf" href="#">GSF Car Parts</a>
           <a id="vehicle-motorcycle" href="#">Motorcycle parts</a>
+          <a id="vehicle-battery-halfords" class="hidden" href="#">Halfords</a>
+          <a id="vehicle-battery-tayna" class="hidden" href="#">Tayna Batteries</a>
+          <a id="vehicle-battery-batterygroup" class="hidden" href="#">Battery Group</a>
+          <a id="vehicle-battery-bms" class="hidden" href="#">BMS Technologies</a>
+          <a id="vehicle-battery-varta" class="hidden" href="#">VARTA manufacturer finder</a>
+          <a id="vehicle-battery-more" class="hidden" href="#">Find more suppliers</a>
           <p id="od-battery-fitment-note" class="explain" hidden>Open a supplier’s battery finder and enter your vehicle registration or make, model and engine there. Verify battery technology, capacity, CCA, dimensions and terminal layout before buying. These links do not confirm fitment.</p>
         </div>
       </div>
@@ -1284,7 +1290,13 @@ function refVehicleSearchBrand(data){
 function refBatterySupplierLinks(data){
   if(!refStarterBattery(data))return null;
   const brand=refVehicleSearchBrand(data);
-  return {euro:'https://www.eurocarparts.com/car-battery',gsf:'https://www.gsfcarparts.com/parts/electrical/car-batteries/battery',autodoc:/^renault$/i.test(brand)?'https://www.autodoc.co.uk/car-parts/battery-10142/renault':'https://www.autodoc.co.uk/car-parts/battery-10142'};
+  return {euro:'https://www.eurocarparts.com/car-battery',gsf:'https://www.gsfcarparts.com/parts/electrical/car-batteries/battery',autodoc:/^renault$/i.test(brand)?'https://www.autodoc.co.uk/car-parts/battery-10142/renault':'https://www.autodoc.co.uk/s/car-battery-finder',
+    halfords:'https://www.halfords.com/motoring/batteries/',
+    tayna:'https://www.tayna.co.uk/car-batteries/',
+    batterygroup:'https://batterygroup.co.uk/battery-finder/',
+    bms:'https://www.bmstechnologies.co.uk/car-battery-finder-by-reg/',
+    varta:'https://www.varta-automotive.com/en-gb/battery-finder',
+    more:'https://www.google.com/search?q='+encodeURIComponent(refVehiclePartQuery(data)+' UK suppliers battery finder')};
 }
 function refVehiclePartQuery(data){
   const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
@@ -1818,6 +1830,11 @@ function render(data,saveResult=true){
     document.getElementById('vehicle-autodoc').href=batteryLinks?.autodoc||'https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
     document.getElementById('vehicle-euro').href=batteryLinks?.euro||'https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
     document.getElementById('vehicle-gsf').href=batteryLinks?.gsf||'https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    for(const key of ['halfords','tayna','batterygroup','bms','varta','more']){
+      const link=document.getElementById('vehicle-battery-'+key);
+      link.classList.toggle('hidden',!batteryLinks);
+      if(batteryLinks)link.href=batteryLinks[key];else link.removeAttribute('href');
+    }
     const batteryNote=document.getElementById('od-battery-fitment-note');batteryNote.hidden=!batteryLinks;
     document.getElementById('vehicle-motorcycle').classList.toggle('hidden',!!batteryLinks);
     const makerLink=document.getElementById('vehicle-manufacturer-link');const makerPage=refManufacturerPage(data);makerLink.classList.toggle('hidden',!makerPage);if(makerPage){makerLink.href=makerPage.url;makerLink.textContent=makerPage.label;}else makerLink.removeAttribute('href');
