@@ -43,8 +43,10 @@ async function get(base,params){
  return payload;
 }
 async function main(){
- const rows=JSON.parse(await fs.readFile(process.argv[2]||'docs/catalogue-enrichment-batch-001.json','utf8'));
- if(!Array.isArray(rows)||rows.length>500||rows.some(r=>!/^wd-q[1-9]\d*$/.test(r.id)||!Array.isArray(r.codes)||!r.codes.length||r.codes.some(c=>typeof c!=='string'||c.length>80)||r.source!=='https://www.wikidata.org/wiki/'+r.id.slice(3).toUpperCase()))throw Error('Invalid input');
+ const raw=JSON.parse(await fs.readFile(process.argv[2]||'docs/catalogue-enrichment-batch-001.json','utf8'));
+ // Initial import and historical repair use the same review pipeline.
+ const rows=(Array.isArray(raw)?raw:raw.candidates||[]).map(r=>({...r,id:r.id||(r.qid?'wd-'+r.qid.toLowerCase():'')}));
+ if(!Array.isArray(rows)||rows.length>5000||rows.some(r=>!/^wd-q[1-9]\d*$/.test(r.id)||!Array.isArray(r.codes)||!r.codes.length||r.codes.some(c=>typeof c!=='string'||c.length>80)||r.source!=='https://www.wikidata.org/wiki/'+r.id.slice(3).toUpperCase()))throw Error('Invalid input');
  const date=new Date().toISOString().slice(0,10),results=[];
  let stopped='';
  for(const batch of chunks(rows,20)){
