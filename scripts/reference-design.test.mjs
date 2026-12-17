@@ -282,7 +282,7 @@ test('battery supplier discovery is independent of a single retailer and does no
 });
 
 test('supplier routing works across categories, including stop-start batteries without a vehicle-part flag',()=>{
- const f=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n'+h.slice(h.indexOf('function odSupplierSearchPlan('),h.indexOf('function odRenderSupplierSearch('))+'\n'+h.slice(h.indexOf('function isWholeVehicleResult('),h.indexOf('function buildVehicleSearchTerms('))+'\n({odSupplierSearchPlan,isWholeVehicleResult,refVehiclePartQuery})',{URL,usefulText:v=>typeof v==='string'?v:''});
+ const f=vm.runInNewContext(h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('))+'\n'+h.slice(h.indexOf('function odToyCategory('),h.indexOf('function odRenderSupplierSearch('))+'\n'+h.slice(h.indexOf('function isWholeVehicleResult('),h.indexOf('function buildVehicleSearchTerms('))+'\n({odSupplierSearchPlan,isWholeVehicleResult,refVehiclePartQuery})',{URL,usefulText:v=>typeof v==='string'?v:''});
  const battery={brand:'Renault',manufacturer:'Renault-branded; actual battery producer unknown',object:'Renault Hi-Life stop-start battery',is_vehicle_part:false};
  assert.equal(f.isWholeVehicleResult(battery),false);
  assert.match(f.refVehiclePartQuery(battery),/stop-start/);
@@ -296,4 +296,19 @@ test('supplier routing works across categories, including stop-start batteries w
  }
  assert.match(h,/odRenderSupplierSearch\(data,decodeURIComponent\(query\)\)/);
  assert.match(h,/odRenderSupplierSearch\(data,rawQuery\)/);
+});
+
+test('toy and collectable supplier routing rejects road vehicle classification even if AI flags vehicle part',()=>{
+ const helpers=h.slice(h.indexOf('function refWords('),h.indexOf('async function searchReferenceCatalogue('));
+ const f=vm.runInNewContext(helpers+'\n'+h.slice(h.indexOf('function odToyCategory('),h.indexOf('function odRenderSupplierSearch('))+'\n'+h.slice(h.indexOf('function isWholeVehicleResult('),h.indexOf('function buildVehicleSearchTerms('))+'\n({odToyCategory,odSupplierSearchPlan,isWholeVehicleResult})',{URL,usefulText:v=>typeof v==='string'?v:''});
+ for(const [object,expected] of [['Hot Wheels die-cast Ford Mustang model car','Mattel product instructions'],['LEGO Technic racing car','LEGO official instructions'],['Hornby model train','Hornby'],['Barbie doll','Mattel product instructions'],['Board game','Smyths Toys'],['Plush teddy bear','The Entertainer'],['Scalextric slot car','Scalextric']]){
+  const item={object,is_vehicle_part:true};
+  assert.equal(f.odToyCategory(item),true,object);
+  assert.equal(f.isWholeVehicleResult(item),false,object);
+  const links=f.odSupplierSearchPlan(item,object);
+  assert.ok(links.some(x=>x.name===expected),object);
+  assert.ok(links.every(x=>!['Halfords','Euro Car Parts','AUTODOC'].includes(x.name)),object);
+ }
+ assert.equal(f.odToyCategory({object:'Renault Megane car'}),false);
+ assert.equal(f.isWholeVehicleResult({object:'Renault Megane car'}),true);
 });
