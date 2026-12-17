@@ -133,3 +133,30 @@ test('Free offers a voluntary Pro plan choice without enabling purchases',()=>{
  assert.ok(html.includes('https://play.google.com/store/account/subscriptions'));
  assert.ok(!html.includes('launchBillingFlow'));
 });
+
+test('reference photo retry, failed thumbnail and rejection recover without modifying identification',async()=>{
+ const nodes=new Map();
+ const node=()=>({style:{},classList:{add(){},remove(){}},textContent:'',src:'',href:'',removeAttribute(k){this[k]='';},setAttribute(){},querySelector(){return node();},appendChild(){}});
+ const document={getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}};
+ const image=document.getElementById('visual-reference-image');
+ const original='https://upload.wikimedia.org/original.jpg',thumb='https://upload.wikimedia.org/thumb.jpg',other='https://upload.wikimedia.org/other.jpg';
+ const timers=new Map();let tick=0,lookups=0;
+ const data=Object.freeze({brand:'Example',object:'Example car battery'});
+ const ctx={document,visualReferenceRequestId:0,investigationGeneration:0,manualComparisonUrl:'',visualUserPhotoUrl:'',selectedFiles:[],preview:{hasAttribute:()=>false},result:{querySelector:()=>null},
+ URL,refMediaUrl:s=>typeof s==='string'&&s.startsWith('https://upload.wikimedia.org/')?s:'',
+ refManufacturerPage:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',odHistoryReference:()=>({}),refPublicHttps:()=>false,
+ searchReferenceCatalogue:async()=>{lookups++;return {imageUrl:thumb,originalUrl:original,title:'First photo',alternatives:[{imageUrl:other,title:'Alternative'}]};},
+ setTimeout:f=>{const id=++tick;timers.set(id,f);return id;},clearTimeout:id=>timers.delete(id)};
+ const api=vm.runInNewContext(between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
+ await api.loadVisualReference(data);assert.equal(image.src,thumb);
+ [...timers.values()][0]();assert.equal(image.src,original);
+ image.onerror();assert.equal(image.src,other);
+ image.onload();assert.equal(timers.size,0);
+ assert.equal(api.next(),false);
+ await api.loadVisualReference(data);image.onload();
+ assert.equal(api.next(),true);assert.equal(image.src,other);
+ ctx.investigationGeneration++;image.onload();assert.equal(api.next(),false);
+ assert.equal(lookups,2);assert.equal(data.object,'Example car battery');
+ assert.match(html,/id="reference-retry"/);
+ assert.match(html,/if\(referenceNextCandidate\?\.\(\)\)return/);
+});
