@@ -339,6 +339,21 @@ main{
 #result .visual-comparison-grid>div:nth-child(2):has(.od-reference-empty)::after{display:none}
 #result #visual-reference-search,#result #visual-reference-source,#result #od-reference-license{font-size:13px;color:var(--accent);overflow-wrap:anywhere}
 </style>
+<style id="od-photo-zoom-style">
+#visual-user-photo,#visual-reference-image{cursor:zoom-in;touch-action:manipulation}
+#visual-user-photo:focus-visible,#visual-reference-image:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#visual-reference .od-zoom-hint{font-size:12px;margin:6px 0;color:var(--muted)}
+#od-photo-zoom{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;height:100dvh;box-sizing:border-box;border:0;border-radius:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px));background:#080d17;color:#fff;overflow:hidden;overscroll-behavior:contain}
+#od-photo-zoom[open]{display:flex;flex-direction:column;gap:8px}
+#od-photo-zoom::backdrop{background:#080d17}
+#od-photo-zoom .od-zoom-top,#od-photo-zoom .od-zoom-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+#od-photo-zoom .od-zoom-controls{justify-content:center}
+#od-photo-zoom button{min-width:48px;min-height:44px;width:auto;margin:0;padding:8px 16px;border:1px solid #65738a;border-radius:10px;background:#18253a;color:white;box-shadow:none;font-size:16px;flex:none}
+#od-photo-zoom button:disabled{opacity:.45}
+#od-zoom-stage{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;background:#02050a;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
+#od-zoom-photo{position:absolute;top:50%;left:50%;max-width:none;max-height:none;width:auto;height:auto;object-fit:contain;transform-origin:center;pointer-events:none;user-select:none;-webkit-user-drag:none}
+#od-photo-zoom .od-zoom-help{text-align:center;font-size:12px;margin:0;color:#c3cbd8;flex:none}
+</style>
 </head>
 <body>
 <main>
@@ -408,6 +423,7 @@ main{
     <section class="card visual-reference hidden" id="visual-reference" aria-live="polite">
       <h3>Visual reference comparison</h3>
       <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
+      <p class="od-zoom-hint">Tap either photograph to enlarge and zoom.</p>
       <div class="visual-comparison-grid">
         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
         <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"></div>
@@ -494,7 +510,9 @@ main{
         <a id="shop-etsy" href="#">Etsy</a>
         <a id="shop-vinted" href="#">Vinted</a>
         <a id="shop-google" href="#">Google Shopping</a>
+        <a id="shop-more-suppliers" href="#">Find more suppliers</a>
       </div>
+      <div id="od-specialist-shops" class="buttons" hidden></div>
     </div>
     <section class="card sell-card" id="sell-card">
     <h2>Sell this item</h2>
@@ -597,6 +615,12 @@ main{
     <div class="guide-actions"><button class="secondary" id="guide-skip" type="button">Skip guide</button><button class="primary" id="guide-next" type="button">Continue</button></div>
   </section>
 </div>
+<dialog id="od-photo-zoom" aria-labelledby="od-photo-zoom-title">
+  <div class="od-zoom-top"><strong id="od-photo-zoom-title">Photo comparison</strong><button type="button" id="od-zoom-close" aria-label="Close enlarged photo">Close</button></div>
+  <div id="od-zoom-stage"><img id="od-zoom-photo" alt="" draggable="false"></div>
+  <div class="od-zoom-controls"><button type="button" id="od-zoom-out" aria-label="Zoom out">−</button><button type="button" id="od-zoom-reset" aria-label="Reset zoom">100%</button><button type="button" id="od-zoom-in" aria-label="Zoom in">+</button></div>
+  <p class="od-zoom-help">Pinch or use + and − to zoom. Drag to inspect details.</p>
+</dialog>
 <script>
 const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview';
 const AMAZON_ASSOCIATE_TAG='';
@@ -670,7 +694,7 @@ let selectedFiles=[];
 let photoChecks=[];
 let mainPreviewUrl="";
 let investigationGeneration=0,activeInvestigation=null,thumbUrls=[];
-function cancelInvestigation(){investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;}
+function cancelInvestigation(){globalThis.odCloseComparisonZoom?.();investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;}
 
 function fitMainPhoto(){if(!preview.naturalWidth||!preview.naturalHeight)return;const width=photoArea.clientWidth||320;const naturalHeight=width*preview.naturalHeight/preview.naturalWidth;photoArea.style.setProperty("--photo-height",Math.round(Math.max(140,Math.min(naturalHeight,window.innerHeight*.72)))+"px");photoArea.classList.add("has-photo")}
 preview.addEventListener("load",fitMainPhoto);window.addEventListener("resize",()=>{if(photoArea.classList.contains("has-photo"))fitMainPhoto()});
@@ -1004,6 +1028,7 @@ async function searchReferenceCatalogue(data,query){
   return settled.flatMap(x=>x.status==='fulfilled'?x.value:[]).sort((a,b)=>b.score-a.score)[0]||{};
 }
 async function loadVisualReference(data,targetContainer){
+  globalThis.odCloseComparisonZoom?.();
   const panel=document.getElementById('visual-reference');
   const note=document.getElementById('visual-reference-note');
   const referenceImage=document.getElementById('visual-reference-image');
@@ -1105,6 +1130,7 @@ function render(data,saveResult=true){
   document.getElementById('confidence').textContent=Number.isFinite(confidencePercent)?`${Math.round(confidencePercent)}%`:'Unknown';
   const exactRaw=Number(data.exact_match_confidence);
   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
+  const catalogueModel=odVerifiedCatalogueModel(data);
   const exactStatus=data.exact_match_status||'not_confirmed';
   const valueBasis=document.getElementById('value-basis');valueBasis.textContent=usefulText(data.value_reasoning)||'AI estimate only; not checked against completed sales.';
   const soldLink=document.getElementById('sold-comparison');const soldQuery=[data.brand,data.model_number,data.reported_model_code,data.model,data.object].map(usefulText).filter(Boolean).join(' ');soldLink.classList.toggle('hidden',!soldQuery);soldLink.href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+encodeURIComponent(soldQuery);
@@ -1114,7 +1140,9 @@ function render(data,saveResult=true){
   document.getElementById('reported-model').textContent=modelText+(modelText&&exactStatus!=='exact'?' (not independently confirmed)':'');
   const exactLabels={exact:'AI reports an exact match',likely:'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
   document.getElementById('exact-match').textContent=(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
+  if(catalogueModel)document.getElementById('exact-match').textContent=catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record';
   document.getElementById('exact-match-evidence').textContent=data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
+  if(catalogueModel)document.getElementById('exact-match-evidence').textContent=catalogueModel.model+' — '+catalogueModel.code+'. '+catalogueModel.scope;
   currentFeedbackData=data;
   loadVisualReference(data);
   document.getElementById('feedback-correction').classList.add('hidden');
@@ -1130,16 +1158,18 @@ function render(data,saveResult=true){
   odCompactWarning(warning,data.warning);
   configureMatchHelper(data);
   const vehicleDetails=document.getElementById('vehicle-details');
-  const isVehiclePart=data.is_vehicle_part===true;
+  const isVehiclePart=data.is_vehicle_part===true||refStarterBattery(data);
   vehicleDetails.classList.toggle('hidden',!isVehiclePart);
   if(isVehiclePart){
     for(const id of ['vehicle_type','manufacturer','part_number','compatible_vehicles','fitment_notes','common_failures','fitting_difficulty','vehicle_safety'])
       document.getElementById(id).textContent=data[id]||'Not confirmed from the photograph';
-    const vehicleQuery=encodeURIComponent([data.manufacturer,data.part_number,data.object,data.vehicle_type].filter(Boolean).join(' '));
+    const vehicleQuery=encodeURIComponent(refVehiclePartQuery(data));
+    const batteryLinks=refBatterySupplierLinks(data);
     document.getElementById('vehicle-ebay').href='https://www.ebay.co.uk/sch/i.html?_nkw='+vehicleQuery;
-    document.getElementById('vehicle-autodoc').href='https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
-    document.getElementById('vehicle-euro').href='https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
-    document.getElementById('vehicle-gsf').href='https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-autodoc').href=batteryLinks?.autodoc||'https://www.google.com/search?q='+encodeURIComponent('site:autodoc.co.uk '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-euro').href=batteryLinks?.euro||'https://www.google.com/search?q='+encodeURIComponent('site:eurocarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-gsf').href=batteryLinks?.gsf||'https://www.google.com/search?q='+encodeURIComponent('site:gsfcarparts.com '+decodeURIComponent(vehicleQuery));
+    document.getElementById('vehicle-motorcycle').classList.toggle('hidden',!!batteryLinks);
     document.getElementById('vehicle-motorcycle').href='https://www.google.com/search?q='+encodeURIComponent('UK motorcycle parts '+decodeURIComponent(vehicleQuery));
   }
     const query=encodeURIComponent(buildShopSearchTerms(data));
@@ -1177,6 +1207,7 @@ function render(data,saveResult=true){
       disclosure.classList.toggle('hidden',!amazonAffiliateActive);
     }
   }
+  odRenderSupplierSearch(data,decodeURIComponent(query));
   document.getElementById('shops').classList.toggle('hidden',!query&&!isWholeVehicle);
   updateSellDraft(data);resetChat(data);
   window.odResetResultFolds?.();
@@ -1187,10 +1218,10 @@ function render(data,saveResult=true){
 }
 
 function isWholeVehicleResult(data){
-  if(data.is_vehicle_part===true)return false;
-  const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
-  const words=clues.split(/[^a-z0-9]+/).filter(Boolean);
-  return ["car","vehicle","van","automobile","motorcycle","motorbike"].some(word=>words.includes(word));
+  if(data.is_vehicle_part===true||refStarterBattery(data))return false;
+  const clues=[data.category,data.object].map(usefulText).join(" ").toLowerCase();
+  if(/\b(toys?|collectibles?|collectables?|miniatures?|die[ -]?cast|replicas?|scale models?|model cars?|model vehicles?|model motorcycles?|parts?|accessories|posters?|photographs?|pictures?|books?|manuals?|kits?|remote.controlled|rc cars?)\b/.test(clues))return false;
+  return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv)\b/.test(clues);
 }
 function buildVehicleSearchTerms(data){
   return{make:usefulText(data.brand),model:usefulText(data.model)};
@@ -1223,6 +1254,85 @@ function configureMatchHelper(data){
   document.getElementById("match-fit").value="";
   document.getElementById("update-match-search").onclick=()=>updateShoppingSearches(data);
 }
+function refPrimaryObject(data){
+  return String(data.object||'').split(/,?\s+(?:with|including|alongside|fitted with|and its|installed in|mounted in|located in|sitting in)\s+/i)[0].trim();
+}
+function refStarterBattery(data){
+  const raw=refPrimaryObject(data);
+  if(!/\b(?:battery|batteries)\b/i.test(raw)||!/\b(?:car|automotive|vehicle|starter|starting|sli|stop.start|start.stop)\b/i.test(raw))return false;
+  return !/\b(?:charger|tester|terminal|clamp|tray|cover|cable|sensor|bracket|isolator|traction|high.voltage|lithium|hybrid battery|motorcycle|toy|diagram)\b/i.test(raw);
+}
+function refVehicleSearchBrand(data){
+  for(const v of [data.manufacturer,data.brand]){
+    const clean=String(v||'').split(/[;—]/)[0].replace(/[- ]branded\b/i,'').trim();
+    if(clean&&clean.length<=60&&!/\b(?:unknown|unconfirmed|unclear|not confirmed|not verified|not identified|not specified|not available|actual|possibly|maybe|producer|manufacturer)\b/i.test(clean))return clean;
+  }
+  return '';
+}
+function refBatterySupplierLinks(data){
+  if(!refStarterBattery(data))return null;
+  const brand=refVehicleSearchBrand(data);
+  return {euro:'https://www.eurocarparts.com/car-battery',gsf:'https://www.gsfcarparts.com/parts/electrical/car-batteries/battery',autodoc:/^renault$/i.test(brand)?'https://www.autodoc.co.uk/car-parts/battery-10142/renault':'https://www.autodoc.co.uk/s/car-battery-finder',
+    halfords:'https://www.halfords.com/motoring/batteries/',
+    tayna:'https://www.tayna.co.uk/car-batteries/',
+    batterygroup:'https://batterygroup.co.uk/battery-finder/',
+    bms:'https://www.bmstechnologies.co.uk/car-battery-finder-by-reg/',
+    varta:'https://www.varta-automotive.com/en-gb/battery-finder',
+    more:'https://www.google.com/search?q='+encodeURIComponent(refVehiclePartQuery(data)+' UK suppliers battery finder')};
+}
+function refVehiclePartQuery(data){
+  const clean=v=>String(v||'').trim().replace(/\s*\((?:not independently confirmed|unconfirmed|not confirmed|not verified)\)\s*$/i,'').trim();
+  const valid=v=>v&&!/^(?:unknown|not confirmed|not available|unconfirmed|n\/a|not identified|not specified)$/i.test(v);
+  const brand=refVehicleSearchBrand(data);
+  const part=clean(data.part_number);
+  const object=clean(refPrimaryObject(data));
+  if(refStarterBattery(data)){
+    const application=/\b(?:stop[ -]start|start[ -]stop)\b/i.test(object)?'stop-start':'';
+    return [brand,valid(part)&&/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(part)&&! /\b(?:unknown|unconfirmed|not|possibly|maybe)\b/i.test(part)?part:'',application,'car starter battery'].filter(Boolean).join(' ');
+  }
+  if(/\bairtec\b/i.test(brand+' '+object)&&/\bfoam\b/i.test(object)&&/\bfilter\b/i.test(object)&&/\b(?:air|intake|induction)\b/i.test(object)&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(object)){
+    return ['AIRTEC',valid(part)?part:'','foam air filter'].filter(Boolean).join(' ');
+  }
+  const words=refWords(object).filter(w=>!refWords(brand).includes(w)&&!['unknown','unconfirmed','automotive','aftermarket','component'].includes(w));
+  const short=words.slice(0,7).join(' ');
+  return [brand,valid(part)?part:'',short].filter(Boolean).join(' ');
+}
+function odSupplierSearchPlan(data,query){
+ const battery=refBatterySupplierLinks(data);
+ const site=(host)=>'https://www.google.com/search?q='+encodeURIComponent('site:'+host+' '+query);
+ const clues=refPrimaryObject(data).toLowerCase();
+ const link=(name,url)=>({name,url});
+ if(battery)return [link('Halfords',battery.halfords),link('Euro Car Parts',battery.euro),link('GSF Car Parts',battery.gsf),link('AUTODOC',battery.autodoc),link('Tayna Batteries',battery.tayna),link('Battery Group',battery.batterygroup),link('BMS Technologies',battery.bms),link('VARTA battery finder',battery.varta)];
+ if(data.is_vehicle_part===true)return [link('Halfords',site('halfords.com')),link('Euro Car Parts',site('eurocarparts.com')),link('GSF Car Parts',site('gsfcarparts.com')),link('AUTODOC',site('autodoc.co.uk'))];
+ if(/\b(?:bearing|contactor|proximity sensor|circuit breaker|industrial motor|circulation pump)\b/.test(clues))return [link('RS',site('uk.rs-online.com')),link('Farnell',site('uk.farnell.com')),link('CPC',site('cpc.farnell.com'))];
+ if(/\b(?:drill|saw|sander|grinder|impact wrench|screwdriver|toolbox|power tool)\b/.test(clues))return [link('Screwfix',site('screwfix.com')),link('Toolstation',site('toolstation.com')),link('B&Q',site('diy.com'))];
+ if(/\b(?:tap|faucet|mixer tap|shower|plumbing|valve)\b/.test(clues))return [link('Screwfix',site('screwfix.com')),link('Toolstation',site('toolstation.com')),link('B&Q',site('diy.com'))];
+ if(/\b(?:earbuds?|headphones?|smartphone|mobile phone|tablet|television|tv|camera|controller|computer|monitor|laptop|printer|keyboard|remote control)\b/.test(clues))return [link('Currys',site('currys.co.uk')),link('Argos',site('argos.co.uk')),link('CeX',site('uk.webuy.com'))];
+ if(/\b(?:washing machine|dishwasher|fridge|freezer|oven|dryer|microwave|kettle|toaster|vacuum|air fryer|coffee machine)\b/.test(clues))return [link('Currys',site('currys.co.uk')),link('AO',site('ao.com')),link('Argos',site('argos.co.uk'))];
+ return [];
+}
+function odRenderSupplierSearch(data,query){
+ const host=document.getElementById('od-specialist-shops'),more=document.getElementById('shop-more-suppliers');
+ if(!host||!more)return;
+ host.replaceChildren();
+ const links=query&&!isWholeVehicleResult(data)?odSupplierSearchPlan(data,query):[];
+ host.hidden=!links.length;
+ for(const item of links){const a=document.createElement('a');a.textContent=item.name;a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';host.appendChild(a);}
+ more.href='https://www.google.com/search?q='+encodeURIComponent(query+' UK suppliers');
+}
+function odCatalogueCandidate(data){
+ const c=data.catalogue_match;
+ if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
+ try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.bosch-diy.com','www.wikidata.org','www.ia.omron.com','www.bosch-home.co.uk','av.jpn.support.panasonic.com','www.bosch-professional.com','www.lg.com','www.skf.com','www.philips.co.uk','www.home-appliances.philips','www.hiflofiltro.com','www.abb.com','www.se.com','ap-ecat.boschaftermarket.com','www.mann-filter.com','wilo.com','data.energystar.gov'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
+ return c;
+}
+function odVerifiedCatalogueModel(data){
+ const c=odCatalogueCandidate(data),v=c?.modelVerification;
+ if(data.user_correction||!v||!['exact-catalogue-model','printed-code-source-match'].includes(v.status)||v.source!==c.source||v.model!==c.name||typeof v.code!=='string'||v.code.length>80||!v.code.trim())return null;
+ if(v.status==='exact-catalogue-model'&&!['official-model-number','manufacturer-catalogue'].includes(v.authority))return null;
+ if(v.status==='printed-code-source-match'&&v.authority!=='community-catalogue')return null;
+ return v;
+}
 function buildShopSearchTerms(data){
   const manual=[
     document.getElementById("match-model").value.trim(),
@@ -1234,20 +1344,29 @@ function buildShopSearchTerms(data){
     const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
     return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
   }
+  if(refStarterBattery(data))return [refVehiclePartQuery(data),...manual].join(' ');
+  const verified=odVerifiedCatalogueModel(data);
+  if(verified)return [refVehicleSearchBrand(data),verified.code,...manual].filter(Boolean).join(' ');
   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
-  const detected=(exactCode?[data.brand,exactCode,data.exact_match_status==="exact"?"":data.model]:[data.brand,data.model,data.object])
+  if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
+    const named=typeof refFamilySpec==='function'?refFamilySpec(data):null;
+    if(named)return named.query;
+  }
+  const likelyName=!exactCode&&typeof odLikelyFamilyQuery==='function'&&odLikelyFamilyQuery(data);
+  const detected=(exactCode?[refVehicleSearchBrand(data),exactCode,data.exact_match_status==="exact"?"":data.model]:likelyName?[likelyName]:[refVehicleSearchBrand(data),data.model,refPrimaryObject(data)])
     .map(usefulText).filter(Boolean);
   // Preserve explicit technical specifications without adding unrelated prose.
   const evidence=[data.object,data.variant,data.identifying_clues,data.exact_match_evidence].map(usefulText).join(" ");
   const specs=[...evidence.matchAll(/\b\d+(?:\.\d+)?\s*(?:mAh|Ah|kWh|Wh|kW|W|V|A|GHz|MHz|GB|TB|mm|cm)\b/gi)].map(m=>m[0].replace(/\s+/g,""));
-  const terms=[...detected,...manual,...(exactCode&&data.exact_match_status==="exact"?[]:specs)];
+  const terms=[...detected.filter(x=>! /\b(?:unknown|unconfirmed|unclear|not confirmed|not verified|actual producer|actual manufacturer)\b/i.test(x)),...manual,...(exactCode&&data.exact_match_status==="exact"?[]:specs)];
   if(!terms.length&&usefulText(data.category))terms.push(data.category);
   const unique=[];
   for(const term of terms){if(!unique.some(x=>x.toLowerCase()===term.toLowerCase()))unique.push(term);}
   return unique.join(" ");
 }
 function updateShoppingSearches(data){
-  const query=encodeURIComponent(buildShopSearchTerms(data));
+  const rawQuery=buildShopSearchTerms(data),query=encodeURIComponent(rawQuery);
+  odRenderSupplierSearch(data,rawQuery);
   const shops={
     ebay:"https://www.ebay.co.uk/sch/i.html?_nkw=",
     amazon:"https://www.amazon.co.uk/s?k=",
@@ -1748,6 +1867,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     document.getElementById("od-start-investigation").addEventListener("click",()=>{clear.onclick();showScreen("identify");});
   }
   function showScreen(name){
+    globalThis.odCloseComparisonZoom?.();
     const selected=name;
     Object.values(screens).forEach(screen=>screen.classList.toggle("active",screen.dataset.screen===selected));
     nav.querySelectorAll("button[data-page]").forEach(button=>{
@@ -1791,6 +1911,96 @@ fold('Was this identification right?',[el('accuracy-feedback')]);
 window.odResetResultFolds=()=>folds.forEach(d=>d.open=false);
 })();
 
+// OD_COMPARISON_ZOOM_START
+function odComparisonZoomGeometry(view,base,current,target,anchor,shift={x:0,y:0}){
+ const scale=Math.min(6,Math.max(1,Number(target)||1));
+ const ratio=scale/current.scale;
+ const x=(current.x-anchor.x)*ratio+anchor.x+shift.x;
+ const y=(current.y-anchor.y)*ratio+anchor.y+shift.y;
+ const maxX=Math.max(0,(base.width*scale-view.width)/2),maxY=Math.max(0,(base.height*scale-view.height)/2);
+ return {scale,x:Math.max(-maxX,Math.min(maxX,x)),y:Math.max(-maxY,Math.min(maxY,y))};
+}
+(function(){
+ const dialog=document.getElementById('od-photo-zoom'),stage=document.getElementById('od-zoom-stage'),photo=document.getElementById('od-zoom-photo');
+ const title=document.getElementById('od-photo-zoom-title'),minus=document.getElementById('od-zoom-out'),plus=document.getElementById('od-zoom-in'),reset=document.getElementById('od-zoom-reset');
+ const photos=['visual-user-photo','visual-reference-image'].map(id=>document.getElementById(id));
+ let active=null,sourceUrl='',base={width:0,height:0},view={width:0,height:0},state={scale:1,x:0,y:0},points=new Map(),savedOverflow='';
+ const usable=img=>!!(img&&img.getAttribute('src')&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0&&img.getClientRects().length&&getComputedStyle(img).visibility!=='hidden');
+ const sync=img=>{img.tabIndex=usable(img)?0:-1;img.setAttribute('aria-disabled',String(!usable(img)));};
+ function draw(){
+   photo.style.width=base.width+'px';photo.style.height=base.height+'px';
+   photo.style.transform='translate(-50%,-50%) translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
+   reset.textContent=Math.round(state.scale*100)+'%';minus.disabled=state.scale<=1;plus.disabled=state.scale>=6;
+ }
+ function fit(){
+   if(!active||!dialog.open)return;
+   view={width:stage.clientWidth,height:stage.clientHeight};
+   if(!view.width||!view.height)return;
+   const factor=Math.min(view.width/active.naturalWidth,view.height/active.naturalHeight);
+   base={width:active.naturalWidth*factor,height:active.naturalHeight*factor};
+   state=odComparisonZoomGeometry(view,base,state,state.scale,{x:0,y:0});draw();
+ }
+ function change(target,anchor={x:0,y:0},shift={x:0,y:0}){
+   state=odComparisonZoomGeometry(view,base,state,target,anchor,shift);draw();
+ }
+ function cleanup(){
+   if(!active)return;
+   const previous=active;active=null;sourceUrl='';points.clear();photo.removeAttribute('src');
+   document.body.style.overflow=savedOverflow;
+   if(usable(previous))previous.focus({preventScroll:true});
+ }
+ function close(){if(dialog.open)dialog.close();cleanup();}
+ window.odCloseComparisonZoom=close;
+ function open(img){
+   if(!usable(img)||dialog.open||typeof dialog.showModal!=='function')return;
+   active=img;sourceUrl=img.currentSrc||img.src;points.clear();state={scale:1,x:0,y:0};
+   title.textContent=img.id==='visual-user-photo'?'Your photograph':'Reference photograph';
+   photo.alt=img.alt||title.textContent;photo.src=sourceUrl;
+   savedOverflow=document.body.style.overflow;
+   try{dialog.showModal();}catch{cleanup();return;}
+   document.body.style.overflow='hidden';fit();
+   requestAnimationFrame(()=>{if(active===img&&dialog.open)fit();});
+ }
+ document.getElementById('od-zoom-close').addEventListener('click',close);
+ dialog.addEventListener('close',cleanup);
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+ minus.addEventListener('click',()=>change(state.scale/1.5));
+ plus.addEventListener('click',()=>change(state.scale*1.5));
+ reset.addEventListener('click',()=>{state={scale:1,x:0,y:0};draw();});
+ const pos=e=>{const r=stage.getBoundingClientRect();return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2};};
+ const middle=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ stage.addEventListener('pointerdown',e=>{
+   if(!active||points.size>=2||(e.pointerType==='mouse'&&e.button!==0))return;
+   e.preventDefault();points.set(e.pointerId,pos(e));try{stage.setPointerCapture(e.pointerId);}catch{}
+ });
+ stage.addEventListener('pointermove',e=>{
+   if(!points.has(e.pointerId))return;
+   e.preventDefault();const before=[...points.values()];points.set(e.pointerId,pos(e));const after=[...points.values()];
+   if(after.length===2){const a=middle(...before),b=middle(...after);const d=distance(...before);if(d>0)change(state.scale*distance(...after)/d,a,{x:b.x-a.x,y:b.y-a.y});}
+   else change(state.scale,{x:0,y:0},{x:after[0].x-before[0].x,y:after[0].y-before[0].y});
+ });
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(name,e=>points.delete(e.pointerId));
+ stage.addEventListener('wheel',e=>{e.preventDefault();change(state.scale*Math.exp(-e.deltaY*.002),pos(e));},{passive:false});
+ stage.addEventListener('dblclick',e=>change(state.scale>1?1:2,pos(e)));
+ dialog.addEventListener('keydown',e=>{
+   if(e.key==='+'||e.key==='='){e.preventDefault();change(state.scale*1.5);}
+   else if(e.key==='-'){e.preventDefault();change(state.scale/1.5);}
+   else if(e.key==='0'){state={scale:1,x:0,y:0};draw();}
+ });
+ window.addEventListener('resize',fit);
+ window.addEventListener('pagehide',close);
+ for(const img of photos){
+   img.setAttribute('role','button');img.setAttribute('aria-label',img.id==='visual-user-photo'?'Enlarge your photograph':'Enlarge reference photograph');
+   img.addEventListener('click',()=>open(img));
+   img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(img);}});
+   const refresh=()=>{sync(img);if(active===img&&(!usable(img)||(img.currentSrc||img.src)!==sourceUrl))close();};
+   img.addEventListener('load',refresh);img.addEventListener('error',refresh);
+   new MutationObserver(refresh).observe(img,{attributes:true,attributeFilter:['src','style','class','hidden']});
+   sync(img);
+ }
+})();
+// OD_COMPARISON_ZOOM_END
 </script>
 </body>
 </html>
