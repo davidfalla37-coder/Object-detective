@@ -11,7 +11,8 @@ add constraint od_catalogue_complete_v2 check (coalesce(
  and record->>'source' ~ '^https://[^ ]+'
  and record->>'checked' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
  and record->>'dataRights' in ('CC0-1.0','commercial-permission','public-domain','verified-factual-data')
- and record->>'imageRights' in ('CC0-1.0','CC-BY-4.0','CC-BY-SA-4.0','public-domain','commercial-permission')
+ and record->>'imageRights' = 'link-only'
+ and record #>> '{referenceImage,licence}' in ('CC0-1.0','CC-BY-4.0','CC-BY-SA-4.0','public-domain','commercial-permission')
  and record #>> '{referenceImage,url}' ~ '^https://[^ ]+'
  and record #>> '{referenceImage,source}' ~ '^https://[^ ]+'
  and nullif(btrim(record #>> '{referenceImage,credit}'),'') is not null
