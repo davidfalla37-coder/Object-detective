@@ -198,3 +198,26 @@ test('catalogue technical feedback comes from printed model evidence, not visual
  assert.equal(catalogueTechnical({...row,specificationSource:'https://untrusted.example/spec'},true),null);
  assert.equal(withCatalogue(obj,[ocr('Nikon'),ocr('D7000',1)],[row]).catalogue_match,null);
 });
+
+test('verified manufacturer model evidence is separate from AI uncertainty, rejects conflicting and partial codes',()=>{
+ const v=(d,e,rows=PRODUCTS)=>withCatalogue(d,e,rows).catalogue_match?.modelVerification;
+ const match=v(buds,[ocr('Samsung SM-R630')]);
+ assert.equal(match.status,'exact-catalogue-model');
+ assert.equal(match.code,'SM-R630');
+ assert.match(match.model,/Buds3 Pro/);
+ assert.equal(withCatalogue(buds,[ocr('Samsung SM-R630')]).exact_match_status,'not_confirmed');
+ for(const e of [[ocr('Samsung'),ocr('SM-R630',1)],[ocr('Samsung SM-R630 SM-R530')],[ocr('Samsung SM-R6300')],[]])assert.equal(v(buds,e),undefined);
+ for(const patch of [{model:'Galaxy Buds2 Pro'},{reported_model_code:'SM-R530'},{warning:'Model mismatch'},{part_number:'EP-OR630'}])assert.equal(v({...buds,...patch},[ocr('Samsung SM-R630')]),undefined);
+ const unrelated={...PRODUCTS.find(r=>r.id==='sony-dualsense-1'),id:'duplicate-other',name:'Conflicting controller'};
+ assert.equal(v(buds,[ocr('Samsung SM-R630')],[...PRODUCTS,unrelated]).code,'SM-R630');
+ const duplicate={...PRODUCTS.find(r=>r.id==='samsung-buds3-pro'),id:'duplicate-buds',name:'Conflicting earbuds'};
+ assert.equal(v(buds,[ocr('Samsung SM-R630')],[...PRODUCTS,duplicate]),undefined);
+});
+test('official technical model and community source are labelled distinctly',()=>{
+ const d={brand:'Dell',object:'Dell computer monitor',model:'Unknown',model_number:'Unknown',exact_match_status:'not_confirmed'};
+ const row={id:'epa-qbg3-d468-2341264',brand:'Dell',name:'Dell UP3218Kt monitor',type:'monitor',codes:['UP3218Kt'],aliases:[],source:'https://data.energystar.gov/d/qbg3-d468',checked:'2026-12-16',imageRights:'link-only',sourcePolicy:'external-ocr-only',sourceLicense:'EPA open data',codeOrigin:'model number'};
+ assert.equal(withCatalogue(d,[ocr('Dell UP3218Kt')],[row]).catalogue_match.modelVerification.authority,'official-model-number');
+ const wd={...row,id:'wd-q123',source:'https://www.wikidata.org/wiki/Q123',sourceLicense:'CC0-1.0',codeOrigin:'model label'};
+ assert.equal(withCatalogue(d,[ocr('Dell UP3218Kt')],[wd]).catalogue_match.modelVerification.status,'printed-code-source-match');
+ assert.equal(withCatalogue(d,[ocr('Dell UP3218Kt')],[{...row,source:'https://example.com/'}]).catalogue_match.modelVerification,undefined);
+});
