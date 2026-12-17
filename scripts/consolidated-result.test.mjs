@@ -35,3 +35,8 @@ test('new catalogue maker references are validated without trusting arbitrary UR
  assert.match(f.odLikelyFamilyQuery({catalogue_match:candidate}),/HF116/);
  assert.equal(f.odLikelyFamilyQuery({catalogue_match:{...candidate,source:'https://www.hiflofiltro.com.evil.example/hf116'}}),'');
 });
+
+test('battery summary retains stop-start designation and full description',()=>{
+ const s=f.odResultSummary({object:'Renault Hi-Life stop-start battery installed in its under-bonnet tray'});
+ assert.equal(s.text,'Renault Hi-Life stop-start battery');assert.match(s.full,/under-bonnet tray/);
+});
