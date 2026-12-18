@@ -1,0 +1,37 @@
+name: Check additional public appliance records
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths: ['.github/workflows/review-appliance-records.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read public certification records for review
+        run: |
+          python3 - <<'PY'
+          import urllib.request,json,time
+          out={}
+          for dataset in 'q8py-6w3f 5xn2-dv4h gaa3-swy6 mgiu-hu4z 2te3-nmxp 8dv7-nngq ifxy-2uty'.split():
+              try:
+                  url='https://data.energystar.gov/resource/'+dataset+'.json?$limit=20000'
+                  with urllib.request.urlopen(url,timeout=35) as r:
+                      assert r.url.startswith('https://data.energystar.gov/')
+                      rows=json.loads(r.read(40000000))
+                  assert isinstance(rows,list)
+                  print(dataset,len(rows),list(rows[0])[:18] if rows else [])
+                  out[dataset]=rows
+              except Exception as e:
+                  print(dataset,str(e)[:120])
+              time.sleep(1)
+          assert out
+          with open('public-appliances.json','w') as fp: json.dump(out,fp)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-appliance-review
+          path: public-appliances.json
+          retention-days: 2
