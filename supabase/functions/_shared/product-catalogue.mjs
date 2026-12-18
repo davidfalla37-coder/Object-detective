@@ -61,11 +61,17 @@ const accessory=/\b(?:replacement|compatible|spare|strap|band|charging case|char
 function isAccessory(v){return accessory.test(norm(v).split(/\b(?:with|including|and its)\b/)[0]);}
 function conflict(v){return /\b(?:mixed photos|different objects|different items|model conflict|conflicting model|brand conflict|conflicting manufacturer|manufacturer disagreement|brand disagreement)\b/.test(norm(v));}
 function codeIn(text,code){
- const escaped=norm(code).split(" ").join("[^a-z0-9]*");
- return new RegExp("(?:^|[^a-z0-9])"+escaped+"(?:$|[^a-z0-9])","i").test(String(text));
+ // A joined prefix or suffix can denote another product. Treat punctuation
+ // before whitespace as a boundary, but never truncate a longer identifier.
+ const key=norm(code);
+ if(!key)return false;
+ const escaped=key.split(" ").join("[ ._,+/-]*");
+ const raw=String(text).normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g,"-");
+ return new RegExp("(?<![a-z0-9])(?<![a-z0-9][._/-]+)"+escaped+"(?![a-z0-9]|[._/-]+[a-z0-9]|,[0-9])","i").test(raw);
 }
 function plainEvidence(v){
- const text=norm(v);
+ // Number abbreviations on printed labels are not negations.
+ const text=norm(String(v).replace(/\b(model|part|serial|item|product|type|cat|ref)\s+no[.:#]+(?=\s*[a-z0-9])/gi,"$1 number "));
  return !/\b(?:not|no|without|missing|unclear|possibly|maybe|unreadable|compatible|replacement|replica|different|conflict)\b/.test(text);
 }
 
