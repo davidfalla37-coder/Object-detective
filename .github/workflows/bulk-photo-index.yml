@@ -1,0 +1,29 @@
+name: Bulk public reference index audit
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths: ['.github/workflows/bulk-photo-index.yml','reviews/photo-index.*']
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public barcode index
+        run: python3 reviews/photo-index.py products
+      - name: Compare model keys against Commons file namespace
+        run: |
+          set -eo pipefail
+          python3 reviews/photo-index.py titles
+          g++ -O3 reviews/photo-index.cpp -o scan
+          curl --fail --silent --show-error --location --max-time 780 https://dumps.wikimedia.org/commonswiki/latest/commonswiki-latest-all-titles.gz | gzip -dc | ./scan | python3 reviews/photo-index.py filter
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reference-index-results
+          path: |
+            commons.json
+            gtin.json
+          retention-days: 3
