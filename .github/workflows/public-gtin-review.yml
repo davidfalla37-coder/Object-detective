@@ -30,13 +30,12 @@ jobs:
                   assert urllib.parse.urlsplit(refs[0]).hostname in ('www.gtinsearch.org','gtinsearch.org')
                   with read(refs[0]) as src:raw=src.read(80000000)
               if raw.startswith(b'\x1f\x8b'):raw=gzip.decompress(raw)
-              rows=csv.DictReader(io.StringIO(raw.decode('utf-8-sig','replace')))
-              assert rows.fieldnames and len(rows.fieldnames)<50
-              print('fields',str(rows.fieldnames)[:160])
+              csv.field_size_limit(20000000)
+              rows=csv.reader(io.StringIO(raw.decode('utf-8-sig','replace')))
               out={};n=0
               for row in rows:
-                  num=str(row.get('gtin14',row.get('gtin',row.get('GTIN-14','')))).strip()
-                  if not num.isdigit():continue
+                  num=row[2].strip() if len(row)>3 else ''
+                  if not num.isdigit() or len(num)!=14:continue
                   n+=1
                   g=num.zfill(14)
                   if g in targets:out[g]=targets[g]
