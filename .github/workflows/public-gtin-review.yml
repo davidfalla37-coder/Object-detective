@@ -19,6 +19,16 @@ jobs:
           def read(u):return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'ObjectDetectiveReferenceAudit/1.0 (https://github.com/davidfalla37-coder/Object-detective)'}),timeout=45)
           with read('https://www.gtinsearch.org/download') as r:
               raw=r.read(80000000)
+              if b'<!doctype html' in raw[:200].lower():
+                  import urllib.parse
+                  hrefs=re.findall(rb"""href=["']([^"']+)""",raw)
+                  refs=[urllib.parse.urljoin(r.url,x.decode()) for x in hrefs if b'.csv' in x or b'items.gz' in x]
+                  print('CSV links',len(refs),'page title',re.findall(b'<title>(.*?)</title>',raw)[:1])
+                  if not refs:
+                      print('Public links',str([x.split(b'?')[0] for x in hrefs if x.startswith(b'/')])[:430])
+                      raise ValueError('No CSV published on download page')
+                  assert urllib.parse.urlsplit(refs[0]).hostname in ('www.gtinsearch.org','gtinsearch.org')
+                  with read(refs[0]) as src:raw=src.read(80000000)
               if raw.startswith(b'\x1f\x8b'):raw=gzip.decompress(raw)
               rows=csv.DictReader(io.StringIO(raw.decode('utf-8-sig','replace')))
               assert rows.fieldnames and len(rows.fieldnames)<50
