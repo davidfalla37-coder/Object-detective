@@ -902,11 +902,7 @@ identify.onclick=async()=>{
       document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
       return;
     }
-    const decoded=await Promise.all(files.map(loadImage));
-    const [images,ocrInputs]=await Promise.all([
-      buildInvestigationImages(decoded,1800,.86),
-      buildOcrInputs(decoded)
-    ]);
+    const {images,ocrInputs}=await preparePhotoEvidence(files,1800,controller.signal);
     markStage('image_preparation_ms');
     const detailCrops=ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image);
     const extractedEvidence=await extractOnDeviceText(ocrInputs);
@@ -977,6 +973,23 @@ function loadImage(input){
   });
 }
 
+// Keep at most two original camera images decoded while preparing a request.
+async function preparePhotoEvidence(files,maxSide,signal){
+  const images=[],ocrInputs=[];
+  for(let start=0;start<files.length;start+=2){
+    if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+    const decoded=await Promise.all(files.slice(start,start+2).map(loadImage));
+    try{
+      if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+      const [photos,labels]=await Promise.all([buildInvestigationImages(decoded,maxSide,.86),buildOcrInputs(decoded)]);
+      images.push(...photos);
+      for(const entry of labels)ocrInputs.push({...entry,photoIndex:start+entry.photoIndex});
+    }finally{
+      for(const image of decoded)image.removeAttribute('src');
+    }
+  }
+  return {images,ocrInputs};
+}
 async function buildInvestigationImages(inputs,maxSide,quality){
   return Promise.all(inputs.map(async input=>{
     const image=input instanceof HTMLImageElement?input:await loadImage(input);
@@ -1010,10 +1023,12 @@ async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
     crop.width=Math.max(1,Math.round(cropWidth*cropScale));
     crop.height=Math.max(1,Math.round(cropHeight*cropScale));
     crop.getContext('2d').drawImage(source,sx,sy,cropWidth,cropHeight,0,0,crop.width,crop.height);
-    return [
+    const pair=[
       {photoIndex,image:full.toDataURL('image/jpeg',quality)},
       {photoIndex,image:crop.toDataURL('image/jpeg',quality)}
     ];
+    for(const canvas of [source,full,crop])canvas.width=canvas.height=0;
+    return pair;
   })).then(groups=>groups.flat());
 }
 async function buildOcrDetailCrops(inputs,maxSide=1200,quality=.9){
@@ -1518,6 +1533,8 @@ async function refStoredCataloguePhoto(data){
 
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
+  if(categoryExamples.some(item=>item.imageDataUrl)&&typeof navigator!=='undefined'&&navigator.onLine===false)
+    return {...categoryExamples[0],alternatives:categoryExamples.slice(1)};
   const ids=refIds(data),lead=odReferenceLead(data);
   const brandWords=refWords(data.brand);
   const target=lead&&!ids.length&&(!brandWords.length||brandWords.includes('tcl'))?{...data,brand:'TCL'}:data;
