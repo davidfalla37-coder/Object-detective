@@ -1,0 +1,43 @@
+name: Check public reference coverage
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths: ['.github/workflows/preview-photo-coverage.yml']
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public Commons titles by product family
+        run: |
+          python3 - <<'PY'
+          import json,time,urllib.parse,urllib.request
+          terms=['dishwasher','dehumidifier','air purifier','ceiling fan','extractor fan','UPS APC','air conditioner','fridge freezer','washing machine','tumble dryer','monitor Dell','printer HP','television Samsung','freezer','Festo','SMC pneumatic','hydraulic valve','timing belt','gearbox industrial','sprocket']
+          out={}
+          for term in terms:
+              params=dict(action='query',list='search',srnamespace=6,srsearch='intitle:"'+term+'"',srlimit=500,srprop='',format='json',maxlag=5)
+              try:
+                  req=urllib.request.Request('https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(params),headers={'User-Agent':'ObjectDetectiveReferenceAudit/1.0 (https://github.com/davidfalla37-coder/Object-detective)'})
+                  with urllib.request.urlopen(req,timeout=30) as res:
+                      payload=json.load(res)
+                  if 'error' in payload:
+                      print(payload['error'].get('code'));break
+                  out[term]=[p['title'] for p in payload['query']['search']]
+                  time.sleep(1.5)
+              except Exception as err:
+                  print(str(err)[:100]);break
+          json.dump(out,open('titles.json','w'))
+          PY
+      - name: Audit existing linked models
+        run: node scripts/audit-catalogue-reference-images.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-photo-review
+          path: |
+            titles.json
+            reference-image-audit.json
+          retention-days: 3
