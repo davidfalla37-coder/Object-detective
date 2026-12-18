@@ -1,0 +1,41 @@
+--- a/index.ts
++++ b/index.ts
+@@ -1,3 +1,4 @@
++import { originalPhotoEvidence } from "./original-photo-evidence.mjs";
+ import { withPreviewCatalogue } from "./product-catalogue.mjs";
+ import { withAutomotiveReference } from "./automotive-reference.mjs";
+ import { guardDirectResult } from "./direct-output-guard.mjs";
+@@ -726,7 +727,9 @@
+ 
+   try {
+     const photoCount = images.length;
+-    const ocrEvidence = formatExtractedEvidence(body.extractedEvidence);
++    const originals = originalPhotoEvidence(body.extractedEvidence, body.photoCount, images.length);
++    const grouped = typeof body.photoCount === "number" && body.photoCount > 5;
++    const ocrEvidence = formatExtractedEvidence(grouped ? originals.map((entry: {text:string,photoIndex:number})=>({...entry,text:entry.text.slice(0,500)})) : originals, grouped ? 15 : 10);
+     const startedAt = performance.now();
+     const openAIResponse = await fetch("https://api.openai.com/v1/responses", {
+       signal: AbortSignal.timeout(25000),
+@@ -921,7 +924,7 @@
+     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
+     const result = guardDirectResult(normalized, confirmedOcr);
+     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
+-    return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, body.extractedEvidence), body.extractedEvidence), engine_revision: "identity-v3" });
++    return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
+ 
+   } catch (error) {
+     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
+--- a/identity-ocr.mjs
++++ b/identity-ocr.mjs
+@@ -331,9 +331,9 @@
+ 
+ // Preserve OCR letters, numbers and line boundaries. Strip only actual control
+ // characters, not the literal letters/digits in escaped Unicode notation.
+-export function formatExtractedEvidence(value) {
++export function formatExtractedEvidence(value,limit=10) {
+   if (!Array.isArray(value)) return "";
+-  const evidence = value.slice(0, 10).flatMap((entry, index) => {
++  const evidence = value.slice(0, limit).flatMap((entry, index) => {
+     if (!entry || typeof entry !== "object" || typeof entry.text !== "string") return [];
+     const text = entry.text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(0, 1500);
+     if (!text) return [];
