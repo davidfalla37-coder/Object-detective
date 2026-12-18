@@ -1188,15 +1188,18 @@ function proGroupEvidence(photos,count){
   });
 }
 async function buildInvestigationImages(inputs,maxSide,quality){
-  return Promise.all(inputs.map(async input=>{
+  const encoded=[];
+  for(const input of inputs){
     const image=input instanceof HTMLImageElement?input:await loadImage(input);
     const scale=Math.min(1,maxSide/Math.max(image.width,image.height));
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(image.width*scale));
     canvas.height=Math.max(1,Math.round(image.height*scale));
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-    return canvas.toDataURL('image/jpeg',quality);
-  }));
+    encoded.push(canvas.toDataURL('image/jpeg',quality));
+    canvas.width=canvas.height=0;
+  }
+  return encoded;
 }
 async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
   return Promise.all(inputs.flatMap(async (input,photoIndex)=>{
@@ -1677,6 +1680,7 @@ function odRenderFitment(panel,data,rows){
 }
 
 function odRenderUpgradeCatalogue(data){
+ if(odToyCategory(data))data={...data,is_vehicle_part:false};
  const anchor=document.getElementById('visual-reference');if(!anchor)return;
  let panel=document.getElementById('od-upgrade-prices');
  if(!panel){panel=document.createElement('details');panel.id='od-upgrade-prices';panel.className='card';}
@@ -2190,14 +2194,14 @@ function configureMatchHelper(data){
   document.getElementById("update-match-search").onclick=()=>updateShoppingSearches(data);
 }
 function odToyCategory(data){
- const text=[data.object,data.category].join(' ');
- if(/\b(?:toy(?:s)?|lego|duplo|playmobil|die[ -]?cast|hot wheels|matchbox|scalextric|hornby|model (?:car|vehicle|train|railway|locomotive|aircraft|motorcycle|truck|kit)s?|action figures?|dolls?|plush|teddy bear|board games?|jigsaw puzzles?|remote[ -]controlled (?:car|truck|toy)|rc (?:car|truck|toy)|funko|trading cards?)\b/i.test(text))return true;
+ const text=[refPrimaryObject(data),data.category,data.brand].join(' ');
+ if(/\b(?:toy(?:s)?|barbie|fisher[ -]?price|nerf|lego|duplo|playmobil|die[ -]?cast (?:cars?|vehicles?|models?|trucks?|toys?)|hot wheels|matchbox|scalextric|hornby|model (?:car|vehicle|train|railway|locomotive|aircraft|motorcycle|truck|kit)s?|action figures?|dolls?|plush|teddy bear|board games?|jigsaw puzzles?|remote[ -]controlled (?:car|truck|toy)|rc (?:car|truck|toy)|funko|trading cards?)\b/i.test(text))return true;
  return false;
 }
 function odSupplierSearchPlan(data,query){
  const battery=refBatterySupplierLinks(data);
  const site=(host)=>'https://www.google.com/search?q='+encodeURIComponent('site:'+host+' '+query);
- const clues=refPrimaryObject(data).toLowerCase();
+ const clues=[data.brand,refPrimaryObject(data)].join(' ').toLowerCase();
  const link=(name,url)=>({name,url});
  if(odToyCategory(data)){
    const links=[link('Smyths Toys',site('smythstoys.com')),link('The Entertainer',site('thetoyshop.com')),link('Argos',site('argos.co.uk'))];
