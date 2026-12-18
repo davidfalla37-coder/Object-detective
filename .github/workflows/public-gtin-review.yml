@@ -1,0 +1,48 @@
+name: Check Datakick public bulk index for candidate barcodes
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths: ['.github/workflows/public-gtin-review.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import csv,urllib.request,json,io,gzip,re,time
+          keys=json.load(open('reviews/photo-keys.json'))
+          targets={g.zfill(14):id for id,(b,codes,gs) in keys.items() for g in gs}
+          def read(u):return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'ObjectDetectiveReferenceAudit/1.0 (https://github.com/davidfalla37-coder/Object-detective)'}),timeout=45)
+          with read('https://www.gtinsearch.org/download') as r:
+              raw=r.read(80000000)
+              if raw.startswith(b'\x1f\x8b'):raw=gzip.decompress(raw)
+              rows=csv.DictReader(io.StringIO(raw.decode('utf-8-sig','replace')))
+              assert rows.fieldnames and len(rows.fieldnames)<50
+              print('fields',str(rows.fieldnames)[:160])
+              out={};n=0
+              for row in rows:
+                  num=str(row.get('gtin14',row.get('gtin',row.get('GTIN-14','')))).strip()
+                  if not num.isdigit():continue
+                  n+=1
+                  g=num.zfill(14)
+                  if g in targets:out[g]=targets[g]
+          print('Scanned',n,'matches',len(out))
+          assert n>0
+          hits={}
+          for g,id in list(out.items())[:50]:
+              time.sleep(1)
+              try:
+                  with read('https://www.gtinsearch.org/api/items/'+g) as r:hits[id]=json.load(r)
+              except Exception as e:
+                  print(str(e)[:80]);break
+          json.dump(hits,open('hits.json','w'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gtin-photo-review
+          path: hits.json
+          retention-days: 2
