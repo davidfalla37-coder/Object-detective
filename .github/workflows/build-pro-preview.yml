@@ -45,6 +45,10 @@ jobs:
           PREVIEW_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview"
           grep -Fq "$PREVIEW_URL" "$FILE"
           ! grep -Fq "investigate-object-preview-preview" "$FILE"
+      - name: Check photo order and package reviewed comparisons
+        run: |
+          node --test scripts/photo-preparation.test.mjs
+          python3 scripts/package-reviewed-reference-photos.py
       - name: Validate embedded JavaScript syntax
         run: |
           python3 - <<'PY'

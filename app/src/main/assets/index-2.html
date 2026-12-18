@@ -526,6 +526,7 @@ main{
       <a id="visual-openverse-source" class="hidden" target="_blank" rel="noopener noreferrer">View possible reference at original source (licence not verified)</a>
       <a id="visual-manufacturer-source" class="hidden" target="_blank" rel="noopener noreferrer" style="display:block;margin-bottom:8px">View manufacturer photographs</a>
       <a id="visual-reference-search" class="hidden" target="_blank" rel="noopener noreferrer">Search reference images online (unverified)</a>
+      <button type="button" class="secondary" id="reference-retry" style="width:100%;margin-top:8px;min-height:44px;font-size:13px">Retry reference photo</button>
       <button type="button" class="secondary" id="reference-choose-photo" style="width:100%;margin-top:8px;min-height:44px;font-size:13px">Choose a comparison photo</button><input type="file" id="reference-local-file" accept="image/*" hidden>
       <p class="visual-reference-credit" id="visual-reference-credit"></p>
       <a class="visual-reference-source" id="visual-reference-source" href="#" target="_blank" rel="noopener noreferrer">View original image and licence</a>
@@ -1080,13 +1081,10 @@ identify.onclick=async()=>{
       return;
     }
     const startedAt=performance.now();
-    const decoded=await Promise.all(files.map(loadImage));
-    const originalImages=await buildInvestigationImages(decoded,files.length>5?1200:1800,.86);
+    const {images:originalImages,ocrInputs}=await preparePhotoEvidence(files,files.length>5?1200:1800,controller.signal);
     if(generation!==investigationGeneration||controller.signal.aborted)return;
-    const images=await proEvidenceSheets(originalImages);
     statusBox.textContent='Reading labels across your photos…';
-    const ocrInputs=await buildOcrInputs(decoded);
-    const nativeEvidence=await extractOnDeviceText(ocrInputs);
+    const [images,nativeEvidence]=await Promise.all([proEvidenceSheets(originalImages),extractOnDeviceText(ocrInputs)]);
     const extractedEvidence=proGroupEvidence(nativeEvidence,originalImages.length);
     const detailImages=files.length<=5?ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image):[];
     if(generation!==investigationGeneration||controller.signal.aborted)return;
@@ -1187,6 +1185,23 @@ function proGroupEvidence(photos,count){
     return {photoIndex:i,text:group.map(p=>'Photo '+(Number(p.photoIndex)+1)+': '+String(p.text||'')).join('\n').slice(0,5000),barcodes:group.flatMap(p=>Array.isArray(p.barcodes)?p.barcodes:[]).slice(0,10)};
   });
 }
+// Keep at most two original camera images decoded while preparing a request.
+async function preparePhotoEvidence(files,maxSide,signal){
+  const images=[],ocrInputs=[];
+  for(let start=0;start<files.length;start+=2){
+    if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+    const decoded=await Promise.all(files.slice(start,start+2).map(loadImage));
+    try{
+      if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+      const [photos,labels]=await Promise.all([buildInvestigationImages(decoded,maxSide,.86),buildOcrInputs(decoded)]);
+      images.push(...photos);
+      for(const entry of labels)ocrInputs.push({...entry,photoIndex:start+entry.photoIndex});
+    }finally{
+      for(const image of decoded)image.removeAttribute('src');
+    }
+  }
+  return {images,ocrInputs};
+}
 async function buildInvestigationImages(inputs,maxSide,quality){
   const encoded=[];
   for(const input of inputs){
@@ -1223,10 +1238,12 @@ async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
     crop.width=Math.max(1,Math.round(cropWidth*cropScale));
     crop.height=Math.max(1,Math.round(cropHeight*cropScale));
     crop.getContext('2d').drawImage(source,sx,sy,cropWidth,cropHeight,0,0,crop.width,crop.height);
-    return [
+    const pair=[
       {photoIndex,image:full.toDataURL('image/jpeg',quality)},
       {photoIndex,image:crop.toDataURL('image/jpeg',quality)}
     ];
+    for(const canvas of [source,full,crop])canvas.width=canvas.height=0;
+    return pair;
   })).then(groups=>groups.flat());
 }
 async function buildOcrDetailCrops(inputs,maxSide=1200,quality=.9){
@@ -1493,6 +1510,13 @@ function refStarterBattery(data){
   if(!/\b(?:battery|batteries)\b/i.test(raw)||!/\b(?:car|automotive|vehicle|starter|starting|sli|stop.start|start.stop)\b/i.test(raw))return false;
   return !/\b(?:charger|tester|terminal|clamp|tray|cover|cable|sensor|bracket|isolator|traction|high.voltage|lithium|hybrid battery|motorcycle|toy|diagram)\b/i.test(raw);
 }
+const OD_PACKAGED_REFERENCE_PHOTOS=/*OD_PACKAGED_REFERENCE_PHOTOS*/{};
+function refCategoryExamples(data){
+  if(!refStarterBattery(data))return [];
+  const generic={imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.starterBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Photo-CarBattery-top.jpg/330px-Photo-CarBattery-top.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/f/f0/Photo-CarBattery-top.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Photo-CarBattery-top.jpg',title:'Car starter battery, top view — different brand/model',credit:'Shaddack — public domain · Wikimedia Commons · unmodified photograph',score:-20,categoryOnly:true};
+  if(!/\b(?:renault|nissan)\b/i.test([data.brand,data.object].join(' ')))return [generic];
+  return [{imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.renaultBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg/330px-FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Renault/Nissan and FIAMM starter battery examples — not the identified model',credit:'J. Lunau — CC BY-SA 4.0 · Wikimedia Commons · displayed without modification',score:-10,categoryOnly:true},generic];
+}
 function refVehicleSearchBrand(data){
   for(const v of [data.manufacturer,data.brand]){
     const clean=String(v||'').split(/[;—]/)[0].replace(/[- ]branded\b/i,'').trim();
@@ -1712,6 +1736,9 @@ function odRenderUpgradeCatalogue(data){
 
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
+  const categoryExamples=refCategoryExamples(data);
+  if(categoryExamples.some(item=>item.imageDataUrl)&&typeof navigator!=='undefined'&&navigator.onLine===false)
+    return {...categoryExamples[0],alternatives:categoryExamples.slice(1)};
   const ids=refIds(data),lead=odReferenceLead(data);
   const brandWords=refWords(data.brand);
   const target=lead&&!ids.length&&(!brandWords.length||brandWords.includes('tcl'))?{...data,brand:'TCL'}:data;
@@ -1758,12 +1785,14 @@ async function searchReferenceCatalogue(data,query){
     }finally{refOpenverseInFlight=false;}
   })());
   const settled=await Promise.allSettled(requests);
-  if(settled.every(x=>x.status==='rejected')&&!familyFallback)throw Error('Reference catalogue unavailable');
-  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);candidates.sort((a,b)=>b.score-a.score);
+  if(settled.every(x=>x.status==='rejected')&&!familyFallback&&!categoryExamples.length)throw Error('Reference catalogue unavailable');
+  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);candidates.push(...categoryExamples);candidates.sort((a,b)=>b.score-a.score);
   const unique=[...new Map(candidates.reverse().map(item=>[item.imageUrl,item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
   return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead}:{sourceLead};
 
 }
+let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null;
+function clearReferenceImageTimer(){clearTimeout(referenceImageTimer);referenceImageTimer=null;}
 async function loadVisualReference(data,targetContainer){
   globalThis.odCloseComparisonZoom?.();
   const panel=document.getElementById('visual-reference');
@@ -1774,6 +1803,7 @@ async function loadVisualReference(data,targetContainer){
   const credit=document.getElementById('visual-reference-credit');
   const feedback=document.getElementById('visual-reference-feedback');
   const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
+  clearReferenceImageTimer();referenceNextCandidate=null;referenceRetryContext={data,targetContainer,generation};
   if(manualComparisonUrl){URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl='';}
   referenceImage.onload=null;referenceImage.onerror=null;
   if(targetContainer)targetContainer.appendChild(panel);
@@ -1822,36 +1852,58 @@ async function loadVisualReference(data,targetContainer){
     }
     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
     let triedRemoteFallback=false;
+    const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
+    const startImage=url=>{
+      clearReferenceImageTimer();
+      referenceImageTimer=setTimeout(()=>{if(active())referenceImage.onerror?.();},6500);
+      referenceImage.src=url;
+    };
+    const nextCandidate=()=>{
+      if(!active())return false;
+      clearReferenceImageTimer();
+      const next=alternatives.shift();if(!next||!refMediaUrl(next.imageUrl))return false;
+      payload=next;triedRemoteFallback=false;
+      referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+      credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
+      empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
+      startImage(payload.imageDataUrl||payload.imageUrl);return true;
+    };
+    referenceNextCandidate=nextCandidate;
     referenceImage.onload=()=>{
-      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+      if(!active())return;
+      clearReferenceImageTimer();
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+      note.textContent=(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     referenceImage.onerror=()=>{
-      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+      if(!active())return;
+      clearReferenceImageTimer();
       if(!triedRemoteFallback&&refMediaUrl(payload.originalUrl||payload.imageUrl)&&referenceImage.src!==(payload.originalUrl||payload.imageUrl)){
         triedRemoteFallback=true;
-        referenceImage.src=payload.originalUrl||payload.imageUrl;
+        startImage(payload.originalUrl||payload.imageUrl);
         return;
       }
-      const next=alternatives.shift();if(next&&refMediaUrl(next.imageUrl)){payload=next;triedRemoteFallback=false;referenceImage.src=payload.imageUrl;return;}
+      if(nextCandidate())return;
+      referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
       referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');empty.textContent='Photo temporarily unavailable';
       note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
     };
-    referenceImage.src=embeddedImage?payload.imageDataUrl:payload.imageUrl;
+    startImage(embeddedImage?payload.imageDataUrl:payload.imageUrl);
   }catch(error){
     if(requestId===visualReferenceRequestId&&generation===investigationGeneration){empty.textContent='Photo temporarily unavailable';note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';}
   }
 }
 let manualComparisonUrl='';
+document.getElementById('reference-retry').onclick=()=>{const c=referenceRetryContext;if(c&&c.generation===investigationGeneration)loadVisualReference(c.data,c.targetContainer);};
 document.getElementById('reference-choose-photo').onclick=()=>{const field=document.getElementById('reference-local-file');field.value='';field.click()};
 document.getElementById('reference-local-file').onchange=event=>{
   const file=event.target.files?.[0];if(!file)return;
   const note=document.getElementById('visual-reference-note');
   if(!/^image\//i.test(file.type)||file.size>20*1024*1024){note.textContent='Choose an image under 20 MB.';return}
   const n=++visualReferenceRequestId,g=investigationGeneration,image=document.getElementById('visual-reference-image');
+  clearReferenceImageTimer();referenceNextCandidate=null;
   if(manualComparisonUrl)URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl=URL.createObjectURL(file);
   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
   document.getElementById('visual-reference-credit').textContent='Your selected comparison photo · not independently verified.';
@@ -1861,15 +1913,18 @@ document.getElementById('reference-local-file').onchange=event=>{
 };
 document.getElementById('visual-reference-match').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this reference as looking like the same item. This feedback stays on this device and is not sent automatically.';};
 document.getElementById('visual-reference-mismatch').onclick=()=>{
+  if(referenceNextCandidate?.())return;
+  clearReferenceImageTimer();referenceNextCandidate=null;
   ++visualReferenceRequestId;
   const image=document.getElementById('visual-reference-image');image.onload=null;image.onerror=null;image.removeAttribute('src');image.style.display='none';
   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
   document.getElementById('visual-reference-credit').textContent='';
-  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Reference rejected';
   document.getElementById('visual-reference').querySelector('.feedback-actions').style.display='none';
-  document.getElementById('visual-reference-note').textContent='Incorrect comparison removed. Your identification remains available; use the model number to check a suitable reference.';
+  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Reference rejected';
+  document.getElementById('visual-reference-note').textContent='Incorrect comparison removed. Retry reference photo or open the online image search to compare the model.';
   document.getElementById('visual-reference-feedback').textContent='The rejected picture is not evidence for this identification.';
 };
+
 
 function populateProDossier(data){
   const rows=[
