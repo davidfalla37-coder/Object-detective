@@ -1469,6 +1469,7 @@ function odRenderFitment(panel,data,rows){
 }
 
 function odRenderUpgradeCatalogue(data){
+ if(odToyCategory(data))data={...data,is_vehicle_part:false};
  const anchor=document.getElementById('visual-reference');if(!anchor)return;
  let panel=document.getElementById('od-upgrade-prices');
  if(!panel){panel=document.createElement('details');panel.id='od-upgrade-prices';panel.className='card';}
@@ -1931,14 +1932,14 @@ function configureMatchHelper(data){
 }
 // Shared supplier routing for all non-vehicle objects. Search destinations are leads, not stock or fitment verification.
 function odToyCategory(data){
- const text=[data.object,data.category].join(' ');
- if(/\b(?:toy(?:s)?|lego|duplo|playmobil|die[ -]?cast|hot wheels|matchbox|scalextric|hornby|model (?:car|vehicle|train|railway|locomotive|aircraft|motorcycle|truck|kit)s?|action figures?|dolls?|plush|teddy bear|board games?|jigsaw puzzles?|remote[ -]controlled (?:car|truck|toy)|rc (?:car|truck|toy)|funko|trading cards?)\b/i.test(text))return true;
+ const text=[refPrimaryObject(data),data.category,data.brand].join(' ');
+ if(/\b(?:toy(?:s)?|barbie|fisher[ -]?price|nerf|lego|duplo|playmobil|die[ -]?cast (?:cars?|vehicles?|models?|trucks?|toys?)|hot wheels|matchbox|scalextric|hornby|model (?:car|vehicle|train|railway|locomotive|aircraft|motorcycle|truck|kit)s?|action figures?|dolls?|plush|teddy bear|board games?|jigsaw puzzles?|remote[ -]controlled (?:car|truck|toy)|rc (?:car|truck|toy)|funko|trading cards?)\b/i.test(text))return true;
  return false;
 }
 function odSupplierSearchPlan(data,query){
  const battery=refBatterySupplierLinks(data);
  const site=(host)=>'https://www.google.com/search?q='+encodeURIComponent('site:'+host+' '+query);
- const clues=refPrimaryObject(data).toLowerCase();
+ const clues=[data.brand,refPrimaryObject(data)].join(' ').toLowerCase();
  const link=(name,url)=>({name,url});
  if(odToyCategory(data)){
    const links=[link('Smyths Toys',site('smythstoys.com')),link('The Entertainer',site('thetoyshop.com')),link('Argos',site('argos.co.uk'))];
