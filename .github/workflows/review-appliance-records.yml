@@ -15,7 +15,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,json,time
           out={}
-          for dataset in 'q8py-6w3f 5xn2-dv4h gaa3-swy6 mgiu-hu4z 2te3-nmxp 8dv7-nngq ifxy-2uty'.split():
+          for dataset in 'p5st-her9 qbg3-d468 t2v6-g4nf t9u7-4d2j bghd-e2wd pd96-rr3d 8t9c-g3tn'.split():
               try:
                   url='https://data.energystar.gov/resource/'+dataset+'.json?$limit=20000'
                   with urllib.request.urlopen(url,timeout=35) as r:
