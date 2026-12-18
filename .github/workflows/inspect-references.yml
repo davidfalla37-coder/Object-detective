@@ -1,0 +1,35 @@
+name: Inspect licensed reference thumbnails
+on:
+  push:
+    branches: [catalogue-data-import]
+    paths: ['.github/workflows/inspect-references.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir inspection
+          python3 - <<'PY'
+          import json,urllib.request,urllib.parse,time
+          for i,(id,title,url) in enumerate(json.load(open('reviews/inspection.json'))):
+              assert url.startswith(('https://thumb.wikimedia.org/','https://upload.wikimedia.org/'))
+              time.sleep(1.1)
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'ObjectDetectiveReferenceAudit/1.0 (https://github.com/davidfalla37-coder/Object-detective)'})
+                  with urllib.request.urlopen(req,timeout=18) as r:
+                      data=r.read(2000000)
+                      if r.headers.get_content_type() in ('image/jpeg','image/png','image/webp') and len(data)<2000000:
+                          open('inspection/'+str(i)+'.img','wb').write(data)
+              except Exception as e:
+                  print(i,str(e)[:80])
+                  if getattr(e,'code',None) in (429,403,503):break
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporary-visual-review
+          path: inspection/
+          retention-days: 1
