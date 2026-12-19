@@ -1910,7 +1910,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+      note.textContent=(payload.categoryOnly||payload.designOnly||payload.familyOnly?'No exact matching reference photograph found for this product. ':'')+(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     referenceImage.onerror=()=>{
       if(!active())return;
@@ -1954,8 +1954,8 @@ document.getElementById('visual-reference-mismatch').onclick=()=>{
   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
   document.getElementById('visual-reference-credit').textContent='';
   document.getElementById('visual-reference').querySelector('.feedback-actions').style.display='none';
-  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Reference rejected';
-  document.getElementById('visual-reference-note').textContent='Incorrect comparison removed. Retry reference photo or open the online image search to compare the model.';
+  const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='No accepted matching photo';
+  document.getElementById('visual-reference-note').textContent='No accepted matching reference photograph for this product. Incorrect comparison removed. Retry reference photo or open the online image search to compare the model.';
   document.getElementById('visual-reference-feedback').textContent='The rejected picture is not evidence for this identification.';
 };
 
@@ -2147,10 +2147,10 @@ function odRefreshCondition(data){
 }
 function odReferenceUnavailable(empty,note,official,search,temporary=false){
  empty.replaceChildren();empty.classList.remove('hidden');
+ empty.textContent=temporary?'Reference photo unavailable':'No matching photo';
  const link=official?.url||search.getAttribute('href');
  if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=official?'View manufacturer photos':'Search for comparison photos';empty.append(a);}
- else empty.textContent='No reference found';
- note.textContent=temporary?'The licensed comparison could not be displayed. ':'No suitable licensed inline photo was found. ';
+ note.textContent=temporary?'A matching reference photograph could not be displayed. Try again. ':'No matching reference photograph found for this product. ';
  note.textContent+=official?'The manufacturer page is available; exact variant not verified.':link?'Use the image search to compare possible references; these are unverified.':'Add a clear model or label photo to improve the search.';
 }
 
