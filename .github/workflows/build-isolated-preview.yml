@@ -196,8 +196,8 @@ jobs:
           p.write_text(html)
           PY
           grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
-          grep -Fq 'versionCode 62' app/build.gradle
-          grep -Fq 'versionName "1.30.16"' app/build.gradle
+          grep -Fq 'versionCode 63' app/build.gradle
+          grep -Fq 'versionName "1.30.17"' app/build.gradle
       - name: Restore upload signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -239,7 +239,7 @@ jobs:
       - name: Upload signed Google Play release candidate
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-1.30.16-Play-Update
+          name: Object-Detective-1.30.17-Play-Update
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14

@@ -573,7 +573,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
       <p class="explain" id="od-new-price-note">New price: check the retailer for current prices; no verified new price available from this photo.</p>
       <p id="od-general-buy-note">These are search suggestions, not verified matches. Listings may show accessories or similar products; check the exact model and whether the complete item is included.</p>
       <p class="explain hidden" id="affiliate-disclosure"></p>
-      <p class="hidden" id="vehicle-buy-note">Search car listings on Auto Trader or MOTORS. These links are search shortcuts, not verified matches; check the exact model, year, mileage, condition and seller details.</p>
+      <p class="hidden" id="vehicle-buy-note">Search for the identified vehicle model or trim. Where a dedicated listing page is unavailable, the link searches the retailer’s site. Check the exact variant, year, mileage, condition and seller details.</p>
       <div class="buttons hidden" id="vehicle-buy-shops">
         <a id="shop-autotrader" href="#" target="_blank" rel="noopener">Auto Trader</a>
         <a id="shop-motors" href="#" target="_blank" rel="noopener">MOTORS</a>
@@ -1907,12 +1907,11 @@ function render(data,saveResult=true){
   document.getElementById('od-new-price-note').hidden=isWholeVehicle;
   document.getElementById('od-general-buy-note').hidden=isWholeVehicle;
   if(isWholeVehicle){
-    const atParams=new URLSearchParams();
-    if(vehicleQuery.make)atParams.set('make',vehicleQuery.make);
-    if(vehicleQuery.model)atParams.set('model',vehicleQuery.model);
-    const atUrl=vehicleQuery.catalogueUrl||('https://www.autotrader.co.uk/car-search'+(atParams.toString()?'?'+atParams.toString():''));
-    document.getElementById('shop-autotrader').href=atUrl;
-    document.getElementById('shop-motors').href='https://www.motors.co.uk/';
+    const autoTrader=document.getElementById('shop-autotrader'),motors=document.getElementById('shop-motors');
+    autoTrader.href=vehicleQuery.autoTraderUrl;
+    autoTrader.textContent=vehicleQuery.catalogueUrl?'Auto Trader — model listings':'Search Auto Trader';
+    motors.href=vehicleQuery.motorsUrl;
+    motors.textContent='Search MOTORS';
   }else{
     const shops={
       ebay:'https://www.ebay.co.uk/sch/i.html?_nkw=',
@@ -1950,9 +1949,30 @@ function isWholeVehicleResult(data){
   return /\b(car|vehicle|van|automobile|motorcycle|motorbike|truck|suv|hatchback|saloon|estate|coupe|convertible)\b/.test(clues);
 }
 function buildVehicleSearchTerms(data){
-  const make=usefulText(data.brand),model=usefulText(data.model);
-  if(/^renault$/i.test(make)&&/\bmegane\b/i.test([model,data.object].join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')))return {make:'Renault',model:'Megane',catalogueUrl:'https://www.autotrader.co.uk/cars/uk/renault/megane'};
-  return {make,model};
+  // Use only the public identification fields, never notes, VIN or vehicle registration.
+  const clean=value=>usefulText(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/\b[A-Z]{2}\d{2}\s?[A-Z]{3}\b/gi,' ')
+    .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi,' ')
+    .replace(/\b(?:registration|number plate|reg(?:istration)? no\.?|VIN)\b\s*[:#]?\s*[A-Z0-9 -]{0,18}$/i,' ')
+    .replace(/\s+/g,' ').trim();
+  const make=clean(data.brand),model=clean(data.model);
+  const title=clean(data.object).replace(/\s+(?:with|showing|pictured|photographed|bearing|parked|wearing)\b.*$/i,'').trim();
+  const identity=[make,model,title].filter(Boolean).join(' ');
+  const terms=[make,model,title].filter((v,i,a)=>v&&!a.slice(i+1).some(w=>w.toLowerCase().includes(v.toLowerCase()))).join(' ').slice(0,180);
+  const isCar=/\b(car|hatchback|saloon|estate|coupe|convertible|suv|automobile)\b/i.test([data.category,title].join(' '))||! /\b(motorcycle|motorbike|scooter|truck|lorry|van)\b/i.test([data.category,title].join(' '));
+  const marketSearch=domain=>'https://www.google.com/search?q='+encodeURIComponent('site:'+domain+' '+terms+' used '+(isCar?'cars':'vehicles'));
+  let catalogueUrl='';
+  // Only hand-verified public landing pages. No guessed URLs or trim IDs.
+  const megane=/\brenault\b/i.test(identity)&&/\bmegane\b/i.test(identity);
+  const rs=/\b(?:renaultsport|renault sport|r\.?\s*s\.?)(?![\w])\b/i.test(identity.replace(/R\.S\./gi,'RS'))&&!/\b(?:r\.?\s*s\.?|renaultsport)\s*[- ]?line\b/i.test(identity);
+  const moreSpecific=/\b(?:250|265|275|280|300|cup|trophy|nav|lux|red bull|f1 team)\b/i.test(identity);
+  if(megane&&rs&&!moreSpecific){
+    catalogueUrl=/\b(?:three[ -]door|3[ -]?(?:door|dr)|coupe|megane\s+iii)\b/i.test(identity)
+      ?'https://www.autotrader.co.uk/cars/used/renault/coupe/megane/renaultsport'
+      :'https://www.autotrader.co.uk/cars/used/renault/megane/renaultsport';
+  }
+  const autoTraderUrl=catalogueUrl||marketSearch('autotrader.co.uk');
+  return {make,model,terms,catalogueUrl,autoTraderUrl,motorsUrl:marketSearch('motors.co.uk')};
 }
 function isWatchStrap(data){
   const words=[data.object,data.category,data.purpose].map(usefulText).join(" ").toLowerCase();
