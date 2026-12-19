@@ -615,7 +615,7 @@ main{
         <div id="shops" class="hidden">
       <h2>Find one like this</h2>
       <p class="explain" id="od-new-price-note">New price: check the retailer for current prices; no verified new price available from this photo.</p>
-      <p>These are search suggestions, not verified matches. Listings may show accessories or similar products; check the exact model and whether the complete item is included.</p>
+      <p id="od-general-buy-note">These are search suggestions, not verified matches. Listings may show accessories or similar products; check the exact model and whether the complete item is included.</p>
       <p class="explain hidden" id="affiliate-disclosure"></p>
       <p class="hidden" id="vehicle-buy-note">Search car listings on Auto Trader or MOTORS. These links are search shortcuts, not verified matches; check the exact model, year, mileage, condition and seller details.</p>
       <div class="buttons hidden" id="vehicle-buy-shops">
@@ -1317,15 +1317,22 @@ function refClean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g
 function refMediaUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&['upload.wikimedia.org','thumb.wikimedia.org'].includes(u.hostname)?u.href:''}catch{return ''}}
 // A family-level comparison is not confirmation of an exact trim.
 function refVehicleFamily(data){
-  const raw=[data.brand,data.model,data.object].filter(Boolean).join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
-  if(!/\brenault\b/i.test(raw)||!/\bmegane\b/i.test(raw)||!/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)||!/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw))return null;
-  return {query:'Renault Megane III RS',family:'Renault Megane III R.S. (trim not verified)'};
+  const primary=String(data.object||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+  const raw=[data.brand,data.model,primary].filter(Boolean).join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+  if(data.is_vehicle_part===true||/\b(?:toy|model car|scale model|die[ -]?cast|miniature|replica|parts?|accessories|battery|wheel|filter|engine|badge|brochure|poster|manual|dashboard|bumper|brake|lamp|headlight|tail light|key|charger|mirror|exhaust|spoiler)\b/i.test(primary+' '+String(data.category||'')))return null;
+  if(!/\brenault\b/i.test(raw)||!/\bmegane\b/i.test(raw)||!/\b(?:r\.?\s*s\.?|renault\s*sport|rs\s*(?:250|265|275))\b/i.test(raw))return null;
+  const third=/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3|rs\s*(?:250|265|275))\b/i.test(raw);
+  if(/\b(?:ii|iv|mk\s*[24]|2nd\s+generation|4th\s+generation|megane\s+[24]|rs\s*(?:225|230|280|300))\b/i.test(raw))return null;
+  return third?{query:'Renault Megane III RS',family:'Renault Megane III R.S. (trim not verified)',third:true}:{query:'Renault Megane RS',family:'Renault Megane R.S. (generation and trim not verified)',third:false};
 }
 function refVehicleFamilyMatch(data,title,description,categories){
-  if(!refVehicleFamily(data))return false;
+  const family=refVehicleFamily(data);if(!family)return false;
   const raw=[title,description,categories].join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+  const name=String(title).normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
   const titleWords=refWords(title);
-  return titleWords.includes('renault')&&titleWords.includes('megane')&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(title.normalize('NFKD').replace(/[\u0300-\u036f]/g,''))&&/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3)\b/i.test(raw)&&/\b(?:r\.?\s*s\.?|renault\s+sport|rs\s*(?:250|265|275))\b/i.test(raw)&&!/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car)\b/i.test(title);
+  if(!titleWords.includes('renault')||!titleWords.includes('megane')||!/\b(?:r\.?\s*s\.?|renault\s*sport|rs\s*(?:250|265|275))\b/i.test(name)||/\b(?:interior|dashboard|engine|wheel|badge|logo|diagram|brochure|poster|concept|wreck|crash|toy|model car|scale model|replica|parts?|brake|exhaust|bumper|tuned)\b/i.test(name))return false;
+  if(family.third&&!/\b(?:iii|mk\s*3|3rd\s+generation|megane\s+3|rs\s*(?:250|265|275))\b/i.test(raw))return false;
+  return !/\b(?:ii|iv|mk\s*[24]|2nd\s+generation|4th\s+generation|megane\s+[24]|rs\s*(?:225|230|280|300))\b/i.test(raw);
 }
 // External reference photos must be commercially reusable, credited and relevant.
 // Openverse thumbnail URLs are restricted to its documented image endpoint.
@@ -1392,6 +1399,7 @@ function refCandidate(data,page){
   const text=title+' '+desc,words=refWords(text+' '+categories);
   const exact=ids.some(id=>refHasId(title,id)),descriptionMatch=ids.some(id=>refHasId(desc,id));
   const vehicleFamily=refVehicleFamilyMatch(data,title,desc,categories);
+  if(refVehicleFamily(data)&&!vehicleFamily)return null;
   // A catalogue caption may mention a compatible host without depicting it.
   // Reject explicit accessory-only titles for a whole object, even with matching IDs.
   const accessoryKind=value=>{
@@ -1421,20 +1429,20 @@ function refCandidate(data,page){
   if(!artist||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   if(!imageUrl)return null;
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
 function refDualSenseFamily(data){
   const raw=[data.brand,data.object,data.model,data.model_number,data.variant].filter(Boolean).join(' ');
   if(!/\bdualsense\b/i.test(raw)||!/\bcontroller\b/i.test(String(data.object||''))||/\b(?:edge|black edition|midnight|pink|red|blue|purple|camouflage|limited edition|anniversary|grand theft|astro bot|charging dock|charging station|replacement|shell|case|skin)\b/i.test(raw))return null;
   if(!/\b(?:sony|playstation|ps5)\b/i.test(raw))return null;
-  return {imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playstation_DualSense_Controller.png/330px-Playstation_DualSense_Controller.png',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/3/3c/Playstation_DualSense_Controller.png',sourceUrl:'https://commons.wikimedia.org/wiki/File:Playstation_DualSense_Controller.png',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'DualSense white launch-generation example — revision and colour not verified',credit:'Alex Cochrane — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph (2021)',score:10,familyOnly:true};
+  return {imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.dualSense||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playstation_DualSense_Controller.png/330px-Playstation_DualSense_Controller.png',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/3/3c/Playstation_DualSense_Controller.png',sourceUrl:'https://commons.wikimedia.org/wiki/File:Playstation_DualSense_Controller.png',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'DualSense white launch-generation example — revision and colour not verified',credit:'Alex Cochrane — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph (2021)',score:10,familyOnly:true};
 }
 function refKnownCatalogue(data){
   const ids=refIds(data),object=String(data.object||'');
   if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object)||!ids.some(id=>/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
   if(ids.some(id=>/^GA[- ]?\d/i.test(id)&&!/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
-  return {imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg/500px-G-Shock_GA-2000_Carbon_Core_Guard.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:G-Shock_GA-2000_Carbon_Core_Guard.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Casio G-Shock GA-2000 — yellow/black example',credit:'Maxquijano — CC BY-SA 4.0 · Wikimedia Commons · unmodified photo',score:200};
+  return {imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.gShockGA2000||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg/500px-G-Shock_GA-2000_Carbon_Core_Guard.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:G-Shock_GA-2000_Carbon_Core_Guard.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Casio G-Shock GA-2000 — yellow/black example',credit:'Maxquijano — CC BY-SA 4.0 · Wikimedia Commons · unmodified photo',score:200};
 }
 // A named product family can provide a useful comparison without claiming a model revision.
 // Require the brand, family and object type in the title itself, not just tags.
@@ -1456,6 +1464,7 @@ function refFamilySpec(data){
   return {brand:{test:t=>brandWords.every(w=>words(t).includes(w))},family:{test:t=>familyWords.every(w=>words(t).includes(w))},type:{test:t=>types.some(w=>words(t).includes(w)||words(t).includes(w+'s'))},query:[data.brand,data.model,...types.slice(0,2)].join(' ').slice(0,100),label:String(data.model).slice(0,70)+' product family'};
 }
 function refFamilyCandidate(data,page){
+  if(refVehicleFamily(data))return null;
   const spec=refFamilySpec(data),title=String(page?.title||'').replace(/^File:/i,'');
   if(!spec||!spec.brand.test(title)||!spec.family.test(title)||!spec.type.test(title)||spec.required&&!spec.required.test(title))return null;
   if(/\b(?:accessory|accessories|replacement|compatible|spare|charger|charging|dock|station|hose|filter|nozzle|strap|shell|skin|case|box|packaging|manual|diagram|logo|poster|screenshot|edge|limited edition|anniversary|grand theft|astro bot|replica|toy|miniature)\b/i.test(title))return null;
@@ -1522,7 +1531,12 @@ function refStarterBattery(data){
 }
 const OD_PACKAGED_REFERENCE_PHOTOS=/*OD_PACKAGED_REFERENCE_PHOTOS*/{};
 function refCategoryExamples(data){
-  if(!refStarterBattery(data))return [];
+  if(!refStarterBattery(data)){
+    const family=refVehicleFamily(data);if(!family)return [];
+    const rear={imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.meganeRear||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/6/6d/2014_Renault_Megane_Renaultsport_2.0_Rear.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/6/6d/2014_Renault_Megane_Renaultsport_2.0_Rear.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:2014_Renault_Megane_Renaultsport_2.0_Rear.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'2014 Mégane III R.S., rear view — yellow example, trim and generation of your car not verified',credit:'Vauxford — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph',score:25,familyOnly:true};
+    const front={imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.meganeFront||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/8/82/Renault_M%C3%A9gane_III_RS_facelift_01_China_2016-04-17.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/8/82/Renault_M%C3%A9gane_III_RS_facelift_01_China_2016-04-17.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Renault_M%C3%A9gane_III_RS_facelift_01_China_2016-04-17.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Mégane III R.S. facelift, front view — white example, trim and generation of your car not verified',credit:'Navigator84 — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph',score:24,familyOnly:true};
+    return [rear,front];
+  }
   const generic={imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.starterBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Photo-CarBattery-top.jpg/330px-Photo-CarBattery-top.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/f/f0/Photo-CarBattery-top.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Photo-CarBattery-top.jpg',title:'Car starter battery, top view — different brand/model',credit:'Shaddack — public domain · Wikimedia Commons · unmodified photograph',score:-20,categoryOnly:true};
   if(!/\b(?:renault|nissan)\b/i.test([data.brand,data.object].join(' ')))return [generic];
   return [{imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.renaultBattery||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg/330px-FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/14/FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:FIAMM_SIL-Batteries_OEM_and_Aftermarket.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Renault/Nissan and FIAMM starter battery examples — not the identified model',credit:'J. Lunau — CC BY-SA 4.0 · Wikimedia Commons · displayed without modification',score:-10,categoryOnly:true},generic];
@@ -1571,6 +1585,7 @@ function refCompactQuery(data){
 function refQueryPlan(target,query){
   const ids=refIds(target),vehicle=refVehicleFamily(target),family=refFamilySpec(target),design=refDesignSpec(target),remote=refRemoteSpec(target),lead=odReferenceLead(target);
   const precise=refExactQuery(target);
+  if(vehicle)return [vehicle.query,vehicle.third?'Renault Megane III Renaultsport':'Renault Megane Renaultsport'];
   return [...new Set([vehicle?.query,precise,ids[0],family?.query,design?.query,remote?.query,refCompactQuery(target),odLikelyFamilyQuery(target),vehicle&&'Renault Megane III Renault Sport',lead&&!ids.length?'TCL TV remote control':query,query,target.object].filter(Boolean))].slice(0,5);
 }
 // AbortSignal.timeout is not present in all supported mobile browsers.
@@ -1601,6 +1616,7 @@ function refDesignSpec(data){
   return {query:[data.brand,...keys].join(' '),keys,object:()=>keys.join(' ')};
 }
 function refDesignCandidate(data,page){
+  if(refVehicleFamily(data))return null;
   const spec=refDesignSpec(data),title=String(page?.title||'').replace(/^File:/i,'');
   if(!spec||!refVariantCompatible(data,title))return null;
   if(/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|retail box|product box|empty box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
@@ -1747,14 +1763,19 @@ function odRenderUpgradeCatalogue(data){
 async function searchReferenceCatalogue(data,query){
   const known=refKnownCatalogue(data);if(known)return known;
   const categoryExamples=refCategoryExamples(data);
-  if(categoryExamples.some(item=>item.imageDataUrl)&&typeof navigator!=='undefined'&&navigator.onLine===false)
-    return {...categoryExamples[0],alternatives:categoryExamples.slice(1)};
+  const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+  const packaged=categoryExamples.filter(item=>item.imageDataUrl);
+  if(known?.imageDataUrl)return {...known,alternatives:[]};
+  if(packaged.length&&(offline||data.exact_match_status!=='exact'))
+    return {...packaged[0],alternatives:categoryExamples.filter(item=>item!==packaged[0])};
+
   const ids=refIds(data),lead=odReferenceLead(data);
   const brandWords=refWords(data.brand);
   const target=lead&&!ids.length&&(!brandWords.length||brandWords.includes('tcl'))?{...data,brand:'TCL'}:data;
   const vehicle=refVehicleFamily(target);
   const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target),design=refDesignSpec(target);
   const remote=refRemoteSpec(target);
+  if(familyFallback?.imageDataUrl&&(offline||data.exact_match_status!=='exact'))return {...familyFallback,alternatives:[]};
   const provisionalVehicle=target.pro_family_lead==='Renault Mégane Renault Sport'&&/\bcar\b/i.test(target.object)?{...target,brand:'Renault',object:'Renault Mégane Renault Sport',model:'',model_number:'',reported_model_code:'',part_number:''}:null;
   const queries=refQueryPlan(target,query);
   if(provisionalVehicle&&!queries.includes('Renault Megane Renault Sport'))queries.splice(0,0,'Renault Megane Renault Sport');
@@ -1768,7 +1789,7 @@ async function searchReferenceCatalogue(data,query){
   });
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
-  const publicQuery=refExactQuery(target)||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+  const publicQuery=vehicle?.query||refExactQuery(target)||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
   const catalogueQid=refCatalogueQid(target);if(catalogueQid)requests.push(refSearchCatalogueEntity(target,catalogueQid));
   let sourceLead='';
   if(publicQuery&&!refOpenverseInFlight&&Date.now()>=refOpenverseBlockedUntil)requests.push((async()=>{
@@ -1846,7 +1867,7 @@ async function loadVisualReference(data,targetContainer){
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
   if(!query){empty.textContent='No photo available';note.textContent='No clear product name was available to search for a reference photograph.';return;}
-  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
+  search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refVehicleFamily(data)?.query||refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
     let payload=await searchReferenceCatalogue(data,query);
@@ -1871,7 +1892,7 @@ async function loadVisualReference(data,targetContainer){
     const nextCandidate=()=>{
       if(!active())return false;
       clearReferenceImageTimer();
-      const next=alternatives.shift();if(!next||!refMediaUrl(next.imageUrl))return false;
+      const next=alternatives.shift();if(!next||(!next.imageDataUrl&&!refMediaUrl(next.imageUrl)))return false;
       payload=next;triedRemoteFallback=false;
       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
@@ -2132,7 +2153,7 @@ function render(data,saveResult=true){
   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
   const catalogueModel=odVerifiedCatalogueModel(data);
   const exactStatus=data.exact_match_status||'not_confirmed';
-  const exactLabels={exact:'AI reports an exact match',likely:'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
+  const exactLabels={exact:'AI reports an exact match',likely:isWholeVehicleResult(data)?'Likely match — verify vehicle specification':'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
   document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
   document.getElementById('exact-match-evidence').textContent=catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   populateProDossier(data);
@@ -2185,6 +2206,7 @@ function render(data,saveResult=true){
   vehicleBuyShops.classList.toggle('hidden',!isWholeVehicle);
   generalBuyShops.classList.toggle('hidden',isWholeVehicle||isVehiclePart);
   document.getElementById('od-new-price-note').hidden=isWholeVehicle;
+  document.getElementById('od-general-buy-note').hidden=isWholeVehicle;
   if(isWholeVehicle){
     const atParams=new URLSearchParams();
     if(vehicleQuery.make)atParams.set('make',vehicleQuery.make);
