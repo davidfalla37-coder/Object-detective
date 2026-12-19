@@ -81,7 +81,7 @@ test('catalogue image candidates use only grounded Wikidata entity IDs and non-d
  const c=(value,rank='normal')=>({rank,mainsnak:{datavalue:{value}}});
  assert.equal(JSON.stringify(r.refCatalogueFileTitles({claims:{P18:[c('Nikon_D5000.jpg','preferred'),c('Other.jpg'),c('Bad.jpg','deprecated')]}})),JSON.stringify(['File:Nikon D5000.jpg']));
  assert.match(h,/refSearchCatalogueEntity\(target,catalogueQid\)/);
- assert.match(h,/No suitable licensed inline photo was found\./);
+ assert.match(h,/No matching reference photograph found for this product\./);
  assert.match(h,/empty\.textContent='Searching…'/);
 });
 
