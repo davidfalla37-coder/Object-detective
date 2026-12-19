@@ -617,10 +617,10 @@ main{
       <p class="explain" id="od-new-price-note">New price: check the retailer for current prices; no verified new price available from this photo.</p>
       <p id="od-general-buy-note">These are search suggestions, not verified matches. Listings may show accessories or similar products; check the exact model and whether the complete item is included.</p>
       <p class="explain hidden" id="affiliate-disclosure"></p>
-      <p class="hidden" id="vehicle-buy-note">Search for the identified vehicle model or trim. Where a dedicated listing page is unavailable, the link searches the retailer’s site. Check the exact variant, year, mileage, condition and seller details.</p>
+      <p class="hidden" id="vehicle-buy-note">Find vehicles in the identified model or trim. Model listings may include different years, engines or suggested alternatives. Web search links are unverified; check the variant, mileage, condition and seller.</p>
       <div class="buttons hidden" id="vehicle-buy-shops">
         <a id="shop-autotrader" href="#" target="_blank" rel="noopener">Auto Trader</a>
-        <a id="shop-motors" href="#" target="_blank" rel="noopener">MOTORS</a>
+        <a id="shop-cazoo" href="#" target="_blank" rel="noopener">Cazoo</a>
       </div>
       <div class="buttons" id="general-buy-shops">
         <a id="shop-ebay" href="#">eBay</a>
@@ -798,7 +798,7 @@ main{
     <div class="sell-recommendation" id="sell-recommendation" role="status">A marketplace suggestion will appear here.</div>
     <div class="market-links" id="market-links">
       <a id="sell-autotrader" href="https://www.autotrader.co.uk/cars/sell-my-car/" target="_blank" rel="noopener">Sell on Auto Trader</a>
-      <a id="sell-motors" href="https://www.motors.co.uk/sell-my-car.php" target="_blank" rel="noopener">Sell on MOTORS</a>
+      <a id="sell-cazoo" href="https://www.cazoo.co.uk/sell-my-car/" target="_blank" rel="noopener">Sell via Cazoo</a>
       <a id="sell-ebay" href="https://www.ebay.co.uk/sl/sell" target="_blank" rel="noopener">Sell on eBay</a>
       <a id="sell-facebook" href="https://www.facebook.com/marketplace/" target="_blank" rel="noopener">Sell on Facebook Marketplace</a>
       <a id="sell-gumtree" href="https://www.gumtree.com/" target="_blank" rel="noopener">Sell on Gumtree</a>
@@ -2208,11 +2208,11 @@ function render(data,saveResult=true){
   document.getElementById('od-new-price-note').hidden=isWholeVehicle;
   document.getElementById('od-general-buy-note').hidden=isWholeVehicle;
   if(isWholeVehicle){
-    const autoTrader=document.getElementById('shop-autotrader'),motors=document.getElementById('shop-motors');
+    const autoTrader=document.getElementById('shop-autotrader'),cazoo=document.getElementById('shop-cazoo');
     autoTrader.href=vehicleQuery.autoTraderUrl;
-    autoTrader.textContent=vehicleQuery.catalogueUrl?'Auto Trader — model listings':'Search Auto Trader';
-    motors.href=vehicleQuery.motorsUrl;
-    motors.textContent='Search MOTORS';
+    autoTrader.textContent=vehicleQuery.catalogueUrl?'Auto Trader — model listings':'Web search — Auto Trader';
+    cazoo.href=vehicleQuery.cazooUrl;
+    cazoo.textContent=vehicleQuery.cazooCatalogueUrl?'Cazoo — model listings':'Web search — Cazoo';
   }else{
     const shops={
       ebay:'https://www.ebay.co.uk/sch/i.html?_nkw=',
@@ -2261,19 +2261,52 @@ function buildVehicleSearchTerms(data){
   const identity=[make,model,title].filter(Boolean).join(' ');
   const terms=[make,model,title].filter((v,i,a)=>v&&!a.slice(i+1).some(w=>w.toLowerCase().includes(v.toLowerCase()))).join(' ').slice(0,180);
   const isCar=/\b(car|hatchback|saloon|estate|coupe|convertible|suv|automobile)\b/i.test([data.category,title].join(' '))||! /\b(motorcycle|motorbike|scooter|truck|lorry|van)\b/i.test([data.category,title].join(' '));
-  const marketSearch=domain=>'https://www.google.com/search?q='+encodeURIComponent('site:'+domain+' '+terms+' used '+(isCar?'cars':'vehicles'));
-  let catalogueUrl='';
-  // Only hand-verified public landing pages. No guessed URLs or trim IDs.
-  const megane=/\brenault\b/i.test(identity)&&/\bmegane\b/i.test(identity);
-  const rs=/\b(?:renaultsport|renault sport|r\.?\s*s\.?)(?![\w])\b/i.test(identity.replace(/R\.S\./gi,'RS'))&&!/\b(?:r\.?\s*s\.?|renaultsport)\s*[- ]?line\b/i.test(identity);
-  const moreSpecific=/\b(?:250|265|275|280|300|cup|trophy|nav|lux|red bull|f1 team)\b/i.test(identity);
-  if(megane&&rs&&!moreSpecific){
-    catalogueUrl=/\b(?:three[ -]door|3[ -]?(?:door|dr)|coupe|megane\s+iii)\b/i.test(identity)
-      ?'https://www.autotrader.co.uk/cars/used/renault/coupe/megane/renaultsport'
-      :'https://www.autotrader.co.uk/cars/used/renault/megane/renaultsport';
+  // An unverified web search must not quietly remove the variant or pretend
+  // to be a direct marketplace listing. Quote the public identification,
+  // removing only generic body/style descriptors from its end.
+  const phrase=title.replace(/\s+(?:(?:three|five|two|four|3|5|2|4)[ -]door\s+)?(?:(?:hot|passenger)\s+)*(?:hatchback|saloon|estate|coupe|convertible|suv|automobile|car|vehicle|motorcycle|motorbike|van|truck)\s*$/i,'').replace(/["“”]/g,'').trim();
+  const exactTerms=[make,model,phrase].filter((v,i,a)=>v&&!a.slice(i+1).some(w=>w.toLowerCase().includes(v.toLowerCase()))).map(v=>'"'+v.replace(/["“”]/g,'')+'"').join(' ');
+  const marketSearch=domain=>'https://www.google.com/search?q='+encodeURIComponent('site:'+domain+' '+(exactTerms||terms)+' used '+(isCar?'cars':'vehicles'));
+  let catalogueUrl='',cazooCatalogueUrl='';
+  // Verified public trim landing pages, not generated slugs. Do not use
+  // a broader trim's page when the identification names a different edition.
+  const key=identity.replace(/R\.S\./gi,'RS').replace(/\bRS[- ]?(250|265|275|280|300)\b/gi,'RS $1').replace(/\s+/g,' ');
+  const megane=/\brenault\b/i.test(key)&&/\bmegane\b/i.test(key);
+  const rs=/\b(?:renaultsport|renault sport|rs)\b/i.test(key);
+  const rsLine=/\b(?:rs|renaultsport)\s*[- ]?line\b/i.test(key);
+  const special=/\b(?:250|265|275|280|300|cup|trophy|nav|lux|red bull|f1 team|r26|225)\b/i.test(key);
+  if(megane&&rsLine){
+    if(!/\b(?:nav|lux|trophy|cup)\b/i.test(key))cazooCatalogueUrl='https://www.cazoo.co.uk/cars/renault/megane/rsline/';
+  }else if(megane&&rs){
+    if(/\b265\b/i.test(key)&&! /\b(?:cup|trophy|red bull|nav|lux|f1 team|r26)\b/i.test(key)){
+      cazooCatalogueUrl='https://www.cazoo.co.uk/cars/renault/megane/renaultsport-265/';
+    }else if(!special){
+      catalogueUrl=/\b(?:three[ -]door|3[ -]?(?:door|dr)|coupe|megane\s+iii)\b/i.test(key)
+        ?'https://www.autotrader.co.uk/cars/used/renault/coupe/megane/renaultsport'
+        :'https://www.autotrader.co.uk/cars/used/renault/megane/renaultsport';
+      cazooCatalogueUrl='https://www.cazoo.co.uk/cars/renault/megane/renaultsport/';
+    }
+  }else{
+    const routes=[
+      [/\bford\b/i,/\bfocus\s+st[- ]?line\b/i,/\b(?:st[- ]?line\s+(?:x|edition)|st[- ]?line[- ]?x)\b/i,'','ford/focus/st-line/'],
+      [/\bford\b/i,/\bfocus\s+st\b/i,/\b(?:st[- ]?line|st[- ]?[123]|st\s+edition|st\s+performance)\b/i,'ford/focus/st','ford/focus/st/'],
+      [/\bford\b/i,/\bfocus\s+rs\b/i,/\b(?:rs\s+(?:edition|500|red|heritage)|rs500)\b/i,'ford/focus/rs','ford/focus/rs/'],
+      [/\bvolkswagen\b|\bvw\b/i,/\bgolf\s+gti\b/i,/\b(?:clubsport|edition|tcr|performance)\b/i,'volkswagen/golf/gti','volkswagen/golf/gti/'],
+      [/\bvolkswagen\b|\bvw\b/i,/\bgolf\s+gtd\b/i,/\b(?:edition|performance)\b/i,'volkswagen/golf/gtd','volkswagen/golf/gtd/'],
+      [/\bvolkswagen\b|\bvw\b/i,/\bgolf\s+r\b/i,/\b(?:r[- ]?line|edition|performance|20 years)\b/i,'volkswagen/golf/r','volkswagen/golf/r/'],
+      [/\bhonda\b/i,/\bcivic\s+type[- ]?r\b/i,/\b(?:mugen|championship|limited edition|gt edition)\b/i,'honda/civic/type-r/','honda/civic/type-r/'],
+    ];
+    for(const [brand,variant,excluded,at,cz] of routes){
+      if(brand.test(key)&&variant.test(key)&&!excluded.test(key)){
+        catalogueUrl=at?'https://www.autotrader.co.uk/cars/used/'+at:'';
+        cazooCatalogueUrl=cz?'https://www.cazoo.co.uk/cars/'+cz:'';
+        break;
+      }
+    }
   }
   const autoTraderUrl=catalogueUrl||marketSearch('autotrader.co.uk');
-  return {make,model,terms,catalogueUrl,autoTraderUrl,motorsUrl:marketSearch('motors.co.uk')};
+  const cazooUrl=cazooCatalogueUrl||marketSearch('cazoo.co.uk');
+  return {make,model,terms,catalogueUrl,autoTraderUrl,cazooCatalogueUrl,cazooUrl};
 }
 function isWatchStrap(data){
   const words=[data.object,data.category,data.purpose].map(usefulText).join(" ").toLowerCase();
@@ -2651,7 +2684,7 @@ function suggestedAskPrice(value){
 function suggestedMarketplace(data){
   const clues=[data.category,data.object,data.purpose].map(usefulText).join(" ").toLowerCase();
   if(isWholeVehicleResult(data))
-    return{key:"autotrader",name:"Auto Trader",reason:"a car-specific marketplace; MOTORS is also available below"};
+    return{key:"autotrader",name:"Auto Trader",reason:"a car-specific marketplace; Cazoo is also available below"};
   if(/clothing|fashion|garment|shoe|sneaker|handbag|bag|coat|dress|vintage wear/.test(clues))
     return{key:"vinted",name:"Vinted",reason:"a good first place for clothing, shoes and accessories"};
   if(/handmade|craft|artwork|wall art|vintage|antique|collectible|collectable|jewell?ery|crafts/.test(clues))
@@ -2698,7 +2731,7 @@ function updateSellDraft(data){
   const recommendation=suggestedMarketplace(data);
   document.getElementById("sell-recommendation").textContent="Suggested first choice: "+recommendation.name+" — "+recommendation.reason+". Compare its fees, audience and rules before listing.";
   document.querySelectorAll("#market-links a").forEach(link=>{
-    const carSite=link.id==="sell-autotrader"||link.id==="sell-motors";
+    const carSite=link.id==="sell-autotrader"||link.id==="sell-cazoo";
     link.hidden=carSite&&recommendation.key!=="autotrader";
     link.classList.toggle("recommended",link.id==="sell-"+recommendation.key);
     const marketplace=link.textContent.replace(/^Sell on /,"").replace(/ · Suggested$/,"");

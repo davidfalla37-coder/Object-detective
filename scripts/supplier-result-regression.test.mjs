@@ -64,32 +64,48 @@ test('fitment note is outside the grid and contrast follows theme, no invented n
  assert.match(html,/New replacement price: check the supplier/);
 });
 
-test('vehicle search preserves the public model/variant for both retailers, across makes',()=>{
+test('direct vehicle trim pages are verified for both current marketplaces, not ordinary models',()=>{
  const build=vm.runInNewContext(between('function buildVehicleSearchTerms(','function isWatchStrap(')+'\n buildVehicleSearchTerms',{usefulText:v=>typeof v==='string'?v:''});
  const q=url=>new URL(url).searchParams.get('q');
  const rs=build({brand:'Renault',model:'Megane',object:'Renault Mégane Renaultsport (R.S.) three-door hot hatchback'});
- assert.match(rs.autoTraderUrl,/\/coupe\/megane\/renaultsport$/);
- assert.match(q(rs.motorsUrl),/Renault.*Megane.*Renaultsport/i);
+ assert.equal(rs.autoTraderUrl,'https://www.autotrader.co.uk/cars/used/renault/coupe/megane/renaultsport');
+ assert.equal(rs.cazooUrl,'https://www.cazoo.co.uk/cars/renault/megane/renaultsport/');
+ for(const [brand,model,object,at,cz] of [
+ ['Ford','Focus','Ford Focus ST hatchback','ford/focus/st','ford/focus/st/'],
+ ['Ford','Focus','Ford Focus RS hatchback','ford/focus/rs','ford/focus/rs/'],
+ ['Volkswagen','Golf','Volkswagen Golf GTI hatchback','volkswagen/golf/gti','volkswagen/golf/gti/'],
+ ['Volkswagen','Golf','Volkswagen Golf GTD hatchback','volkswagen/golf/gtd','volkswagen/golf/gtd/'],
+ ['Volkswagen','Golf','Volkswagen Golf R hatchback','volkswagen/golf/r','volkswagen/golf/r/'],
+ ['Honda','Civic','Honda Civic Type R hatchback','honda/civic/type-r/','honda/civic/type-r/'],
+ ['Ford','Focus','Ford Focus ST-Line hatchback','','ford/focus/st-line/'],
+ ['Renault','Megane','Renault Megane R.S. Line hatchback','','renault/megane/rsline/'],
+ ['Renault','Megane R.S. 265','Renault Megane Renaultsport 265 coupe','','renault/megane/renaultsport-265/'],
+ ]){
+  const result=build({brand,model,object});
+  assert.equal(result.catalogueUrl,at?'https://www.autotrader.co.uk/cars/used/'+at:'',object);
+  assert.equal(result.cazooUrl,'https://www.cazoo.co.uk/cars/'+cz,object);
+ }
  for(const [brand,model,object,variant] of [
- ['Ford','Focus','Ford Focus ST hatchback','ST'],
- ['Ford','Focus','Ford Focus RS hatchback','RS'],
- ['Volkswagen','Golf','Volkswagen Golf GTI hatchback','GTI'],
- ['Honda','Civic','Honda Civic Type R hatchback','Type R'],
  ['BMW','3 Series','BMW 330d M Sport saloon','330d M Sport'],
  ['Audi','A4','Audi RS4 Avant estate','RS4 Avant'],
  ['Mercedes-Benz','C-Class','Mercedes-Benz C63 AMG saloon','C63 AMG'],
- ['Renault','Megane','Renault Megane RS Line hatchback','RS Line'],
- ['Renault','Megane R.S. 265','Renault Megane Renaultsport 265 coupe','265'],
  ['Toyota','Yaris Hybrid','Toyota Yaris Hybrid hatchback','Hybrid'],
  ['Yamaha','MT-07','Yamaha MT-07 motorcycle','MT-07'],
+ ['Renault','Megane','Renault Megane RS265 Trophy coupe','RS265 Trophy'],
+ ['Ford','Focus','Ford Focus ST-Line X hatchback','ST-Line X'],
+ ['Volkswagen','Golf','Volkswagen Golf R-Line hatchback','R-Line'],
+ ['Volkswagen','Golf','Volkswagen Golf GTI Clubsport hatchback','GTI Clubsport'],
  ]){
   const result=build({brand,model,object});
-  for(const url of [result.autoTraderUrl,result.motorsUrl]){
-   const query=q(url);assert.ok(query,object);assert.ok(query.includes(variant),object);assert.ok(query.includes(brand),object);
+  for(const url of [result.autoTraderUrl,result.cazooUrl]){
+   const query=q(url);assert.ok(query,object);assert.ok(query.includes(variant),object);assert.ok(query.includes(brand),object);assert.ok(query.includes('"'),object);
   }
  }
  const regular=build({brand:'Renault',model:'Megane',object:'Renault Megane diesel hatchback'});
  assert.equal(regular.catalogueUrl,'');assert.match(q(regular.autoTraderUrl),/Megane diesel/);
  const privateFields=build({brand:'Renault',model:'Megane',object:'Renault Megane hatchback KF15 UVV',vin:'VF1RFB00012345678',registration:'KF15 UVV'});
- for(const link of [privateFields.autoTraderUrl,privateFields.motorsUrl]){assert.doesNotMatch(q(link),/KF15|UVV|VF1RFB/i);}
+ for(const link of [privateFields.autoTraderUrl,privateFields.cazooUrl]){assert.doesNotMatch(q(link),/KF15|UVV|VF1RFB/i);}
+ assert.match(html,/cazoo.href=vehicleQuery.cazooUrl/);
+ assert.match(html,/Web search — Cazoo/);
+ assert.doesNotMatch(html,/motors\.co\.uk|shop-motors|sell-motors|Search MOTORS/);
 });
