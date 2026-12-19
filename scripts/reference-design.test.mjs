@@ -82,7 +82,7 @@ test('catalogue image candidates use only grounded Wikidata entity IDs and non-d
  const c=(value,rank='normal')=>({rank,mainsnak:{datavalue:{value}}});
  assert.equal(JSON.stringify(r.refCatalogueFileTitles({claims:{P18:[c('Nikon_D5000.jpg','preferred'),c('Other.jpg'),c('Bad.jpg','deprecated')]}})),JSON.stringify(['File:Nikon D5000.jpg']));
  assert.match(h,/refSearchCatalogueEntity\(target,catalogueQid\)/);
- assert.match(h,/No photo available for this item\./);
+ assert.match(h,/No suitable licensed inline photo was found\./);
  assert.match(h,/empty\.textContent='Searching…'/);
 });
 
@@ -110,7 +110,7 @@ test('upgrade catalogue separates filter and kit prices and does not assert fitm
  assert.equal(r.odUpgradeCatalogue({...d,brand:'Ramair',manufacturer:'Ramair',object:'induction kit',part_number:'JSK-314-BK'})[0].code,'JSK-314-BK');
  assert.equal(r.odUpgradeCatalogue({...d,brand:'Forge Motorsport',manufacturer:'Forge Motorsport',object:'recirculation valve',part_number:'FMDVRMR'})[0].price,null);
  assert.match(h,/odRenderUpgradeCatalogue\(data\);/);
- assert.match(h,/Previous AI resale estimate hidden/);
+ assert.match(h,/The second-hand estimate is not applicable to the declared new condition/);
 });
 
 test('multi-make fitment leads distinguish variant, generation, year and steering without claiming confirmed fit',()=>{

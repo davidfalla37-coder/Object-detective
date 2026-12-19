@@ -21,7 +21,7 @@ test('history must use its own photo or no photo, never a different investigatio
  assert.equal(f.odHistoryReference({},[other],'').file,other);
 });
 test('shared result and reference safeguards are connected to the actual UI',()=>{
- assert.match(h,/odApplyCompactResult\(data\);/);
+ assert.match(h,/odApplyCompactResult\(display\);/);
  assert.match(h,/odHistoryReference\(data,selectedFiles,/);
  assert.match(h,/odLikelyFamilyQuery\(target\)/);
  assert.match(h,/function refVariantCompatible\(/);
