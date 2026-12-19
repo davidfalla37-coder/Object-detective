@@ -63,3 +63,33 @@ test('fitment note is outside the grid and contrast follows theme, no invented n
  assert.match(html,/no verified new price available from this photo/);
  assert.match(html,/New replacement price: check the supplier/);
 });
+
+test('vehicle search preserves the public model/variant for both retailers, across makes',()=>{
+ const build=vm.runInNewContext(between('function buildVehicleSearchTerms(','function isWatchStrap(')+'\n buildVehicleSearchTerms',{usefulText:v=>typeof v==='string'?v:''});
+ const q=url=>new URL(url).searchParams.get('q');
+ const rs=build({brand:'Renault',model:'Megane',object:'Renault Mégane Renaultsport (R.S.) three-door hot hatchback'});
+ assert.match(rs.autoTraderUrl,/\/coupe\/megane\/renaultsport$/);
+ assert.match(q(rs.motorsUrl),/Renault.*Megane.*Renaultsport/i);
+ for(const [brand,model,object,variant] of [
+ ['Ford','Focus','Ford Focus ST hatchback','ST'],
+ ['Ford','Focus','Ford Focus RS hatchback','RS'],
+ ['Volkswagen','Golf','Volkswagen Golf GTI hatchback','GTI'],
+ ['Honda','Civic','Honda Civic Type R hatchback','Type R'],
+ ['BMW','3 Series','BMW 330d M Sport saloon','330d M Sport'],
+ ['Audi','A4','Audi RS4 Avant estate','RS4 Avant'],
+ ['Mercedes-Benz','C-Class','Mercedes-Benz C63 AMG saloon','C63 AMG'],
+ ['Renault','Megane','Renault Megane RS Line hatchback','RS Line'],
+ ['Renault','Megane R.S. 265','Renault Megane Renaultsport 265 coupe','265'],
+ ['Toyota','Yaris Hybrid','Toyota Yaris Hybrid hatchback','Hybrid'],
+ ['Yamaha','MT-07','Yamaha MT-07 motorcycle','MT-07'],
+ ]){
+  const result=build({brand,model,object});
+  for(const url of [result.autoTraderUrl,result.motorsUrl]){
+   const query=q(url);assert.ok(query,object);assert.ok(query.includes(variant),object);assert.ok(query.includes(brand),object);
+  }
+ }
+ const regular=build({brand:'Renault',model:'Megane',object:'Renault Megane diesel hatchback'});
+ assert.equal(regular.catalogueUrl,'');assert.match(q(regular.autoTraderUrl),/Megane diesel/);
+ const privateFields=build({brand:'Renault',model:'Megane',object:'Renault Megane hatchback KF15 UVV',vin:'VF1RFB00012345678',registration:'KF15 UVV'});
+ for(const link of [privateFields.autoTraderUrl,privateFields.motorsUrl]){assert.doesNotMatch(q(link),/KF15|UVV|VF1RFB/i);}
+});
