@@ -2,18 +2,18 @@
 set -euo pipefail
 # Regression gate for the Free investigation route.
 # Run before signing and publishing the isolated test APK.
-for file in supabase/functions/investigate-object/index.ts supabase/functions/investigate-object-preview/index.ts; do
-  grep -Fq "Exact-model uncertainty alone must not erase a defensible used-value range" "$file"
-  ! grep -Fq 'fallback.confidence = Math.min(fallback.confidence, 0.79)' "$file"
-  ! grep -Fq 'result.value_estimate = "Unknown (GBP)"' "$file"
+for file in supabase/functions/investigate-object/index.ts supabase/functions/investigate-object-preview/index.ts supabase/functions/investigate-object-free-preview/index.ts; do
+  grep -Fq 'model: "gpt-6.2-sol"' "$file"
+  grep -Fq 'store: false' "$file"
+  grep -Fq 'strictOcrIdentity(normalized, null, ocrEvidence)' "$file"
+  grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$file"
+  grep -Fq 'withPreviewCatalogue(withAutomotiveReference(result, originals), originals)' "$file"
+  grep -Fq 'engine_revision: "identity-v3"' "$file"
+  ! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$file"
 done
-echo "Free identification reliability safeguards passed."
+node --test scripts/identification-parity.test.mjs
+echo "Identification parity and evidence safeguards passed."
 
-# Only the new final decision path may return an investigation.
-preview_file="supabase/functions/investigate-object-free-preview/index.ts"
-grep -Fq 'resolveFinalIdentity(primaryResult, verification, ocrEvidence, manufacturerEvidence)' "$preview_file"
-! grep -Fq 'function guardConflictingModelClaims(' "$preview_file"
-! grep -Fq 'function applyVerifiedModelCode(' "$preview_file"
 node --test scripts/identity-engine.test.mjs
 
 # A saved correction must match the complete selected photo set, not just its first image.

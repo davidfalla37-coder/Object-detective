@@ -33,15 +33,9 @@ echo "Protected refreshed layout, history-photo restore, photo-resolution guard,
 
 
 FUNCTION="supabase/functions/investigate-object-preview/index.ts"
-HELPER="supabase/functions/investigate-object-preview/identity-conflict.ts"
-if ! grep -Fq 'applyBrandConflictFallback' "$FUNCTION" || ! grep -Fq 'result.object = retainedObject' "$HELPER"; then
-  echo "::error::Protected broad-object identity fallback is missing"
-  exit 1
-fi
-if grep -Fq 'result.object = "Wireless earbuds with charging case"' "$FUNCTION"; then
-  echo "::error::Hard-coded earbuds fallback has returned"
-  exit 1
-fi
+grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$FUNCTION"
+grep -Fq 'rawImages.length > 15' "$FUNCTION"
+! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$FUNCTION"
 LIVE_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object"
 PREVIEW_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview"
 BRANCH_NAME="${GITHUB_REF_NAME:-$(git branch --show-current)}"
@@ -57,12 +51,6 @@ else
   fi
 fi
 LIVE_FUNCTION="supabase/functions/investigate-object/index.ts"
-LIVE_HELPER="supabase/functions/investigate-object/identity-conflict.ts"
-if ! grep -Fq 'applyBrandConflictFallback' "$LIVE_FUNCTION" || ! grep -Fq 'result.object = retainedObject' "$LIVE_HELPER"; then
-  echo "::error::Live broad-object identity safeguard is missing"
-  exit 1
-fi
-if grep -Fq 'result.object = "Wireless earbuds with charging case"' "$LIVE_FUNCTION"; then
-  echo "::error::Hard-coded earbuds fallback has returned to the live service"
-  exit 1
-fi
+grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$LIVE_FUNCTION"
+grep -Fq 'rawImages.length > 5' "$LIVE_FUNCTION"
+! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$LIVE_FUNCTION"

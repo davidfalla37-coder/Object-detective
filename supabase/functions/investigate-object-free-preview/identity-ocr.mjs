@@ -331,9 +331,9 @@ export function finalizeIdentityPresentation(result, primary, verification) {
 
 // Preserve OCR letters, numbers and line boundaries. Strip only actual control
 // characters, not the literal letters/digits in escaped Unicode notation.
-export function formatExtractedEvidence(value) {
+export function formatExtractedEvidence(value,limit=10) {
   if (!Array.isArray(value)) return "";
-  const evidence = value.slice(0, 10).flatMap((entry, index) => {
+  const evidence = value.slice(0, limit).flatMap((entry, index) => {
     if (!entry || typeof entry !== "object" || typeof entry.text !== "string") return [];
     const text = entry.text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(0, 1500);
     if (!text) return [];

@@ -1,5 +1,7 @@
-import { withAutomotiveReference } from "../_shared/automotive-reference.mjs";
+import { originalPhotoEvidence } from "./original-photo-evidence.mjs";
 import { withPreviewCatalogue } from "../_shared/product-catalogue.mjs";
+import { withAutomotiveReference } from "../_shared/automotive-reference.mjs";
+import { guardDirectResult } from "./direct-output-guard.mjs";
 import { hasConflictingModelIdentifiers, manufacturersConflict } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
 import { resolveFinalIdentity, strictOcrIdentity } from "./identity-engine.mjs";
@@ -487,7 +489,7 @@ async function verifyIdentification(
                 "MANUFACTURER EVIDENCE: Prioritize readable manufacturer names and brand-specific buttons printed on the photographed item. On a TV remote, a dedicated manufacturer-branded button such as TCL Channel is strong evidence that the remote is for that manufacturer; include that brand in brand and object unless a clearer contradictory mark is visible.",
                 "Distinguish manufacturer marks from third-party streaming-service shortcuts: Netflix, Prime Video, YouTube and Disney+ buttons do not identify the remote manufacturer. Do not infer an exact TV model or guaranteed compatibility from a remote alone.",
                 "Before returning, check that object, brand, model, condition, condition_evidence, evidence, case-file summary, value reasoning and compatibility do not contradict one another or name a different manufacturer without clear evidence. Never describe an item as Samsung when a readable TCL manufacturer-specific mark is the strongest brand evidence.",
-                "Return concise condition and condition_evidence fields from an independent visual assessment. Do not infer prior use from missing packaging, surface texture, manufacturing marks or reflections. If wear is not clearly visible, do not invent scuffs or dirt; use cannot_tell when new versus used cannot be distinguished. Use the allowed condition_grade values; when material is unclear, say 'strap' without a material label.",
+                "Return concise condition and condition_evidence fields from an independent visual assessment. Use the allowed condition_grade values; when material is unclear, say 'strap' without a material label.",
                 "Return confidence for the verified identity and a separate exact_match_confidence.",
                 "General confidence measures whether the broad object type and supported manufacturer are correct; do not lower it solely because the exact model number is unknown. Keep exact_match_confidence separate and lower it when model-level evidence is missing. A clear manufacturer-specific mark such as a TCL Channel key should increase confidence in a TCL TV remote, while leaving exact model certainty unresolved.",
                 "Return the best-supported object, brand, model, model number and variant from the visible evidence; use Unknown whenever a detail is unsupported.",
@@ -725,11 +727,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   try {
     const photoCount = images.length;
-    const ocrEvidence = formatExtractedEvidence(body.extractedEvidence);
-    // Pass full views and enlarged crops to the independent visual check.
-    const verificationPromise = verifyIdentification(analysisImages, photoCount, ocrEvidence);
-    // Without OCR, strictOcrIdentity cannot succeed: start the required mark review concurrently.
-    const earlyMarkReview = ocrEvidence ? null : inspectManufacturerMark(analysisImages, ocrEvidence);
+    const originals = originalPhotoEvidence(body.extractedEvidence, body.photoCount, images.length);
+    const grouped = typeof body.photoCount === "number" && body.photoCount > 5;
+    const ocrEvidence = formatExtractedEvidence(grouped ? originals.map((entry: {text:string,photoIndex:number})=>({...entry,text:entry.text.slice(0,500)})) : originals, grouped ? 15 : 10);
+    const startedAt = performance.now();
     const openAIResponse = await fetch("https://api.openai.com/v1/responses", {
       signal: AbortSignal.timeout(25000),
       method: "POST",
@@ -738,7 +739,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: PRIMARY_MODEL,
+        model: "gpt-6.2-sol",
+        reasoning: { effort: "low" },
           store: false,
         input: [{
           role: "user",
@@ -759,10 +761,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "For example, if a vape tank is attached to a mod, describe the photographed object as the complete vape device with the identified tank; do not infer the mod's model from the tank's label.",
                 "General confidence is for identifying the complete photographed item. If only a component is identified or the host device remains unknown, lower confidence and explain the uncertainty. Confidence does not validate the value estimate, condition, completeness, or marketplace results.",
                 "Do not use exact-model uncertainty to depress general object confidence. A clear manufacturer-specific mark supports the broad object and brand even when the exact model is unknown; reserve exact_match_confidence for model-level certainty.",
-                "BRAND AND MODEL EVIDENCE FOR EVERY CATEGORY: Inspect all supplied angles, opened cases, undersides, labels, packaging that clearly belongs to the photographed item, embossed words and logos. Readable maker text on matching packaging supports the brand and broad product type even if the device mark is faint. A readable brand alone is not an exact model match: leave model and model_number Unknown, keep exact_match_status not_confirmed, and explain which identifier is missing. If neither the item nor matching packaging has readable brand text, do not guess; request a close-up. A box reading 'Samsung Wireless Earbuds' supports Samsung wireless earbuds with charging case, but not a specific Galaxy Buds model without model evidence.",
+                "BRAND AND MODEL EVIDENCE FOR EVERY CATEGORY: Inspect all supplied angles, opened cases, undersides, labels, packaging that clearly belongs to the photographed item, embossed words and logos. Readable maker text on matching packaging supports the brand and broad product type even if the device mark is faint. A readable brand alone is not an exact model match. If distinctive visual features independently support a specific marketed model, report it as likely, explain the distinguishing features, and leave unreadable model numbers Unknown; otherwise keep the model Unknown. If neither the item nor matching packaging has readable brand text, do not guess; request a close-up. A box reading 'Samsung Wireless Earbuds' supports Samsung wireless earbuds with charging case, but not a specific Galaxy Buds model without model evidence.",
                 "Use visible evidence only; do not invent details.",
                 "Keep object to the make, readable product model and specific item type. Purpose: one short practical sentence, not a generic mechanical explanation. Condition: one concise sentence about visible wear and untested functionality; put supporting evidence separately. Quote the main-item model/reference and type or revision separately from battery, charger, serial, and component markings. Do not request another label photo when the same clearly readable identifier is already supported.",
-                "Read visible logos and embossed words in every orientation, including upside down or rotated; do not replace an uncertain wordmark with a visually similar brand. Never identify a manufacturer from a faint/ambiguous logo or from design resemblance alone. Clearly readable text on packaging that visibly belongs to the photographed item can establish its maker, even if the item logo is faint; do not use the box to infer an exact model unless a model identifier is readable. If neither the item nor matching packaging provides readable brand evidence, set brand to Unknown.",
+                "Read visible logos and embossed words in every orientation, including upside down or rotated; do not replace an uncertain wordmark with a visually similar brand. Never identify a manufacturer from a faint/ambiguous logo or from design resemblance alone. Clearly readable text on packaging that visibly belongs to the photographed item can establish its maker, even if the item logo is faint; do not use the box to infer an exact model unless a model identifier is readable. If neither the item nor matching packaging provides readable brand evidence, only suggest a brand when distinctive visual evidence strongly supports it; explicitly label it as likely, otherwise use Unknown.",
                 "Distinguish electrical socket contact patterns from vents, refill wells, bottle ports, or other openings. A wall-plug fragrance warmer with refill wells is an air-freshener device, not a multi-socket power adapter; multiple refill openings are not electrical outlets. A clearly embossed Febreze logo must not be misread as Forza.",
                 "Estimate the current UK SECOND-HAND resale value for the photographed item AS SHOWN, not the new retail or replacement price. Start from a realistic used-market level for the identified model, then adjust downward for visible wear, damage, missing parts, missing accessories or packaging, age, uncertainty, and unverified working condition. Never assume an item is fully tested or working unless the photographs provide evidence. A Fair-condition or visibly heavily worn item should receive a materially lower range than a clean tested used example; Poor, damaged or incomplete items should be lower again. For a mixed-brand or incomplete bundle, value the photographed bundle as one used private-sale item; do not add the new replacement prices of its components. Do not award a branded-component premium when the exact model is unconfirmed. If there is heavy visible wear or working status is unverified, use the lower end of a realistic used range and describe functionality as untested. Never use a new-retail price range as the second-hand estimate. The value_estimate field must always use British pounds sterling (GBP) with the £ symbol and should be a cautious realistic range. You do not have a live marketplace feed or completed-sale records in this request, so never claim the estimate was checked against sold listings. If the exact model is uncertain but the broad item type and visible condition are clear, give a cautious approximate UK private-sale range; return “Unknown (GBP)” only when the item type itself is too unclear or a range would be speculative.",
                 "For compatibility, describe relevant standards, sizes, connectors, systems, or say that compatibility cannot be determined from the image.",
@@ -779,7 +781,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "SMART PHOTO DETECTIVE: choose the single most useful additional photograph that would most improve certainty. Be concrete, for example: 'Photograph the label on the underside so the model number is readable' or 'Take a straight-on close-up of the hallmark'. Put that instruction in next_photo. If the exact model is already confirmed by clear visible identifiers, return 'No additional photo needed.'.",
                 "CONDITION DETECTIVE: assess only condition that is visibly supported. In condition, give a concise grade-style description such as Excellent, Good, Fair, Poor, or Unknown followed by a short explanation. In condition_evidence, state the visible wear, scratches, cracks, corrosion, missing pieces, modifications, staining, dents, packaging condition or other relevant clues. Cross-check material claims against the identified object and other condition text; if a strap's material is uncertain or contradictory, say 'strap' without naming a material. Never invent hidden faults or internal condition. A photograph cannot prove that electronics, mechanisms, batteries, motors or other functions work. Never write 'appears functional', 'looks functional' or similar based only on appearance; say 'appears physically intact; functionality not verified' when appropriate.",
                 "Before returning, cross-check material descriptions for the same component across object, condition and condition_evidence. If a strap material is uncertain or conflicts across fields, call it a strap without naming a material.",
-                "CONDITION LABEL: set condition_grade to exactly one of new_sealed, like_new, used, worn_damaged, or cannot_tell. Use new_sealed only when the item is visibly unused and original seals or packaging are clearly intact. Use like_new for visibly unused or nearly pristine items without proof of factory sealing. Use used only for clear, specific visible evidence of prior use, not because an item is unboxed or has a textured surface. Never treat black porous foam, moulding marks, manufacturing seams or lighting reflections as soiling or scuffs without clear evidence. If new versus used cannot be distinguished, use cannot_tell and state that use history is not visible. Use worn_damaged for substantial wear, damage, or visible missing parts. Use cannot_tell when the photographs do not support a condition judgment. Do not infer working order from condition.",
+                "CONDITION LABEL: set condition_grade to exactly one of new_sealed, like_new, used, worn_damaged, or cannot_tell. Use new_sealed only when the item is visibly unused and original seals or packaging are clearly intact. Use like_new for visibly unused or nearly pristine items without proof of factory sealing. Use used for ordinary visible signs of use. Use worn_damaged for substantial wear, damage, or visible missing parts. Use cannot_tell when the photographs do not support a condition judgment. Do not infer working order from condition.",
                 "MINI DETECTIVE CASE FILE: in case_file_summary, give a compact evidence-led summary of what the object appears to be, the strongest identifying clues, any supported era/variant detail, what is still uncertain, and the main visible factors affecting value. Keep it concise enough to read comfortably in the current app result screen.",
                 "Do not claim an item is authentic, genuine, counterfeit, rare, safe, compatible, or valuable unless the photograph provides enough evidence. When authentication or provenance cannot be established from images, say so plainly.",
                 "AGE / ERA: in age_era_estimate, give the narrowest cautious production era supported by visible styling, labels, markings, materials or known model details. If the image does not support an estimate, return Unknown.",
@@ -789,9 +791,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "COMPLETENESS CHECK: in completeness_check, state whether visible parts, attachments, accessories, packaging or components appear complete, incomplete or cannot be determined from the supplied views.",
                 "CONFIDENCE BOOSTER: in confidence_booster, state the one action most likely to improve confidence. If confidence is already high and the exact model is directly confirmed, say No further check needed.",
                 "Automatically set is_vehicle_part true only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
-                "For a vehicle part, identify the component type first; distinguish service part number, casting number, serial number and approval markings. Never invent a number or vehicle fitment. Use readable markings and actual visible features; leave unsupported fields unknown.",
+                "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
+                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial, battery and charger identifiers; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+                "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
               ].join(" "),
             },
             ...(ocrEvidence ? [{
@@ -890,7 +894,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
             },
           },
         },
-        max_output_tokens: 2400,
+        max_output_tokens: 4000,
       }),
     });
 
@@ -901,7 +905,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     const responseBody = await openAIResponse.json() as any;
-    const outputText = responseBody.output_text ?? responseBody.output?.[0]?.content?.[0]?.text;
+    const outputText = responseBody.output_text ?? responseBody.output?.flatMap((item: any) => item.content ?? []).filter((part: any) => part.type === 'output_text').map((part: any) => part.text).join('');
     responseBody.output_text = outputText;
     if (typeof responseBody.output_text !== "string" || responseBody.output_text.length === 0) {
       console.error("OpenAI response did not contain output_text");
@@ -916,25 +920,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return errorResponse("The object analysis service returned an invalid response.", 502, "invalid_upstream_response");
     }
 
-    const primaryResult = normalizeResult(parsed);
-    const verification = await verificationPromise;
-    const readable = strictOcrIdentity(primaryResult, verification, ocrEvidence);
-    const manufacturerEvidence = readable ? null : await (earlyMarkReview ?? inspectManufacturerMark(analysisImages, ocrEvidence));
-    const decision = resolveFinalIdentity(primaryResult, verification, ocrEvidence, manufacturerEvidence);
-    const result = decision.result;
-    reconcileStrapMaterial(result, primaryResult.object);
-    const brandConflict = Boolean(verification && knownText(primaryResult.brand) && knownText(verification.brand) && manufacturersConflict(primaryResult.brand, verification.brand));
-    const mismatchedModel = Boolean(verification && hasConflictingModelIdentifiers(
-      [primaryResult.model, primaryResult.model_number].filter(knownText).join(" "),
-      [verification.model, verification.model_number].filter(knownText).join(" "),
-    ));
-    const price = verification && !mismatchedModel && (decision.modelPriceSupported || (primaryResult.exact_match_status === "not_confirmed" && verification.exact_match_status === "not_confirmed"))
-      ? reconcileSecondhandValue(primaryResult, {...verification, verdict: decision.verdict}, brandConflict)
-      : {estimate:"Unknown (GBP)",reasoning:"A reliable price for the final identification is not established. Check comparable UK completed sales."};
-    result.value_estimate = price.estimate;
-    result.value_reasoning = price.reasoning;
-    // Identity is decided once. No legacy overrides run after this point.
-    return jsonResponse(await withPreviewCatalogue(withAutomotiveReference(result, body.extractedEvidence), body.extractedEvidence));
+    const normalized = normalizeResult(parsed);
+    const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
+    const result = guardDirectResult(normalized, confirmedOcr);
+    console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
+    return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
+
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
