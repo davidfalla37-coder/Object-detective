@@ -20,7 +20,7 @@ jobs:
       - name: Verify identification reliability safeguards
         run: bash scripts/verify-identification-reliability.sh
       - name: Verify shared reference family safeguards
-        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs scripts/product-catalogue.test.mjs scripts/supplier-result-regression.test.mjs
+        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs scripts/product-catalogue.test.mjs scripts/supplier-result-regression.test.mjs scripts/offline-reference-regression.test.mjs
       - name: Verify Free UI and voluntary plan choice
         run: node --test scripts/android-ui-regression.test.mjs
       - name: Verify additional barcode source evidence
@@ -97,7 +97,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .od-reference-cache
-          key: od-reference-originals-39db9596-3b8ff7ae-v1
+          key: od-reference-originals-multi-family-v2
       - name: Package verified offline reference photographs
         run: python3 scripts/package-reviewed-reference-photos.py
       - name: Build isolated preview APK
@@ -140,7 +140,7 @@ jobs:
           with zipfile.ZipFile("app/build/outputs/apk/release/object-detective-preview.apk") as apk:
               html = apk.read("assets/index-2.html").decode("utf-8")
           photos, _ = json.JSONDecoder().raw_decode(html.split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
-          for key, digest in [("starterBattery","39db9596e663d758cac962398d4de7068059a5ff"),("renaultBattery","3b8ff7aed97610ff6449ebfdf24b4179e888ffbb")]:
+          for key, digest in [("starterBattery","39db9596e663d758cac962398d4de7068059a5ff"),("renaultBattery","3b8ff7aed97610ff6449ebfdf24b4179e888ffbb"),("meganeFront","30a0b469bf961c4e3d1ec971ed8ccf2a63bbb859"),("meganeRear","4c4c584f5715602b3691a8a249c497f2e494616e"),("dualSense","86754d1bb768315b9fb7cefdabfea2e90e38c002"),("gShockGA2000","23f8cfab7b77ffb3a2cb8e26f207b7f18818895d")]:
               assert hashlib.sha1(base64.b64decode(photos[key].split(",",1)[1])).hexdigest() == digest
               print(key + ": verified in signed APK")
           PY
@@ -176,7 +176,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .od-reference-cache
-          key: od-reference-originals-39db9596-3b8ff7ae-v1
+          key: od-reference-originals-multi-family-v2
       - name: Package verified reference photographs
         run: python3 scripts/package-reviewed-reference-photos.py
       - name: Configure production package source
@@ -196,8 +196,8 @@ jobs:
           p.write_text(html)
           PY
           grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
-          grep -Fq 'versionCode 61' app/build.gradle
-          grep -Fq 'versionName "1.30.15"' app/build.gradle
+          grep -Fq 'versionCode 62' app/build.gradle
+          grep -Fq 'versionName "1.30.16"' app/build.gradle
       - name: Restore upload signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -233,13 +233,13 @@ jobs:
           for marker in ['id="od-bottom-nav"','restoreHistoryPhotos(item.id)','async function saveInvestigation(data)','const mainPhoto=selectedFiles[0];']:
               assert marker in html, marker
           photos,_=json.JSONDecoder().raw_decode(html.split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
-          for key,digest in [("starterBattery","39db9596e663d758cac962398d4de7068059a5ff"),("renaultBattery","3b8ff7aed97610ff6449ebfdf24b4179e888ffbb")]:
+          for key,digest in [("starterBattery","39db9596e663d758cac962398d4de7068059a5ff"),("renaultBattery","3b8ff7aed97610ff6449ebfdf24b4179e888ffbb"),("meganeFront","30a0b469bf961c4e3d1ec971ed8ccf2a63bbb859"),("meganeRear","4c4c584f5715602b3691a8a249c497f2e494616e"),("dualSense","86754d1bb768315b9fb7cefdabfea2e90e38c002"),("gShockGA2000","23f8cfab7b77ffb3a2cb8e26f207b7f18818895d")]:
               assert hashlib.sha1(base64.b64decode(photos[key].split(",",1)[1])).hexdigest()==digest
           PY
       - name: Upload signed Google Play release candidate
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-1.30.15-Play-Update
+          name: Object-Detective-1.30.16-Play-Update
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14

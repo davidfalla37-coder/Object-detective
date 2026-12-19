@@ -70,8 +70,8 @@ test('16 Dec TCL RC833A device report: tentative code stays in exact photo searc
  assert.equal(r.refManufacturerPage(d)?.url,'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television');
  assert.notEqual(r.refManufacturerPage({...d,model:'RC833A FMB5'})?.url,'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television');
  assert.equal(d.exact_match_status,'likely');
- assert.match(h,/const publicQuery=refExactQuery\(target\)/);
- assert.match(h,/encodeURIComponent\(refExactQuery\(data\)/);
+ assert.match(h,/const publicQuery=vehicle\?\.query\|\|refExactQuery\(target\)/);
+ assert.match(h,/encodeURIComponent\(refVehicleFamily\(data\)\?\.query\|\|refExactQuery\(data\)/);
 });
 
 test('catalogue image candidates use only grounded Wikidata entity IDs and non-deprecated raster files',()=>{

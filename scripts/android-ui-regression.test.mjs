@@ -144,7 +144,7 @@ test('reference photo retry, failed thumbnail and rejection recover without modi
  const data=Object.freeze({brand:'Example',object:'Example car battery'});
  const ctx={document,visualReferenceRequestId:0,investigationGeneration:0,manualComparisonUrl:'',visualUserPhotoUrl:'',selectedFiles:[],preview:{hasAttribute:()=>false},result:{querySelector:()=>null},
  URL,refMediaUrl:s=>typeof s==='string'&&s.startsWith('https://upload.wikimedia.org/')?s:'',
- refManufacturerPage:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',odHistoryReference:()=>({}),refPublicHttps:()=>false,
+ refManufacturerPage:()=>null,refVehicleFamily:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',odHistoryReference:()=>({}),refPublicHttps:()=>false,
  searchReferenceCatalogue:async()=>{lookups++;return {imageUrl:thumb,originalUrl:original,title:'First photo',alternatives:[{imageUrl:other,title:'Alternative'}]};},
  setTimeout:f=>{const id=++tick;timers.set(id,f);return id;},clearTimeout:id=>timers.delete(id)};
  const api=vm.runInNewContext(between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
