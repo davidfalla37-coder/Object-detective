@@ -289,6 +289,14 @@ main{
     #accuracy-feedback .feedback-actions button{font-size:14px;min-height:44px;padding:10px 8px;box-shadow:none}
     #accuracy-feedback .feedback-status:empty{display:none}
 .od-compact-detail{font-size:12px;font-weight:400;color:var(--muted);margin:5px 0}.od-compact-detail[hidden]{display:none!important}.od-compact-detail p{margin:4px 0;overflow-wrap:anywhere}
+
+    .brand-name{color:var(--text)!important}.brand-name strong{color:var(--accent)!important}.brand-name span{color:var(--muted)!important}
+    .od-condition-input{padding:10px;margin:10px 0;border:1px solid var(--line);border-radius:10px;background:var(--field,var(--panel));color:var(--text)}
+    .od-condition-input label{display:block;font-weight:700;font-size:13px;margin-bottom:6px;color:var(--text)}
+    .od-condition-input select{width:100%;max-width:100%;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:8px}
+    .od-condition-input .explain{margin:6px 0 0;font-size:12px;line-height:1.4}
+    #od-reference-empty a{color:var(--accent);font-weight:700;text-decoration:underline;overflow-wrap:anywhere}
+ 
 </style>
 
 <style id="feedback-flat-fix">#result #accuracy-feedback{background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:16px 0!important;color:var(--text)!important;}</style>
@@ -454,6 +462,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
       <button class="primary camera-action" id="take-photo" type="button">📷 Take first photo</button>
       <button class="secondary" id="choose-gallery" type="button">🖼 Choose from gallery</button>
     </div>
+    <div class="od-condition-input"><label for="od-capture-condition">Known item condition (optional)</label><select id="od-capture-condition"><option value="">Assess photos (use unknown)</option><option value="new">Brand new / unused</option><option value="used">Used</option><option value="damaged">Damaged / incomplete</option><option value="unknown">Not sure</option></select></div>
     <button class="primary" id="identify" type="button" disabled style="width:100%;margin-top:10px">Identify object</button>
     <button class="secondary hidden" id="clear" style="width:100%;margin-top:10px">Start again</button>
     <div id="status" class="hidden">Examining the photograph…</div>
@@ -606,7 +615,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
     <label class="draft-label" for="sell-condition">Condition (check and edit before listing)</label>
     <select id="sell-condition">
       <option value="Unknown — please assess">Unknown — please assess</option>
-      <option value="New and sealed">New and sealed</option>
+      <option value="New / unused (owner reported)">New / unused (owner reported)</option><option value="Used — condition not verified">Used — condition not verified</option><option value="New and sealed">New and sealed</option>
       <option value="Like new">Like new</option>
       <option value="Used — good condition">Used — good condition</option>
       <option value="Used — fair condition">Used — fair condition</option>
@@ -624,7 +633,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
     <div class="sell-recommendation" id="sell-recommendation" role="status">A marketplace suggestion will appear here.</div>
     <div class="market-links" id="market-links">
       <a hidden style="display:none" id="sell-autotrader" href="https://www.autotrader.co.uk/cars/sell-my-car/" target="_blank" rel="noopener">Sell on Auto Trader</a>
-      <a hidden style="display:none" id="sell-cazoo" href="https://www.cazoo.co.uk/sell-my-car/" target="_blank" rel="noopener">Sell via Cazoo</a>
+      <a hidden style="display:none" id="sell-cazoo" href="https://www.cazoo.co.uk/sell-my-car/" target="_blank" rel="noopener">Sell on Cazoo</a>
       <a id="sell-ebay" href="https://www.ebay.co.uk/sl/sell" target="_blank" rel="noopener">Sell on eBay</a>
       <a id="sell-facebook" href="https://www.facebook.com/marketplace/" target="_blank" rel="noopener">Sell on Facebook Marketplace</a>
       <a id="sell-gumtree" href="https://www.gumtree.com/" target="_blank" rel="noopener">Sell on Gumtree</a>
@@ -845,6 +854,7 @@ clear.onclick=()=>{
   cancelInvestigation();
   currentFeedbackData=null;
   selectedFiles=[];
+  document.getElementById('od-capture-condition').value='';
   photoChecks=[];
   cameraFile.value='';
   galleryFile.value='';
@@ -879,7 +889,7 @@ function updatePhotoGuide(){
     image.className='thumb';image.alt=`Photograph ${index+1}`;image.src=URL.createObjectURL(item);thumbUrls.push(image.src);
     image.tabIndex=0;image.setAttribute('role','button');image.setAttribute('aria-label',`Show photograph ${index+1} in full`);image.onclick=()=>showMainPhoto(item);image.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();image.click()}};
     const remove=document.createElement('button');remove.className='thumb-remove';remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',`Remove photograph ${index+1}`);
-    remove.onclick=()=>{cancelInvestigation();statusBox.classList.add("hidden");selectedFiles.splice(index,1);photoChecks.splice(index,1);if(selectedFiles.length){showMainPhoto(selectedFiles[0])}else{clearMainPhoto()}result.classList.add('hidden');updatePhotoGuide()};
+    remove.onclick=()=>{cancelInvestigation();statusBox.classList.add("hidden");selectedFiles.splice(index,1);photoChecks.splice(index,1);if(selectedFiles.length){showMainPhoto(selectedFiles[0])}else{clearMainPhoto();document.getElementById('od-capture-condition').value='';}result.classList.add('hidden');updatePhotoGuide()};
     wrap.append(image,remove);thumbs.appendChild(wrap);
   });
   const warnings=photoChecks.map((check,index)=>check.level==='warn'?`Photo ${index+1}: ${check.message}`:'').filter(Boolean);
@@ -891,6 +901,7 @@ function updatePhotoGuide(){
 }
 
 identify.onclick=async()=>{
+  const declaredCondition=odOwnerCondition(document.getElementById('od-capture-condition').value);
   if(!selectedFiles.length||activeInvestigation)return;
   document.getElementById('od-investigation-timing')?.remove();
   const generation=++investigationGeneration, files=selectedFiles.slice(), controller=new AbortController();activeInvestigation=controller;
@@ -907,7 +918,7 @@ identify.onclick=async()=>{
     if(generation!==investigationGeneration)return;
     const savedResults=readConfirmedResults();
     if(photoKey&&savedResults[photoKey]?.photo_set_key===photoKey&&savedResults[photoKey]?.engine_revision==="identity-v3"){
-      const locked={...savedResults[photoKey],photo_set_key:photoKey,user_confirmed_result:true};
+      const locked={...savedResults[photoKey],photo_set_key:photoKey,user_confirmed_result:true,owner_condition:declaredCondition};
       render(locked,false);
       document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
       return;
@@ -927,6 +938,7 @@ identify.onclick=async()=>{
     const corrections=readPhotoCorrections();
     const savedCorrection=photoKey?corrections[photoKey]:null;
     const resultData=savedCorrection?applyCorrection(data,savedCorrection):data;
+    resultData.owner_condition=declaredCondition;
     if(photoKey)resultData.photo_set_key=photoKey;
     render(resultData);
     markStage('render_ms');
@@ -1186,6 +1198,7 @@ function refManufacturerPage(data){
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title))return null;
+  if(odUpgradeType(data.object)==='filter'&&/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning kit|induction kit|intake kit|filter kit)\b/i.test(title))return null;
   const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
   const text=title+' '+desc,words=refWords(text+' '+categories);
   const exact=ids.some(id=>refHasId(title,id)),descriptionMatch=ids.some(id=>refHasId(desc,id));
@@ -1381,6 +1394,9 @@ function refDesignSpec(data){
   const remote=refRemoteSpec(data);if(remote)return remote;
   const raw=refPrimaryObject(data);
   const brand=refWords(data.brand);
+  if(brand.length&&odUpgradeType(data.object)==='filter'&&/\bfoam\b/i.test(raw)){
+    return {query:[data.brand,'foam air filter'].join(' '),type:/\b(?:air|intake|induction)\b/i,required:/\bfilter\b/i,foamIntake:true,object:()=> 'foam air filter'};
+  }
   if(/\btoothbrush\b/i.test(raw)&&/\b(?:electric|rechargeable|oscillating|powered)\b/i.test(raw)&&brand.length){
     return {query:[data.brand,'electric toothbrush'].join(' '),type:/\btoothbrush(?:es)?\b/i,required:/\b(?:electric|rechargeable|powered|oscillating|pro\s*[123]|vitality|sonic)\b/i,object:()=> 'toothbrush'};
   }
@@ -1399,7 +1415,8 @@ function refDesignCandidate(data,page){
   if(refVehicleFamily(data))return null;
   const spec=refDesignSpec(data),title=String(page?.title||'').replace(/^File:/i,'');
   if(!spec||!refVariantCompatible(data,title))return null;
-  if(/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|retail box|product box|empty box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
+  if(spec.foamIntake&&(!/\bfoam\b/i.test(title)||/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning|kit|motorcycle helmet|diagram|logo|manual|poster|screenshot|packaging|box|toy|replica)\b/i.test(title)))return null;
+  if(!spec.foamIntake&&/\b(?:replacement|accessory|accessories|compatible|spare|brush head|cartridge|charger|charging dock|case|strap|packaging|retail box|product box|empty box|manual|diagram|logo|poster|screenshot|toy|replica|parts?)\b/i.test(title))return null;
   if(/\bbox\b/i.test(title)&&!/\bbox\b/i.test(refPrimaryObject(data)))return null;
   const words=refWords(title),brand=refWords(data.brand);
   if(brand.length&&!brand.every(w=>words.includes(w)))return null;
@@ -1516,7 +1533,7 @@ function odRenderUpgradeCatalogue(data){
  if(!panel){panel=document.createElement('details');panel.id='od-upgrade-prices';panel.className='card';}
  anchor.after(panel);panel.replaceChildren();
  const rows=odUpgradeCatalogue(data),summary=document.createElement('summary');
- summary.textContent=rows.length?'New prices and condition':'Confirm item condition';panel.append(summary);panel.open=rows.length>0;
+ summary.textContent='Manufacturer prices and fitment';panel.append(summary);panel.open=rows.length>0;panel.hidden=!rows.length&&!odIsVehiclePart(data);
  for(const row of rows){
    const p=document.createElement('p'),a=document.createElement('a');
    a.href=row.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.brand+' '+row.code+' — '+row.name;
@@ -1525,18 +1542,6 @@ function odRenderUpgradeCatalogue(data){
    panel.append(p);
  }
  if(rows.length){const note=document.createElement('p');note.className='explain';note.textContent='Manufacturer listing snapshots reviewed 16 Dec 2026; prices may have changed. Kit prices are not component resale values. Confirm fitment, scope and current price on the linked page. No manufacturer photos copied.';panel.append(note);}
- const label=document.createElement('label'),select=document.createElement('select'),note=document.createElement('p');
- label.textContent='Your known condition (optional)';label.htmlFor='od-owner-condition';select.id='od-owner-condition';
- for(const [v,s] of [['','Use photo assessment'],['new','Brand new / unused'],['used','Used'],['damaged','Damaged / incomplete'],['unknown','Not sure']]){const o=document.createElement('option');o.value=v;o.textContent=s;select.append(o);}
- note.className='explain';note.textContent='Your declaration applies to this result only. It is not an independently verified condition.';
- select.onchange=()=>{
-   const value=document.getElementById('value_estimate'),detail=document.getElementById('od-full-value_estimate');
-   if(!select.value){odApplyCompactResult(data);note.textContent='Your declaration applies to this result only. It is not an independently verified condition.';return;}
-   if(value)value.textContent='Not revalued';
-   if(detail)detail.hidden=true;
-   note.textContent='Owner reports: '+select.options[select.selectedIndex].text+'. Previous AI resale estimate hidden; a fresh valuation for this condition has not been verified.';
- };
- panel.append(label,select,note);
  odRenderFitment(panel,data,rows);
 }
 
@@ -1662,7 +1667,7 @@ async function loadVisualReference(data,targetContainer){
   const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
   const official=refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
-  if(!query){empty.textContent='No photo available';note.textContent='No photo available for this item.';return;}
+  if(!query){odReferenceUnavailable(empty,note,official,search);return;}
   search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refVehicleFamily(data)?.query||refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';
   try{
@@ -1673,7 +1678,7 @@ async function loadVisualReference(data,targetContainer){
     const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
     const remoteImage=!!refMediaUrl(payload.imageUrl);
     if(!embeddedImage&&!remoteImage){
-      empty.textContent='No photo available';note.textContent='No photo available for this item.';
+      odReferenceUnavailable(empty,note,official,search);
       return;
     }
     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
@@ -1713,12 +1718,11 @@ async function loadVisualReference(data,targetContainer){
       }
       if(nextCandidate())return;
       referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
-      referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');empty.textContent='Photo temporarily unavailable';
-      note.textContent='The reference photograph could not be displayed. Your own photograph remains available for comparison.';
+      referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');odReferenceUnavailable(empty,note,official,search,true);
     };
     startImage(embeddedImage?payload.imageDataUrl:payload.imageUrl);
   }catch(error){
-    if(requestId===visualReferenceRequestId&&generation===investigationGeneration){empty.textContent='Photo temporarily unavailable';note.textContent='Reference photographs are temporarily unavailable. Your own photograph is shown; your identification result has not been affected.';}
+    if(requestId===visualReferenceRequestId&&generation===investigationGeneration){odReferenceUnavailable(empty,note,official,search,true);}
   }
 }
 let manualComparisonUrl='';
@@ -1781,6 +1785,76 @@ function odCompactValue(value){
   const m=text.match(/^(£\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:–|—|-|to)\s*£?\s*[\d,]+(?:\.\d{1,2})?)?)\s*(?:\(GBP\)|GBP)?(?:\s*[,;].*|\s+approx(?:imate(?:ly)?)?.*|\s*)$/i);
   return {text:m?m[1]:text,full:text};
 }
+// A photograph cannot establish prior use, especially on clean/new unboxed items.
+// Keep owner declarations separate from the AI's raw evidence and valuation.
+function odOwnerCondition(value){return ['new','used','damaged','unknown'].includes(value)?value:'';}
+function odConditionView(data){
+ const owner=odOwnerCondition(data.owner_condition),grade=data.condition_grade;
+ const aiText=String(data.condition_evidence||data.condition||'').trim();
+ let label='Condition unconfirmed',badge='cannot-tell',condition='Use history cannot be verified from photographs.',value=String(data.value_estimate||'Unknown'),valueLabel='Estimated value if used',basis='Indicative AI second-hand estimate; actual condition and sale prices are not verified.',sell='Unknown — please assess',allowAsk=false;
+ if(grade==='new_sealed'){label='Appears sealed';badge='new-sealed';condition='Packaging appears sealed; contents and use history are not verified.';}
+ else if(grade==='like_new'){label='Looks like new';badge='like-new';condition='Looks clean or like new; prior use cannot be verified.';}
+ else if(grade==='worn_damaged'){label='Possible wear / damage';badge='worn-damaged';condition='AI reports possible visible wear or damage; inspect and confirm.';}
+ else if(grade==='used'){
+   // Never treat an absence of packaging, handling or a dark surface as proof of use.
+   const clauses=aiText.toLowerCase().split(/[.;,]+/);
+   const wear=clauses.some(t=>/\b(?:scratches?|scuffs?|corrosion|rust|staining|road grime|abrasion|worn|wear marks|dents?)\b/.test(t)&&! /\b(?:no|not|without|little|minimal|possible|unclear|unconfirmed|cannot|may|whether)\b/.test(t));
+   if(wear){label='Visible signs of wear';badge='used';condition='AI reports visible wear; actual use and functionality require confirmation.';}
+ }
+ if(owner==='new'){
+   label='New / unused';badge='new-sealed';condition='Owner reports brand new / unused. Not independently verified.';sell='New / unused (owner reported)';
+   // Only a reviewed source for the identified product type can support a retail lead.
+   // Do not substitute a kit price for the price of a single component.
+   const rows=odUpgradeCatalogue(data).filter(r=>Number.isFinite(r.price)&&r.price>0&&r.type===odUpgradeType(data.object)&&((r.scope==='replacement component'&&r.type==='filter')||r.basis.startsWith('Model-code lead')));
+   const row=rows.length===1?rows[0]:null;
+   valueLabel=row?'Manufacturer new price':'New retail price';
+   value=row?(row.from?'From ':'')+'£'+row.price.toFixed(2):'Not verified';
+   basis=row?'Manufacturer listing for '+row.name+'. '+row.basis+'. Check exact variant, current price and fitment; not a resale value.':'No verified new retail price for this exact item. The second-hand estimate is not applicable to the declared new condition.';
+ }else if(owner==='used'){
+   label='Used (owner reported)';badge='used';condition='Owner reports used; functionality and condition details need checking.';sell='Used — condition not verified';
+   if(grade==='used'||grade==='like_new'||grade==='cannot_tell'){valueLabel='Estimated second-hand value';basis='AI second-hand estimate; actual condition and completed sales are not verified.';allowAsk=true;}
+   else{value='Not verified';basis='The earlier estimate does not reflect the owner-confirmed condition.';}
+ }else if(owner==='damaged'){
+   label='Damaged / incomplete';badge='worn-damaged';condition='Owner reports damage or missing parts; inspect before use.';sell='For parts or repair';value='Not verified';valueLabel='Value in reported condition';basis='A new valuation requires knowing the damage or missing parts; the previous estimate is not applicable.';
+ }else if(owner==='unknown'){
+   label='Condition unknown';badge='cannot-tell';condition='Owner is unsure; use and functionality cannot be confirmed from photographs.';
+ }
+ return {owner,label,badge,condition,value,valueLabel,basis,sell,allowAsk};
+}
+function odConditionPresentation(data){
+ const v=odConditionView(data);
+ return {...data,condition:v.condition,condition_evidence:v.condition,value_estimate:v.value,value_reasoning:v.basis,value_label:v.valueLabel};
+}
+function odStoreCondition(data){
+ const id=data.history_item_id||data.local_result_id;
+ if(id){const rows=readHistory();const entry=rows.find(r=>r.id===id);if(entry){entry.data={...entry.data,owner_condition:odOwnerCondition(data.owner_condition)};if(writeHistory(rows))renderHistory();}}
+ // A confirmed identity can retain the condition declaration for these exact photos.
+ if(data.photo_set_key){const saved=readConfirmedResults();const row=saved[data.photo_set_key];if(row&&row.photo_set_key===data.photo_set_key){row.owner_condition=odOwnerCondition(data.owner_condition);try{localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(saved));}catch{}}}
+}
+function odRefreshCondition(data){
+ const v=odConditionView(data),display=odConditionPresentation(data);
+ const badge=document.getElementById('condition_badge'),value=document.getElementById('value_estimate'),condition=document.getElementById('condition');
+ badge.textContent=v.label;badge.className='condition-badge '+v.badge;
+ if(condition)condition.textContent=v.condition;
+ value.closest('.row').querySelector('.label').textContent=v.valueLabel;
+ odApplyCompactResult(display);
+ const basis=document.getElementById('value-basis');if(basis)basis.textContent=v.basis;
+ const sold=document.getElementById('sold-comparison');if(sold&&v.owner==='new')sold.classList.add('hidden');else if(sold&&sold.href)sold.classList.remove('hidden');
+ const panel=document.getElementById('od-condition-control');
+ panel.hidden=false;document.getElementById('od-owner-condition').value=v.owner;
+ document.getElementById('od-condition-disclosure').textContent=v.owner?v.condition+(v.owner==='new'?' '+v.basis:''):v.condition+' Choose a known condition to update the result and valuation.';
+ if(typeof populateProDossier==='function')populateProDossier(display);
+ updateSellDraft(data);
+}
+function odReferenceUnavailable(empty,note,official,search,temporary=false){
+ empty.replaceChildren();empty.classList.remove('hidden');
+ const link=official?.url||search.getAttribute('href');
+ if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=official?'View manufacturer photos':'Search for comparison photos';empty.append(a);}
+ else empty.textContent='No reference found';
+ note.textContent=temporary?'The licensed comparison could not be displayed. ':'No suitable licensed inline photo was found. ';
+ note.textContent+=official?'The manufacturer page is available; exact variant not verified.':link?'Use the image search to compare possible references; these are unverified.':'Add a clear model or label photo to improve the search.';
+}
+
 function odApplyCompactResult(data){
   for(const [id,s] of [['object',odResultSummary(data)],['value_estimate',odCompactValue(data.value_estimate)]]){
     const el=document.getElementById(id);if(!el)continue;
@@ -1832,15 +1906,9 @@ function odHistoryReference(data,files,previewSrc){
 function render(data,saveResult=true){
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
-  odApplyCompactResult(data);
   odShowCatalogueCandidate(data);
   const objectNode=document.getElementById('object');let brandLead=document.getElementById('od-brand-lead');if(!brandLead){brandLead=document.createElement('p');brandLead.id='od-brand-lead';brandLead.className='od-brand-lead';objectNode.after(brandLead)}brandLead.textContent=odReferenceLead(data);brandLead.classList.toggle('hidden',!brandLead.textContent);
   document.getElementById('condition').textContent=String(data.condition||'Unknown').split(' — Visible evidence: ')[0];
-  const conditionGrades={new_sealed:{label:'New/sealed',className:'new-sealed'},like_new:{label:'Like new',className:'like-new'},used:{label:'Used',className:'used'},worn_damaged:{label:'Worn/damaged',className:'worn-damaged'},cannot_tell:{label:"Can't tell",className:'cannot-tell'}};
-  const conditionGrade=conditionGrades[data.condition_grade]||conditionGrades.cannot_tell;
-  const conditionBadge=document.getElementById('condition_badge');
-  conditionBadge.textContent=conditionGrade.label;
-  conditionBadge.className='condition-badge '+conditionGrade.className;
   const rawConfidence=Number(data.confidence);
   const confidencePercent=rawConfidence>=0&&rawConfidence<=1?rawConfidence*100:rawConfidence;
   document.getElementById('confidence').textContent=Number.isFinite(confidencePercent)?`${Math.round(confidencePercent)}%`:'Unknown';
@@ -1934,7 +2002,18 @@ function render(data,saveResult=true){
   }
   odRenderSupplierSearch(data,decodeURIComponent(query));
   document.getElementById('shops').classList.toggle('hidden',isVehiclePart||(!query&&!isWholeVehicle));
-  updateSellDraft(data);resetChat(data);
+  let conditionPanel=document.getElementById('od-condition-control');
+  if(!conditionPanel){
+    conditionPanel=document.createElement('div');conditionPanel.id='od-condition-control';conditionPanel.className='od-condition-input';
+    conditionPanel.innerHTML='<label for="od-owner-condition">Confirm item condition</label><select id="od-owner-condition"><option value="">Assess photos (use unknown)</option><option value="new">Brand new / unused</option><option value="used">Used</option><option value="damaged">Damaged / incomplete</option><option value="unknown">Not sure</option></select><p id="od-condition-disclosure" class="explain"></p>';
+    document.getElementById('condition_badge').closest('.od-summary-grid').after(conditionPanel);
+  }
+  document.getElementById('od-owner-condition').onchange=event=>{
+    data.owner_condition=odOwnerCondition(event.target.value);
+    odRefreshCondition(data);odStoreCondition(data);
+    window.odProConditionRefresh?.(odConditionPresentation(data));resetChat(odConditionPresentation(data));
+  };
+  odRefreshCondition(data);resetChat(odConditionPresentation(data));
   window.odResetResultFolds?.();
   result.classList.remove('hidden');
   if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
@@ -2179,7 +2258,7 @@ async function makeHistoryThumbnail(input){
 }
 
 async function saveInvestigation(data){
-  const id=Date.now();
+  const id=Date.now();data.local_result_id=id;
   const photos=selectedFiles.slice();
   const thumbnail=await makeHistoryThumbnail(photos[0]).catch(()=>'');
   const items=readHistory();
@@ -2312,7 +2391,7 @@ function renderHistory(){
     const info=document.createElement('div');info.className='history-info';
     const name=document.createElement('div');name.className='history-name';name.textContent=item.data?.object||'Unknown object';
     const meta=document.createElement('div');meta.className='history-meta';
-    meta.textContent=`${new Date(item.date).toLocaleDateString()} · ${item.data?.value_estimate||'Value unknown'} · ${confidenceLabel(item.data?.confidence)}`;
+    meta.textContent=`${new Date(item.date).toLocaleDateString()} · ${odConditionView(item.data||{}).value} · ${confidenceLabel(item.data?.confidence)}`;
     info.append(name,meta);
     openButton.append(image,info);
     openButton.addEventListener('click',async()=>{
@@ -2412,10 +2491,9 @@ function updateSellDraft(data){
   }
   const title=(titleWords.join(" ").trim()||"Item for sale").slice(0,80);
   const category=usefulText(data.category)||"General";
-  const gradeMap={new_sealed:"New and sealed",like_new:"Like new",used:"Used — good condition",worn_damaged:"Used — fair condition"};
-  const rawCondition=usefulText(data.condition);
-  const condition=gradeMap[data.condition_grade]||(rawCondition?rawCondition.slice(0,100):"Unknown — please assess");
-  const price=suggestedAskPrice(data.value_estimate);
+  const conditionView=odConditionView(data);
+  const condition=conditionView.sell;
+  const price=conditionView.allowAsk?suggestedAskPrice(conditionView.value):'';
   const lines=[
     usefulText(data.object)?"Identified as: "+usefulText(data.object)+".":"",
     usefulText(data.purpose)?"Purpose: "+usefulText(data.purpose)+".":"",

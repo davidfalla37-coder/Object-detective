@@ -20,7 +20,7 @@ jobs:
       - name: Verify identification reliability safeguards
         run: bash scripts/verify-identification-reliability.sh
       - name: Verify shared reference family safeguards
-        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs scripts/product-catalogue.test.mjs scripts/supplier-result-regression.test.mjs scripts/offline-reference-regression.test.mjs
+        run: node --test scripts/reference-family.test.mjs scripts/reference-design.test.mjs scripts/consolidated-result.test.mjs scripts/product-catalogue.test.mjs scripts/supplier-result-regression.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs
       - name: Verify Free UI and voluntary plan choice
         run: node --test scripts/android-ui-regression.test.mjs
       - name: Verify additional barcode source evidence
@@ -196,8 +196,8 @@ jobs:
           p.write_text(html)
           PY
           grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
-          grep -Fq 'versionCode 64' app/build.gradle
-          grep -Fq 'versionName "1.30.18"' app/build.gradle
+          grep -Fq 'versionCode 65' app/build.gradle
+          grep -Fq 'versionName "1.30.19"' app/build.gradle
       - name: Restore upload signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -239,7 +239,7 @@ jobs:
       - name: Upload signed Google Play release candidate
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-1.30.18-Play-Update
+          name: Object-Detective-1.30.19-Play-Update
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
