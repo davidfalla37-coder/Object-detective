@@ -1,0 +1,151 @@
+--- a/server/complete-play-subscription.mjs
++++ b/server/complete-play-subscription.mjs
+@@ -8,7 +8,7 @@
+   const verified=await verifyPlaySubscription({packageName:config.packageName,productId:config.productId,accountId,purchaseToken,accessToken:config.accessToken,allowTest:config.allowTest===true,now,fetchImpl});
+   if(!verified.eligible)return denied(verified.reason);
+   try{
+-    const persisted=await store.bindVerifiedPurchase({accountId,purchaseToken,productId:config.productId,expiry:verified.expiry,acknowledged:!verified.needsAcknowledgement});
++    const persisted=await store.bindVerifiedPurchase({accountId,purchaseToken,productId:config.productId,expiry:verified.expiry,acknowledged:!verified.needsAcknowledgement,...(verified.linkedPurchaseToken===undefined?{}:{linkedPurchaseToken:verified.linkedPurchaseToken})});
+     if(persisted!==true)return denied("purchase_not_bound");
+     if(verified.needsAcknowledgement){
+       const base="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/";
+--- a/server/complete-play-subscription.test.mjs
++++ b/server/complete-play-subscription.test.mjs
+@@ -15,3 +15,18 @@
+ test("acknowledgement outage cannot silently grant access",async()=>{const {args,order}=fixture();const original=args.fetchImpl;args.fetchImpl=async(url,init)=>init.method==="POST"?{ok:false}:original(url,init);assert.equal((await complete(args)).reason,"acknowledgement_pending");assert.deepEqual(order,["verify","persist"])});
+ test("already acknowledged purchase restores without another acknowledgement",async()=>{const {args,order}=fixture();args.fetchImpl=async()=>({ok:true,json:async()=>({...record,acknowledgementState:"ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"})});assert.equal((await complete(args)).entitled,true);assert.deepEqual(order,["persist","mark"])});
+ test("missing configuration or storage fails closed",async()=>{assert.equal((await complete({})).entitled,false)});
++test("linked replacement must persist atomically before acknowledgement",async()=>{
++ const {args,order}=fixture();
++ const original=args.fetchImpl;
++ args.fetchImpl=async(url,init)=>init.method==="GET"?(order.push("verify"),{ok:true,json:async()=>({...record,linkedPurchaseToken:"verified-old-token"})}):original(url,init);
++ args.linkedPurchaseToken="untrusted-client-input";
++ args.store.bindVerifiedPurchase=async(data)=>{assert.equal(data.linkedPurchaseToken,"verified-old-token");order.push("persist");return true};
++ assert.equal((await complete(args)).entitled,true);assert.deepEqual(order,["verify","persist","ack","mark"]);
++ order.length=0;args.store.bindVerifiedPurchase=async()=>false;
++ assert.equal((await complete(args)).reason,"purchase_not_bound");assert.deepEqual(order,["verify"]);
++});
++test("client-supplied linked token is ignored when Google supplies none",async()=>{
++ const {args}=fixture();args.linkedPurchaseToken="untrusted-client-input";
++ args.store.bindVerifiedPurchase=async(data)=>{assert.equal(data.linkedPurchaseToken,undefined);return true};
++ assert.equal((await complete(args)).entitled,true);
++});
+--- a/server/play-subscription-verification.mjs
++++ b/server/play-subscription-verification.mjs
+@@ -16,7 +16,9 @@
+   if(!expiries.length)return DENIED('product_missing_or_expired');
+   const ack=record.acknowledgementState;
+   if(!['ACKNOWLEDGEMENT_STATE_PENDING','ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'].includes(ack))return DENIED('unknown_acknowledgement_state');
+-  return {eligible:true,reason:'verified_play_record',expiry:new Date(Math.max(...expiries)).toISOString(),needsAcknowledgement:ack==='ACKNOWLEDGEMENT_STATE_PENDING'};
++  const linked=record.linkedPurchaseToken;
++  if(linked!==undefined&&(typeof linked!=='string'||!linked.trim()||linked.length>4096))return DENIED('invalid_linked_token');
++  return {eligible:true,reason:'verified_play_record',expiry:new Date(Math.max(...expiries)).toISOString(),needsAcknowledgement:ack==='ACKNOWLEDGEMENT_STATE_PENDING',...(linked===undefined?{}:{linkedPurchaseToken:linked})};
+ }
+ export async function verifyPlaySubscription({packageName,productId,accountId,purchaseToken,accessToken,allowTest=false,now=Date.now(),fetchImpl=fetch}={}){
+   if(!/^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(packageName||'')||typeof purchaseToken!=='string'||!purchaseToken||purchaseToken.length>4096||typeof accessToken!=='string'||!accessToken||!productId||!accountId)return DENIED('invalid_configuration');
+@@ -24,6 +26,8 @@
+     const endpoint=BASE+encodeURIComponent(packageName)+'/purchases/subscriptionsv2/tokens/'+encodeURIComponent(purchaseToken);
+     const response=await fetchImpl(endpoint,{method:'GET',headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+     if(!response.ok)return DENIED(response.status===404||response.status===410?'purchase_not_found':'verification_unavailable');
+-    return evaluatePlaySubscription(await response.json(),{productId,accountId,now,allowTest});
++    const verified=evaluatePlaySubscription(await response.json(),{productId,accountId,now,allowTest});
++    if(verified.linkedPurchaseToken===purchaseToken)return DENIED('invalid_linked_token');
++    return verified;
+   }catch{return DENIED('verification_unavailable')}
+ }
+--- a/server/play-subscription-verification.test.mjs
++++ b/server/play-subscription-verification.test.mjs
+@@ -43,3 +43,11 @@
+     assert.equal(result.reason,'invalid_configuration');
+   }
+ });
++test('authoritative linked token is carried only from the verified Google record',async()=>{
++  const result=await verifyPlaySubscription({...request,fetchImpl:async()=>({ok:true,json:async()=>({...active,linkedPurchaseToken:'old-token'})})});
++  assert.equal(result.eligible,true);assert.equal(result.linkedPurchaseToken,'old-token');
++  for(const linkedPurchaseToken of [null,'','  ',{},'x'.repeat(4097),request.purchaseToken]){
++    const rejected=await verifyPlaySubscription({...request,fetchImpl:async()=>({ok:true,json:async()=>({...active,linkedPurchaseToken})})});
++    assert.equal(rejected.eligible,false);assert.equal(rejected.reason,'invalid_linked_token');
++  }
++});
+--- a/server/purchase-store.mjs
++++ b/server/purchase-store.mjs
+@@ -5,7 +5,12 @@
+  if(typeof db?.query!=="function")throw new Error("Database adapter required");
+  const run=async(sql,values)=>{const result=await db.query(sql,values);return result?.rows?.[0]?.ok===true};
+  return {
+-  bindVerifiedPurchase:({accountId,purchaseToken,productId,expiry,acknowledged})=>run("select od_billing.bind_purchase($1,$2,$3,$4,$5) as ok",[hash(purchaseToken),accountId,productId,expiry,acknowledged]),
++  bindVerifiedPurchase:({accountId,purchaseToken,productId,expiry,acknowledged,linkedPurchaseToken})=>{
++   const values=[hash(purchaseToken),accountId,productId,expiry,acknowledged];
++   if(linkedPurchaseToken===undefined)return run("select od_billing.bind_purchase($1,$2,$3,$4,$5) as ok",values);
++   if(typeof linkedPurchaseToken!=="string"||!linkedPurchaseToken.trim()||linkedPurchaseToken.length>4096||linkedPurchaseToken===purchaseToken)return Promise.resolve(false);
++   return run("select od_billing.bind_purchase_with_linked($1,$2,$3,$4,$5,$6) as ok",[...values,hash(linkedPurchaseToken)]);
++  },
+   markAcknowledged:({accountId,purchaseToken})=>run("select od_billing.mark_acknowledged($1,$2) as ok",[hash(purchaseToken),accountId]),
+   revokePurchase:({accountId,purchaseToken})=>run("select od_billing.revoke_purchase($1,$2) as ok",[hash(purchaseToken),accountId])
+  };
+--- a/server/purchase-store.test.mjs
++++ b/server/purchase-store.test.mjs
+@@ -8,3 +8,12 @@
+  for(const call of calls){assert.match(call.values[0],/^[a-f0-9]{64}$/);assert.equal(call.values[0],calls[0].values[0]);assert.ok(!JSON.stringify(call).includes("secret-token"));assert.match(call.sql,/\$1/)}
+ });
+ test("database rejection never becomes successful entitlement",async()=>{const store=createPurchaseStore({query:async()=>({rows:[{ok:false}]})});assert.equal(await store.markAcknowledged({accountId:"other",purchaseToken:"secret-token"}),false)});
++test("replacement atomically binds new and retires old token without storing raw tokens",async()=>{
++ const calls=[];const store=createPurchaseStore({query:async(sql,values)=>{calls.push({sql,values});return {rows:[{ok:true}]}}});
++ const data={accountId:"opaque-account",purchaseToken:"new-secret-token",linkedPurchaseToken:"old-secret-token",productId:"pro",expiry:"2027-01-01T00:00:00Z",acknowledged:false};
++ assert.equal(await store.bindVerifiedPurchase(data),true);
++ assert.equal(calls.length,1);assert.match(calls[0].sql,/bind_purchase_with_linked\(\$1,\$2,\$3,\$4,\$5,\$6\)/);
++ assert.match(calls[0].values[0],/^[0-9a-f]{64}$/);assert.match(calls[0].values[5],/^[0-9a-f]{64}$/);assert.notEqual(calls[0].values[5],calls[0].values[0]);assert.doesNotMatch(JSON.stringify(calls),/secret-token/);
++ for(const bad of [data.purchaseToken,null,"",{}])assert.equal(await store.bindVerifiedPurchase({...data,linkedPurchaseToken:bad}),false);
++ assert.equal(calls.length,1);
++});
+--- a/server/staged-purchase-schema.sql
++++ b/server/staged-purchase-schema.sql
+@@ -33,6 +33,22 @@
+   return found;
+ end;
+ $$;
++-- Only call with the linked token from a verified Google purchase. Atomically
++-- bind the replacement and revoke the linked entitlement (even if the old
++-- token was not yet seen). Keep the previous owner recorded, never transfer it.
++-- A tombstone prevents a delayed request from granting the retired token.
++create or replace function od_billing.bind_purchase_with_linked(
++  p_hash text, p_account text, p_product text, p_expiry timestamptz, p_ack boolean, p_linked_hash text
++) returns boolean language plpgsql security invoker set search_path = '' as $$
++begin
++  if p_linked_hash is null or p_linked_hash !~ '^[a-f0-9]{64}$' or p_linked_hash=p_hash then return false; end if;
++  if not od_billing.bind_purchase(p_hash,p_account,p_product,p_expiry,p_ack) then return false; end if;
++  insert into od_billing.purchases(token_hash,account_id,product_id,expires_at,acknowledged,revoked)
++  values(p_linked_hash,p_account,p_product,now(),false,true)
++  on conflict(token_hash) do update set revoked=true,updated_at=now();
++  return true;
++end;
++$$;
+ create or replace function od_billing.mark_acknowledged(p_hash text,p_account text)
+ returns boolean language plpgsql security invoker set search_path = '' as $$
+ begin
+--- a/server/staged-purchase-schema.test.sql
++++ b/server/staged-purchase-schema.test.sql
+@@ -16,4 +16,23 @@
+   if od_billing.bind_purchase(token,'owner','pro',now()+interval '30 days',true) then raise exception 'Revoked purchase restored'; end if;
+ end;
+ $$;
++do $$
++declare
++  old_hash text := repeat('c',64);
++  new_hash text := repeat('d',64);
++  unseen_hash text := repeat('e',64);
++  newest_hash text := repeat('f',64);
++begin
++  if not od_billing.bind_purchase(old_hash,'old-owner','pro',now()+interval '30 days',true) then raise exception 'Old purchase bind failed'; end if;
++  if not od_billing.bind_purchase_with_linked(new_hash,'new-owner','pro',now()+interval '30 days',false,old_hash) then raise exception 'Replacement bind failed'; end if;
++  if not exists(select 1 from od_billing.purchases where token_hash=old_hash and account_id='old-owner' and revoked) then raise exception 'Old ownership not preserved and retired'; end if;
++  if od_billing.bind_purchase(old_hash,'old-owner','pro',now()+interval '30 days',true) then raise exception 'Retired purchase replay accepted'; end if;
++  if not od_billing.mark_acknowledged(new_hash,'new-owner') then raise exception 'Replacement not acknowledged'; end if;
++  if od_billing.bind_purchase_with_linked(new_hash,'different','pro',now()+interval '30 days',true,unseen_hash) then raise exception 'Invalid replacement succeeded'; end if;
++  if exists(select 1 from od_billing.purchases where token_hash=unseen_hash) then raise exception 'Failed replacement retired another token'; end if;
++  if not od_billing.bind_purchase_with_linked(newest_hash,'new-owner','pro',now()+interval '30 days',true,unseen_hash) then raise exception 'Unseen predecessor not retired'; end if;
++  if od_billing.bind_purchase(unseen_hash,'new-owner','pro',now()+interval '30 days',true) then raise exception 'Delayed predecessor replay accepted'; end if;
++  if od_billing.bind_purchase_with_linked(newest_hash,'new-owner','pro',now()+interval '30 days',true,newest_hash) then raise exception 'Self-link accepted'; end if;
++end;
++$$;
+ rollback;
