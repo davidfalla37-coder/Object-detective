@@ -1,0 +1,332 @@
+--- a/supabase/functions/investigate-object-free-preview/identity-engine.mjs
++++ b/supabase/functions/investigate-object-free-preview/identity-engine.mjs
+@@ -1,3 +1,4 @@
++import { blockedIdentityReason, modelCodeOnLabel } from "../_shared/identity-label-evidence.mjs";
+ import { findOcrConfirmedModelCode, findAgreedVisualModelCode, applyDirectModelMarkIdentity } from "./identity-ocr.mjs";
+ export const ENGINE_REVISION = "identity-v3";
+ const known = v => typeof v === "string" && !!v.trim() && !/^(?:unknown(?:\s*\([^)]*\))?|unconfirmed|n\/a)$/i.test(v.trim());
+@@ -58,6 +59,7 @@
+   return pieces.length>0&&new RegExp("(^|[^a-z0-9])"+pieces.map(escape).join("[\\s‐‑‒–—−/-]*")+"(?=$|[^a-z0-9])","i").test(String(text??"").normalize("NFKC"));
+ }
+ export function strictOcrIdentity(primary,verification,ocrEvidence) {
++  if(blockedIdentityReason(primary))return null;
+   let pair=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
+   let rows;try{rows=JSON.parse(ocrEvidence)}catch{return null}
+   if(!Array.isArray(rows))return null;
+@@ -66,16 +68,16 @@
+   const excluded=labelRoleCodes(primary,verification);
+   // Explicit model fields outrank incidental codes in descriptive evidence.
+   const agreed=known(primary?.model_number)&&same(primary.model_number,verification?.model_number)&&sameMaker(primary.brand,verification?.brand)?{brand:primary.brand,code:primary.model_number}:null;
+-  if(agreed&&!excluded.has(norm(agreed.code))&&[...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code)))pair=agreed;
++  if(agreed&&!excluded.has(norm(agreed.code))&&[...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&modelCodeOnLabel(t,agreed.code,primary)))pair=agreed;
+   // A structured model agreed by both checks and printed alongside its maker
+   // is evidence even when the investigated object is itself a component.
+-  if(!pair && agreed && [...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code))) {
++  if(!pair && agreed && [...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&modelCodeOnLabel(t,agreed.code,primary))) {
+     const category=String(primary.category??"").trim().toLowerCase();
+     const componentMain=/^(?:battery(?: pack)?|charger|charging case|cradle|accessory|replacement part|spare part)s?$/.test(category);
+     if(componentMain && compareObjectTypes(primary,verification)==="agree")pair=agreed;
+   }
+   if(!pair)return null;
+-  const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&codeOnText(t,pair.code));
++  const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&modelCodeOnLabel(t,pair.code,primary));
+   if(!relevant.length)return null;
+   const stem=norm(pair.code).match(/^[a-z]+/)?.[0]||"";
+   for(const t of [...grouped.values()].filter(t=>codeOnText(t,pair.brand)))for(const m of t.matchAll(/\b[A-Z]{1,8}(?:[-/][A-Z]{0,5})?\d[A-Z0-9-]{1,14}\b/gi)){
+--- a/supabase/functions/investigate-object-free-preview/direct-output-guard.mjs
++++ b/supabase/functions/investigate-object-free-preview/direct-output-guard.mjs
+@@ -1,14 +1,25 @@
++import {blockedIdentityReason,disputedModelEvidence} from "../_shared/identity-label-evidence.mjs";
+ // The fast single-model route must not present an unsupported exact identification.
+ // No network calls, no additional model tokens and no user data storage.
+ const known=v=>typeof v==="string"&&v.trim()&&!/^(unknown|unidentified|not confirmed|n\/a)(?:\s*\([^)]*\))?$/i.test(v.trim());
+ const norm=v=>String(v??"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g,"");
+-export function guardDirectResult(result,confirmedOcr){
++function withoutModel(result){
++  let broad=String(result.object||"");
++    for(const term of [result.model,result.model_number,result.part_number,result.reported_model_code,result.variant].filter(known).sort((a,b)=>b.length-a.length)){
++      const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
++      broad=broad.replace(new RegExp("(^|[^a-z0-9])"+escaped+"(?=$|[^a-z0-9])","gi"),"$1");
++    }
++  return broad.replace(/\s+/g," ").trim();
++}
++export function guardDirectResult(result,confirmedOcr,originals=[]){
+   const out={...result};
++  const originalBlocked=blockedIdentityReason(result);
+   const confidence=Number(out.confidence);
+   const exactConfidence=Number(out.exact_match_confidence);
+   out.confidence=Number.isFinite(confidence)?Math.max(0,Math.min(1,confidence)):0;
+   out.exact_match_confidence=Number.isFinite(exactConfidence)?Math.max(0,Math.min(1,exactConfidence)):0;
+   const corroborated=!!confirmedOcr&&known(out.brand)&&known(out.model_number)&&norm(out.brand)===norm(confirmedOcr.brand)&&norm(out.model_number)===norm(confirmedOcr.code);
++  const disputed=!corroborated&&disputedModelEvidence(result,originals);
+   if(out.exact_match_status==="exact"&&!corroborated){
+     out.exact_match_status="likely";
+     out.exact_match_confidence=Math.min(out.exact_match_confidence,.74);
+@@ -29,16 +40,52 @@
+   }
+   if(out.exact_match_status==="likely")out.exact_match_confidence=Math.min(out.exact_match_confidence,.74);
+   if(out.exact_match_status==="not_confirmed")out.exact_match_confidence=0;
+-  if(!known(out.object)||out.confidence<.55){
++  const blocked=originalBlocked||blockedIdentityReason(out)||(!known(out.object)?'uncertain_object':'');
++  if(blocked){
++    out.identity_evidence_blocked=blocked;
+     out.exact_match_status="not_confirmed";
+     out.exact_match_confidence=0;
+-    out.exact_match_evidence="The photographed object is not identified with enough certainty to establish a model or reference.";
++    const mixed=blocked==="conflicting_identity";
++    out.exact_match_evidence=mixed?"The photos or identity evidence conflict. No unique model is confirmed.":"The photographed object is not identified with enough certainty to establish a model or reference.";
+     out.explanation=out.exact_match_evidence;
+     out.case_file_summary=out.exact_match_evidence;
++    // The model, its price and fitment must disappear together, including
++    // the fields downstream catalogue/search code would otherwise reuse.
++    const broad=withoutModel(out);
++    out.object=mixed?"Mixed photographs — identify one item":broad.replace(/\s+/g," ").trim()||"Unidentified object";
++    for(const field of ["model","model_number","variant","part_number","age_era_estimate"])out[field]="Unknown";
++    for(const field of ["reported_model_code","compatible_vehicles","common_failures","fitting_difficulty","fitment_notes","vehicle_type"])out[field]="";
++    out.purpose="Object type needs further confirmation.";
++    out.identifying_clues=out.exact_match_evidence;
++    out.buyer_seller_check="Confirm the identity before buying or selling.";
++    out.completeness_check="Not confirmed.";
++    out.confidence_booster="Photograph one item clearly, including its label.";
+     out.value_estimate="Unknown (GBP)";
+     out.value_reasoning="Object identity is too uncertain for a useful estimate.";
+     out.compatibility="Compatibility is not verified.";
+-    if(!known(out.next_photo)||/^(?:no (?:additional|further)|none\b|not needed\b|not applicable\b)/i.test(out.next_photo.trim()))out.next_photo="Photograph the main item clearly on its own and add a label photo if possible.";
++    out.is_vehicle_part=false;
++    if(mixed){out.brand="Unknown";out.manufacturer="Unknown";out.confidence=Math.min(out.confidence,.55);out.next_photo="Photograph one item on its own, then add its label.";out.warning=out.exact_match_evidence;}
++    else if(!known(out.next_photo)||/^(?:no (?:additional|further)|none\b|not needed\b|not applicable\b)/i.test(out.next_photo.trim()))out.next_photo="Photograph the main item clearly on its own and add a label photo if possible.";
++  }else if(disputed){
++    // Do not display an identifier contradicted by the actual text as a
++    // "likely match", and do not pass it to catalogue/retailer searches.
++    out.identity_model_disputed=true;
++    out.object=withoutModel(out)||"Unidentified object";
++    for(const field of ["model","model_number","part_number","variant","age_era_estimate"])out[field]="Unknown";
++    for(const field of ["reported_model_code","compatible_vehicles","fitment_notes","common_failures","fitting_difficulty"])out[field]="";
++    out.exact_match_status="not_confirmed";out.exact_match_confidence=0;
++    out.exact_match_evidence="The printed identifier is ambiguous, conflicts with the main model, or belongs to a secondary label. No model is confirmed.";
++    out.explanation=out.exact_match_evidence;out.case_file_summary=out.exact_match_evidence;out.identifying_clues=out.exact_match_evidence;
++    out.compatibility="Specific compatibility is not verified.";
++    out.value_estimate="Unknown (GBP)";out.value_reasoning="The reported model was not verified; a model-specific valuation is not available.";
++    out.next_photo="Photograph the main item's manufacturer and model label, separately from serial or accessory markings.";
++    out.confidence_booster=out.next_photo;out.buyer_seller_check="Verify the main item label before buying, selling or fitting.";
++  }else if(!corroborated){
++    // Likely and unconfirmed results may still have a useful broad-item
++    // estimate, but not verified model-specific compatibility or a sold price.
++    out.compatibility="Specific compatibility is not independently verified; check the manufacturer specification.";
++    if(out.exact_match_status==="likely")out.value_reasoning="Approximate used-item estimate only; exact model and completed-sale prices are not verified.";
++    for(const field of ["compatible_vehicles","fitment_notes","common_failures","fitting_difficulty"])out[field]="";
+   }
+   return out;
+ }
+--- a/supabase/functions/_shared/product-catalogue.mjs
++++ b/supabase/functions/_shared/product-catalogue.mjs
+@@ -1,3 +1,4 @@
++import {blockedIdentityReason,modelCodeOnLabel} from "./identity-label-evidence.mjs";
+ import { PRODUCTS } from "./product-catalogue-data.mjs";
+ const norm=v=>String(v??"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const contains=(v,p)=>(" "+norm(v)+" ").includes(" "+norm(p)+" ");
+@@ -71,7 +72,7 @@
+ }
+ function plainEvidence(v){
+  // Number abbreviations on printed labels are not negations.
+- const text=norm(String(v).replace(/\b(model|part|serial|item|product|type|cat|ref)\s+no[.:#]+(?=\s*[a-z0-9])/gi,"$1 number "));
++ const text=norm(String(v).replace(/\b(model|part|serial|item|product|type|cat|ref)\s+no(?:[.:#]+|(?=\s+[a-z0-9]))(?=\s*[a-z0-9])/gi,"$1 number "));
+  return !/\b(?:not|no|without|missing|unclear|possibly|maybe|unreadable|compatible|replacement|replica|different|conflict)\b/.test(text);
+ }
+ 
+@@ -112,9 +113,9 @@
+ // Exact catalogue model-number evidence is separate from AI confidence,
+ // authenticity, condition, variant, vehicle fitment and whole-item verification.
+ export function verifiedCatalogueModel(row,result,byPhoto,printed,index){
+- if(!row||!printed||result.is_vehicle_part===true&&row.type==='car model'||carBadge(row))return null;
++ if(!row||!printed||blockedIdentityReason(result)||result.identity_model_disputed||result.is_vehicle_part===true&&row.type==='car model'||carBadge(row))return null;
+  if(/\b(?:mixed|different|conflicting|conflict|mismatch|disagree|ambiguous|unreadable|unclear)\b/.test(norm([result.warning,result.exact_match_evidence,result.identifying_clues].join(' '))))return null;
+- const codes=[...new Map(row.codes.map(c=>[codeKey(c),c])).values()].filter(c=>codeKey(c).length>=4&&/[a-z]/i.test(c)&&/\d/.test(c)&&index.get(codeKey(c))?.size===1&&[...byPhoto.values()].some(text=>contains(text,row.brand)&&codeIn(text,c)&&plainEvidence(text)));
++ const codes=[...new Map(row.codes.map(c=>[codeKey(c),c])).values()].filter(c=>codeKey(c).length>=4&&/[a-z]/i.test(c)&&/\d/.test(c)&&index.get(codeKey(c))?.size===1&&[...byPhoto.values()].some(text=>contains(text,row.brand)&&modelCodeOnLabel(text,c,result)&&plainEvidence(text)));
+  if(codes.length!==1)return null;
+  const code=codes[0];
+  // A labelled model must not contradict a different model name or part number.
+@@ -135,7 +136,7 @@
+ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
+  const regularProducts=products.filter(row=>!carBadge(row));
+  const codeIndex=buildCodeIndex(regularProducts);
+- if(!result||result.user_correction||result.user_confirmed_result||isAccessory(result.object)||conflict([result.warning,result.exact_match_evidence,result.identifying_clues].join(" ")))return null;
++ if(!result||blockedIdentityReason(result)||result.identity_model_disputed||result.user_correction||result.user_confirmed_result||isAccessory(result.object)||conflict([result.warning,result.exact_match_evidence,result.identifying_clues].join(" ")))return null;
+  const brand=result.brand;
+  if(!known(brand))return null;
+  const context=norm(result.object);
+@@ -150,7 +151,7 @@
+   const vehicleContext=norm([result.object,result.category].join(" "));
+   if(result.is_vehicle_part===true||carPart.test(vehicleContext)||isAccessory(vehicleContext))return null;
+   const possible=products.filter(row=>carBadge(row)&&norm(row.brand)===norm(brand));
+-  const matches=possible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>contains(text,row.brand)&&contains(text,code)&&plainEvidence(text))));
++  const matches=possible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>contains(text,row.brand)&&contains(text,code)&&modelCodeOnLabel(text,code,result)&&plainEvidence(text))));
+   if(matches.length!==1)return null;
+   const row=matches[0],reportedName=String(result.model||""),reportedNumber=String(result.model_number||"");
+   const agrees=value=>!known(value)||norm(value)===norm(row.name)||row.codes.some(code=>norm(value)===norm(code));
+@@ -160,7 +161,8 @@
+  if(!eligible.length)return null;
+  const observed=regularProducts.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code))));
+  if(observed.length>1||observed.some(row=>!eligible.includes(row)))return null;
+- const printed=eligible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code)&&contains(text,row.brand)&&plainEvidence(text))));
++ const printed=eligible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>modelCodeOnLabel(text,code,result)&&contains(text,row.brand)&&plainEvidence(text))));
++ if(observed.length&&!printed.length)return null;
+  const model=String(result.model_number||"");
+  const owners=known(model)?codeIndex.get(codeKey(model)):null;
+  const reported=owners?.size===1?[...owners][0]:null;
+@@ -192,6 +194,7 @@
+  try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&(u.hostname!=="data.energystar.gov"||(!u.port&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="EPA open data"&&r.codeOrigin==="model number"&&r.aliases.length===0&&!r.features&&r.codes.length===1&&/^[A-Za-z0-9][A-Za-z0-9._/-]{3,59}$/.test(r.codes[0])&&/[a-z]/i.test(r.codes[0])&&/\d/.test(r.codes[0])&&({"monitor":"qbg3-d468","washing machine":"bghd-e2wd","tumble dryer":"t9u7-4d2j","television":"pd96-rr3d","printer":"t2v6-g4nf","fridge freezer":"p5st-her9","dishwasher":"q8py-6w3f","freezer":"8t9c-g3tn","air conditioner":"5xn2-dv4h","air purifier":"gaa3-swy6","dehumidifier":"mgiu-hu4z","ceiling fan":"2te3-nmxp","ventilating fan":"8dv7-nngq","uninterruptible power supply":"ifxy-2uty"})[r.type]===u.pathname.slice(3)&&u.pathname.startsWith("/d/")&&r.id.startsWith("epa-"+u.pathname.slice(3)+"-")&&/^epa-[a-z0-9]{4}-[a-z0-9]{4}-\d{5,12}$/.test(r.id)))&&(r.type!=="car model"||(r.codeOrigin==="vehicle model label"&&r.sourcePolicy==="external-ocr-only"&&r.codes.length===1&&norm(r.codes[0]).length>=4))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
+ }
+ export async function withCatalogueFromStore(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
++ if(blockedIdentityReason(result)||result?.identity_model_disputed)return withCatalogue(result,ocr);
+  const brand=norm(result?.brand);
+  if(!known(brand)||brand.length>100||!url||!key)return withCatalogue(result,ocr);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),800);
+@@ -232,6 +235,7 @@
+  return Promise.all([...keys].map(async k=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(k))),b=>b.toString(16).padStart(2,"0")).join("")));
+ }
+ export async function withIndexedCatalogue(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
++ if(blockedIdentityReason(result)||result?.identity_model_disputed)return withCatalogue(result,ocr);
+  const brand=norm(result?.brand);
+  if(!known(brand)||brand.length>100||!url||!key)return withCatalogue(result,ocr);
+  let hashes;
+--- a/supabase/functions/_shared/automotive-reference.mjs
++++ b/supabase/functions/_shared/automotive-reference.mjs
+@@ -1,3 +1,4 @@
++import {blockedIdentityReason,modelCodeOnLabel} from "./identity-label-evidence.mjs";
+ // Generated from docs/automotive-identification-reference.json; original generic evidence only.
+ export const AUTOMOTIVE_GROUPS = [
+   {
+@@ -1251,11 +1252,11 @@
+  if(/\b(?:mixed photos|different objects|conflicting|unreadable|unclear|not visible)\b/i.test([result.warning,result.exact_match_evidence].join(" ")))return null;
+  const escaped=escapeRegex(code).replace(/\s+/g,"\\s+");
+  const re=new RegExp("(?:^|[^A-Za-z0-9/_-])"+escaped+"(?:$|[^A-Za-z0-9/_-])","i");
+- return (Array.isArray(ocr)?ocr:[]).some(p=>Number.isInteger(p?.photoIndex)&&p.photoIndex>=0&&p.photoIndex<15&&typeof p.text==="string"&&re.test(p.text.slice(0,5000))&&(" "+words(p.text.slice(0,5000))+" ").includes(" "+words(brand)+" ")&&!/\b(?:compatible|replacement|replica|not|possibly|unreadable)\b/i.test(p.text))?code:null;
++ return (Array.isArray(ocr)?ocr:[]).some(p=>Number.isInteger(p?.photoIndex)&&p.photoIndex>=0&&p.photoIndex<15&&typeof p.text==="string"&&re.test(p.text.slice(0,5000))&&modelCodeOnLabel(p.text.slice(0,5000),code,result)&&(" "+words(p.text.slice(0,5000))+" ").includes(" "+words(brand)+" ")&&!/\b(?:compatible|replacement|replica|not|possibly|unreadable)\b/i.test(p.text))?code:null;
+ }
+ 
+ function applyAutomotiveReference(result,ocr,groups){
+- if(!result||result.is_vehicle_part!==true)return result;
++ if(!result||blockedIdentityReason(result)||result.is_vehicle_part!==true)return result;
+  const part=identifyPartType(result.object,groups),code=printedCode(result,ocr);
+  const safe="Vehicle fitment is unconfirmed. Verify the exact OEM/service part number against the manufacturer's vehicle-specific catalogue using the VIN or registration before ordering or fitting.";
+  const safety="For safety-critical or high-voltage components, use a qualified technician. Do not dismantle, energise or depressurise a component for identification.";
+--- a/supabase/functions/investigate-object/index.ts
++++ b/supabase/functions/investigate-object/index.ts
+@@ -955,7 +955,7 @@
+ 
+     const normalized = normalizeResult(parsed);
+     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
+-    const result = guardDirectResult(normalized, confirmedOcr);
++    const result = guardDirectResult(normalized, confirmedOcr, originals);
+     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
+     return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
+ 
+--- a/supabase/functions/investigate-object-preview/index.ts
++++ b/supabase/functions/investigate-object-preview/index.ts
+@@ -956,7 +956,7 @@
+ 
+     const normalized = normalizeResult(parsed);
+     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
+-    const result = guardDirectResult(normalized, confirmedOcr);
++    const result = guardDirectResult(normalized, confirmedOcr, originals);
+     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
+     return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
+ 
+--- a/supabase/functions/investigate-object-free-preview/index.ts
++++ b/supabase/functions/investigate-object-free-preview/index.ts
+@@ -922,7 +922,7 @@
+ 
+     const normalized = normalizeResult(parsed);
+     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
+-    const result = guardDirectResult(normalized, confirmedOcr);
++    const result = guardDirectResult(normalized, confirmedOcr, originals);
+     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
+     return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
+ 
+--- a/scripts/identification-parity.test.mjs
++++ b/scripts/identification-parity.test.mjs
+@@ -14,7 +14,7 @@
+  for(const engine of engines){
+    assert.equal(mainAnalysis(engine),mainAnalysis(engines[0]));
+    assert.match(engine,/strictOcrIdentity\(normalized, null, ocrEvidence\)/);
+-   assert.match(engine,/guardDirectResult\(normalized, confirmedOcr\)/);
++   assert.match(engine,/guardDirectResult\(normalized, confirmedOcr, originals\)/);
+    assert.match(engine,/withPreviewCatalogue\(withAutomotiveReference\(result, originals\), originals\)/);
+  }
+ });
+--- a/scripts/verify-identification-reliability.sh
++++ b/scripts/verify-identification-reliability.sh
+@@ -6,7 +6,7 @@
+   grep -Fq 'model: "gpt-6.2-sol"' "$file"
+   grep -Fq 'store: false' "$file"
+   grep -Fq 'strictOcrIdentity(normalized, null, ocrEvidence)' "$file"
+-  grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$file"
++  grep -Fq 'guardDirectResult(normalized, confirmedOcr, originals)' "$file"
+   grep -Fq 'withPreviewCatalogue(withAutomotiveReference(result, originals), originals)' "$file"
+   grep -Fq 'engine_revision: "identity-v3"' "$file"
+   ! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$file"
+--- /dev/null
++++ b/supabase/functions/_shared/identity-label-evidence.mjs
+@@ -0,0 +1,61 @@
++// Shared, deterministic evidence guard; no network or additional model calls.
++// Positive evidence must bind an exact, non-incidental code to the main item.
++const plain=value=>String(value??'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-');
++const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
++export function blockedIdentityReason(result){
++ if(!result)return 'missing_result';
++ if(result.identity_evidence_blocked)return result.identity_evidence_blocked;
++ const text=[result.warning,result.exact_match_evidence,result.identifying_clues,result.case_file_summary].join(' ');
++ if(/\b(?:mixed (?:photos|photographs|images|items)|different (?:objects|items|products)|conflicting (?:model|manufacturer|brand|item|object|identity|label)|(?:model|brand|manufacturer|identity) (?:conflict|mismatch|disagreement)|photos (?:do not|don't) (?:show|depict) the same)\b/i.test(text))return 'conflicting_identity';
++ if(result.confidence!==undefined&&result.confidence!==null&&result.confidence!==''&&Number.isFinite(Number(result.confidence))&&Number(result.confidence)<.55)return 'uncertain_object';
++ if(/^(?:unknown|unidentified|not identified)(?:\s*\([^)]*\))?$/i.test(String(result.object??'').trim()))return 'uncertain_object';
++ return '';
++}
++// Separators inside a code may be missing in OCR, but adjoining segments are
++// not word boundaries: SM-R630/XYZ is not SM-R630.
++export function modelCodeOnLabel(text,code,result){
++ const chunks=plain(code).trim().match(/[a-z0-9]+/gi)||[];
++ if(!chunks.length)return false;
++ const raw=plain(text);
++ const re=new RegExp('(?<![a-z0-9])(?<![a-z0-9][._/-]+)'+chunks.map(esc).join('[ ._/-]*')+'(?![a-z0-9]|[._/-]+[a-z0-9]|,[0-9])','gi');
++ const head=plain(result?.object).toLowerCase().split(/\b(?:with|including|alongside|and its)\b/)[0];
++ for(const m of raw.matchAll(re)){
++  // Do not join label roles across lines or unrelated clauses.
++  const preceding=raw.slice(Math.max(0,m.index-100),m.index);
++  const prefix=preceding.split(/[;|]/).at(-1);
++  const currentLine=prefix.split(/\n/).at(-1);
++  const normalized=currentLine.replace(/\b(model|part|item|product|ref|reference|serial|batch|type|lot)\s+no(?:[.:#]+|(?=\s|$))/gi,'$1 number ');
++  if(/\b(?:not|no|without|possibly|maybe|unreadable|unclear|compatible with|replacement for|replica)\b/i.test(normalized)||/\b(?:not|possibly|maybe|unreadable|unclear|compatible with|replacement for)\s*(?:model\s*)?[:#.-]*\s*$/i.test(prefix))continue;
++  const incidental=/\b(?:serial|s\s*\/\s*n|batch|lot|module|calibre|caliber|movement|revision|rev|type|casting|patent|copyright|fcc\s*id)\s*(?:(?:number|no\.?|id|code|reference|ref\.?)\s*)?[:#.-]*\s*$/i;
++  if(incidental.test(prefix))continue;
++  const component=prefix.match(/\b(accessory|charging case|charging cradle|charging dock|charger|cradle|battery pack|battery|watch strap|strap|adapter|adaptor)\s*[:#.-]*\s*(?:(?:model|part|product|ref(?:erence)?)(?:\s+(?:number|no\.?|code))?\s*)?[:#.-]*\s*$/i)?.[1]?.toLowerCase();
++  if(component&&!new RegExp('\\b'+esc(component)+'\\b','i').test(head))continue;
++  return true;
++ }
++ return false;
++}
++
++// A returned model code appearing only as a serial/accessory/longer model
++// is not a likely primary-product model. A separately observed competing
++// maker-specific code is also a reason to request the main label.
++export function disputedModelEvidence(result,rows){
++ if(!Array.isArray(rows)||!result)return false;
++ const code=String(result.model_number??'').trim();
++ const key=v=>plain(v).toLowerCase().replace(/[^a-z0-9]/g,'');
++ const target=key(code),brand=String(result.brand??'').trim();
++ if(target.length<4||!/\d/.test(target)||!brand||/^(unknown|unconfirmed)$/i.test(brand))return false;
++ const makerKey=key(brand);
++ const photos=new Map();
++ for(const row of rows)if(Number.isInteger(row?.photoIndex)&&typeof row.text==='string')photos.set(row.photoIndex,(photos.get(row.photoIndex)||'')+'\n'+row.text);
++ const matching=[...photos.values()].filter(text=>key(text).includes(makerKey));
++ if(matching.some(text=>key(text).includes(target))&&!matching.some(text=>modelCodeOnLabel(text,code,result)))return true;
++ const stem=target.match(/^[a-z]{2,}(?=\d)/)?.[0];
++ if(!stem)return false;
++ // Match full model-like tokens from maker-marked text; only other
++ // same-prefix primary codes are conflicts, not unrelated accessory IDs.
++ for(const text of matching)for(const m of plain(text).matchAll(/\b[A-Z]{1,8}(?:[-/][A-Z]{0,6})?\d[A-Z0-9._/-]{1,24}\b/gi)){
++   const other=key(m[0]);
++   if(other!==target&&other.startsWith(stem)&&modelCodeOnLabel(text,m[0],result))return true;
++ }
++ return false;
++}

@@ -71,3 +71,22 @@ test('conflicting second native scan invalidates pending result, and stale manua
  ctx.scannerState={value:'5010134923002',format:'Manual entry',isQr:false};ctx.window.onNativeBarcodeVerified('5010134922500','EAN_13');
  assert.equal(ctx.barcodeLookupGeneration,11);
 });
+
+test('all three photo-reference matchers reject truncated longer model codes, preserve real names and file extensions',()=>{
+ const matcher=vm.runInNewContext(fn(free,'function refHasId(')+'\nrefHasId');
+ assert.equal(fn(pro,'function refHasId('),fn(free,'function refHasId('));
+ assert.equal(fn(ios,'function refHasId('),fn(free,'function refHasId('));
+ for(const valid of ['Samsung SM-R630.jpg','Samsung SM R630 earbuds','Samsung SM‑R630','Samsung SMR630'])assert.equal(matcher(valid,'SM-R630'),true,valid);
+ for(const bad of ['Samsung SM-R630/XYZ.jpg','Samsung SM-R630-EU','Samsung SM-R630.1','Samsung SM-R630_A','ABC-SM-R630','Samsung SM-R6300'])assert.equal(matcher(bad,'SM-R630'),false,bad);
+});
+test('no edition displays a verified catalogue or retail search when identity is blocked',()=>{
+ const candidate={level:'candidate',name:'Galaxy Buds3 Pro',brand:'Samsung',source:'https://www.samsung.com/uk/',modelVerification:{status:'exact-catalogue-model',authority:'manufacturer-catalogue',code:'SM-R630',model:'Galaxy Buds3 Pro',source:'https://www.samsung.com/uk/'}};
+ for(const html of [free,pro,ios]){
+  const lookup=vm.runInNewContext(fn(html,'function odCatalogueCandidate(')+'\nodCatalogueCandidate',{URL});
+  assert.equal(lookup({catalogue_match:candidate,confidence:.9}).name,candidate.name);
+  for(const block of [{identity_evidence_blocked:'conflicting_identity'},{identity_model_disputed:true},{confidence:.33}])assert.equal(lookup({catalogue_match:candidate,...block}),null);
+  const shop=vm.runInNewContext(fn(html,'function buildShopSearchTerms(')+'\nbuildShopSearchTerms');
+  assert.equal(shop({identity_evidence_blocked:'conflicting_identity'}),'');
+  assert.match(html,/if\(data.identity_evidence_blocked\)\{referenceRetryContext=null;empty.textContent='No reliable reference until the item is identified'/);
+ }
+});
