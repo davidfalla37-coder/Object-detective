@@ -1,0 +1,175 @@
+--- a/app/src/main/assets/index-2.html
++++ b/app/src/main/assets/index-2.html
+@@ -1555,13 +1555,18 @@
+  if(!expected)return [];
+  const params=new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*',maxlag:'5'});
+  const res=await refFetch('https://commons.wikimedia.org/w/api.php?'+params,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
+- if(!res.ok||res.payload?.error)return [];
++ if(!res.ok||res.payload?.error)throw Error('Reviewed reference metadata unavailable');
+  return Object.values(res.payload?.query?.pages||{}).filter(p=>{
+    const i=p.imageinfo?.[0];
+    return p.title?.replace(/_/g,' ')===title&&/^image\/(?:jpeg|png|webp)$/.test(i?.mime||'')&&refMediaUrl(i.url)===refMediaUrl(x.url)&&refClean(i.extmetadata?.LicenseShortName?.value)===expected&&!refClean(i.extmetadata?.Restrictions?.value);
+  }).map(p=>refCandidate({...data,brand:c.brand,model_number:x.codes[0],model:'',reported_model_code:'',part_number:''},p)).filter(Boolean).map(p=>({...p,score:500,storedCatalogue:true,licenseUrl:x.licenceEvidence}));
+ }
+ 
++function refImageSource(candidate){
++  const embedded=candidate?.imageDataUrl;
++  if(typeof embedded==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(embedded))return embedded;
++  return refMediaUrl(candidate?.imageUrl);
++}
+ async function searchReferenceCatalogue(data,query){
+   const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
+   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+@@ -1581,7 +1586,7 @@
+   const requests=queries.map(async q=>{
+     const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
+     const response=await refFetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),8000,{credentials:'omit',referrerPolicy:'no-referrer'});
+-    if(!response.ok)throw Error('Reference catalogue unavailable');
++    if(!response.ok||response.payload?.error)throw Error('Reference catalogue unavailable');
+     const payload=response.payload;
+     return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)).filter(Boolean);
+   });
+@@ -1598,7 +1603,7 @@
+     try{
+     const params=new URLSearchParams({q:publicQuery,page_size:'20',license:'by,by-sa,cc0,pdm',category:'photograph'});
+     const response=await refFetch('https://api.openverse.org/v1/images/?'+params,8000,{credentials:'omit',referrerPolicy:'no-referrer'});
+-    if(response.status===429){refOpenverseBlockedUntil=Date.now()+refRetryDelay(response.headers.get('Retry-After'));return [];}
++    if(response.status===429){refOpenverseBlockedUntil=Date.now()+refRetryDelay(response.headers.get('Retry-After'));throw Error('Openverse rate limited');}
+     if(!response.ok)throw Error('Openverse unavailable');
+     const payload=response.payload;
+     const leads=(Array.isArray(payload.results)?payload.results:[]).map(item=>refOpenverseCandidate(target,item)).filter(Boolean).sort((a,b)=>b.score-a.score);
+@@ -1609,16 +1614,17 @@
+     if(!titles.length)return [];
+     const verifyParams=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
+     const verified=await refFetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,4000,{credentials:'omit',referrerPolicy:'no-referrer'});
+-    if(!verified.ok)return [];
++    if(!verified.ok||verified.payload?.error)throw Error('Reference source verification unavailable');
+     const originals=verified.payload;
+     return Object.values(originals?.query?.pages||{}).filter(page=>refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
+     }finally{refOpenverseInFlight=false;}
+   })());
+   const settled=await Promise.allSettled(requests);
+-  if(settled.every(x=>x.status==='rejected')&&!familyFallback&&!known&&!categoryExamples.length)throw Error('Reference catalogue unavailable');
++
+   const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.push(...categoryExamples);candidates.sort((a,b)=>b.score-a.score);
+-  const unique=[...new Map(candidates.reverse().map(item=>[item.imageUrl,item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
+-  return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead}:{sourceLead};
++  const unique=[...new Map(candidates.reverse().filter(item=>refImageSource(item)).map(item=>[refMediaUrl(item.imageUrl)||refImageSource(item),item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
++  const incomplete=settled.some(x=>x.status==='rejected');
++  return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead,incomplete}:{sourceLead,incomplete};
+ 
+ }
+ let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null;
+@@ -1675,13 +1681,13 @@
+     if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+ 
+     if(payload.sourceLead&&refPublicHttps(payload.sourceLead)){openverseSource.href=payload.sourceLead;openverseSource.classList.remove('hidden');}
+-    const embeddedImage=typeof payload.imageDataUrl==='string'&&payload.imageDataUrl.startsWith('data:image/');
+-    const remoteImage=!!refMediaUrl(payload.imageUrl);
+-    if(!embeddedImage&&!remoteImage){
+-      odReferenceUnavailable(empty,note,official,search);
++    const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
++    const incomplete=payload.incomplete===true;
++    while(!refImageSource(payload)&&alternatives.length)payload=alternatives.shift();
++    if(!refImageSource(payload)){
++      odReferenceUnavailable(empty,note,official,search,incomplete);
+       return;
+     }
+-    const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
+     let triedRemoteFallback=false;
+     const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
+     const startImage=url=>{
+@@ -1692,12 +1698,12 @@
+     const nextCandidate=()=>{
+       if(!active())return false;
+       clearReferenceImageTimer();
+-      const next=alternatives.shift();if(!next||(!next.imageDataUrl&&!refMediaUrl(next.imageUrl)))return false;
++      let next;while(alternatives.length){const candidate=alternatives.shift();if(refImageSource(candidate)){next=candidate;break;}}if(!next)return false;
+       payload=next;triedRemoteFallback=false;
+       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
+       empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
+-      startImage(payload.imageDataUrl||payload.imageUrl);return true;
++      startImage(refImageSource(payload));return true;
+     };
+     referenceNextCandidate=nextCandidate;
+     referenceImage.onload=()=>{
+@@ -1720,7 +1726,7 @@
+       referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
+       referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');odReferenceUnavailable(empty,note,official,search,true);
+     };
+-    startImage(embeddedImage?payload.imageDataUrl:payload.imageUrl);
++    startImage(refImageSource(payload));
+   }catch(error){
+     if(requestId===visualReferenceRequestId&&generation===investigationGeneration){odReferenceUnavailable(empty,note,official,search,true);}
+   }
+--- a/scripts/reference-family.test.mjs
++++ b/scripts/reference-family.test.mjs
+@@ -49,7 +49,8 @@
+  const a=h.indexOf('let referenceRetryContext='),b=h.indexOf('let manualComparisonUrl=',a);
+  const c=h.indexOf('function odReferenceUnavailable('),d=h.indexOf('\n}',c)+2;
+  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+- const api=vm.runInNewContext(h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
++ const e=h.indexOf('function refImageSource('),f=h.indexOf('async function searchReferenceCatalogue(',e);
++ const api=vm.runInNewContext(h.slice(e,f)+'\n'+h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
+  return {ctx,get,load:data=>api.loadVisualReference(data,makeNode())};
+ }
+ const testProduct=Object.freeze({object:'Example Drill ABC-123',model_number:'ABC-123'});
+@@ -97,3 +98,36 @@
+  assert.match(ui.get('visual-reference-note').textContent,/No matching reference photograph found/i);
+  assert.equal(ui.get('visual-reference-image').src,'');
+ });
++
++test('invalid reference candidates do not consume the last usable alternative',async()=>{
++ const valid='https://upload.wikimedia.org/second.jpg';
++ const ui=referenceUiHarness(async()=>({imageUrl,title:'First',alternatives:[
++   {imageDataUrl:'data:image/svg+xml;base64,AAAA',imageUrl:'https://untrusted.invalid/file.jpg'},
++   {imageDataUrl:'not an image',imageUrl:valid,title:'Valid alternative'}
++ ]}));
++ await ui.load(testProduct);
++ ui.get('visual-reference-image').onerror();
++ assert.equal(ui.get('visual-reference-image').src,valid);
++ ui.get('visual-reference-image').onload();
++ assert.match(ui.get('visual-reference-note').textContent,/Valid alternative/);
++ assert.equal(ui.get('visual-reference-image').style.display,'block');
++});
++test('unusable first candidate falls through rather than falsely reporting no match',async()=>{
++ const ui=referenceUiHarness(async()=>({imageDataUrl:'javascript:bad',alternatives:[{imageUrl,title:'Valid second'}]}));
++ await ui.load(testProduct);
++ ui.get('visual-reference-image').onload();
++ assert.match(ui.get('visual-reference-note').textContent,/Valid second/);
++});
++test('partial reference-source failure without a candidate is not a confirmed no-match',async()=>{
++ const ui=referenceUiHarness(async()=>({incomplete:true}));
++ await ui.load(testProduct);
++ assert.match(ui.get('od-reference-empty').textContent,/Reference photo unavailable/i);
++});
++test('stored catalogue path is present in both tiers, validates live licence metadata, and surfaces provider errors',()=>{
++ assert.match(h,/async function refStoredCataloguePhoto\(data\)/);
++ assert.match(h,/requests\.push\(refStoredCataloguePhoto\(target\)\)/);
++ assert.match(h,/refClean\(i\.extmetadata\?\.LicenseShortName\?\.value\)===expected/);
++ assert.match(h,/response\.status===429[^\n]+throw Error\('Openverse rate limited'\)/);
++ assert.match(h,/response\.payload\?\.error\)throw Error\('Reference catalogue unavailable'\)/);
++ assert.match(h,/settled\.some\(x=>x\.status==='rejected'\)/);
++});
+--- a/scripts/android-ui-regression.test.mjs
++++ b/scripts/android-ui-regression.test.mjs
+@@ -88,7 +88,8 @@
+  const code=between('async function searchReferenceCatalogue(', 'let manualComparisonUrl=');
+  assert.match(code,/refCommonsTitle\(item.sourceUrl\)/);
+  assert.match(code,/originals\?\.query\?\.pages/);
+- assert.match(code,/const remoteImage=!!refMediaUrl\(payload.imageUrl\)/);
++ assert.match(between('function refImageSource(', 'async function searchReferenceCatalogue('),/return refMediaUrl\(candidate\?\.imageUrl\)/);
++ assert.match(code,/while\(!refImageSource\(payload\)/);
+  assert.match(code,/response.status===429/);
+ });
+ 
+@@ -147,7 +148,7 @@
+  refManufacturerPage:()=>null,refVehicleFamily:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',odHistoryReference:()=>({}),refPublicHttps:()=>false,
+  searchReferenceCatalogue:async()=>{lookups++;return {imageUrl:thumb,originalUrl:original,title:'First photo',alternatives:[{imageUrl:other,title:'Alternative'}]};},
+  setTimeout:f=>{const id=++tick;timers.set(id,f);return id;},clearTimeout:id=>timers.delete(id)};
+- const api=vm.runInNewContext(between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
++ const api=vm.runInNewContext(between('function refImageSource(', 'async function searchReferenceCatalogue(')+between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
+  await api.loadVisualReference(data);assert.equal(image.src,thumb);
+  [...timers.values()][0]();assert.equal(image.src,original);
+  image.onerror();assert.equal(image.src,other);
