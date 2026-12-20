@@ -66,6 +66,30 @@ jobs:
           assert result.get("found") is False, result
           print("Invalid checksum and non-retail code safely rejected")
           PY
+      - name: Verify deployed Free preview, production and Pro photo limits without AI usage
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          base = "https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/"
+          def request(route, payload):
+              req = urllib.request.Request(base + route, data=json.dumps(payload).encode(),
+                  headers={"Content-Type":"application/json"}, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      return response.status, json.load(response)
+              except urllib.error.HTTPError as response:
+                  return response.code, json.load(response)
+          # All requests are deliberately invalid before model invocation.
+          # The limit boundary uses empty strings, never real photographs.
+          for route, limit in [("investigate-object-free-preview", 5),
+                               ("investigate-object", 5), ("investigate-object-preview", 15)]:
+              for payload, expected in [({}, "missing_image"),
+                                        ({"images": [""] * limit}, "invalid_image"),
+                                        ({"images": [""] * (limit + 1)}, "too_many_images")]:
+                  status, result = request(route, payload)
+                  assert status == 400 and result.get("error", {}).get("code") == expected, (route, expected, status, result)
+              print(f"{route}: missing image and {limit}-photo boundary verified without invoking the model")
+          PY
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
