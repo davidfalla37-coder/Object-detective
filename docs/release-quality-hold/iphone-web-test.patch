@@ -1,0 +1,18 @@
+--- a/scripts/android-ui-regression.test.mjs
++++ b/scripts/android-ui-regression.test.mjs
+@@ -127,11 +127,12 @@
+  assert.ok(html.includes('generation===barcodeLookupGeneration&&details.contains(priceLine)'));
+ });
+ 
+-test('Free offers a voluntary Pro plan choice without enabling purchases',()=>{
++test('iPhone web offers a voluntary Pro plan choice without enabling purchases',()=>{
+  for(const id of ['od-plan-choice','od-home-pro','od-view-pro-plans','od-continue-free'])assert.ok(html.includes('id="'+id+'"'),id);
+  assert.ok(html.includes('Subscriptions are not yet enabled'));
+- assert.ok(html.includes('window.AndroidPlayCatalogue.showPlans()'));
+- assert.ok(html.includes('https://play.google.com/store/account/subscriptions'));
++ assert.ok(html.includes('Pro subscriptions are not enabled in this iPhone test'));
++ assert.ok(!html.includes('window.AndroidPlayCatalogue.showPlans()'));
++ assert.ok(!html.includes('https://play.google.com/store/account/subscriptions'));
+  assert.ok(!html.includes('launchBillingFlow'));
+ });
+ 

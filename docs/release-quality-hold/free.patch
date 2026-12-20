@@ -1,6 +1,169 @@
 --- a/app/src/main/assets/index-2.html
 +++ b/app/src/main/assets/index-2.html
-@@ -1555,13 +1555,18 @@
+@@ -472,6 +472,7 @@
+   <section class="card" id="history-card">
+     <div class="history-head"><h2>Recent investigations</h2><button class="secondary hidden" id="clear-history" type="button">Clear</button></div>
+     <p class="empty-history" id="empty-history">No saved investigations yet.</p>
++    <p class="photo-guide hidden" id="od-history-status" role="status" aria-live="polite"></p>
+     <div class="history-list" id="history-list"></div>
+   </section>
+ 
+@@ -742,18 +743,35 @@
+ const clearHistory=document.getElementById('clear-history');
+ const HISTORY_KEY='object-detective-history-v1';
+ const HISTORY_PHOTOS_DB='object-detective-history-photos-v1';
+-let historyPhotosDbPromise=null;
++let historyPhotosDbPromise=null,historyPhotoQueue=Promise.resolve(),historyCleanupFailed=false,historyDeletesPending=0,lastHistoryId=0;
++const pendingHistoryPhotos=new Map();
++function historyStatus(message){
++  const node=document.getElementById('od-history-status');
++  if(node){node.textContent=message;node.classList.toggle('hidden',!message);}
++}
++function queueHistoryPhotoOperation(operation){
++  const next=historyPhotoQueue.then(operation);
++  historyPhotoQueue=next.catch(()=>{});
++  return next;
++}
++function historyContains(id){return readHistory().some(item=>item.id===id);}
++function nextHistoryId(){
++  const max=readHistory().reduce((highest,item)=>typeof item.id==='number'&&Number.isSafeInteger(item.id)?Math.max(highest,item.id):highest,0);
++  lastHistoryId=Math.max(Date.now(),max+1,lastHistoryId+1);
++  return lastHistoryId;
++}
+ function openHistoryPhotosDb(){
+   if(!('indexedDB' in window))return Promise.reject(new Error('Photo storage is unavailable.'));
+   if(!historyPhotosDbPromise)historyPhotosDbPromise=new Promise((resolve,reject)=>{
+     const request=indexedDB.open(HISTORY_PHOTOS_DB,1);
+     request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'id'});};
+-    request.onsuccess=()=>resolve(request.result);
+-    request.onerror=()=>reject(request.error||new Error('Could not open photo storage.'));
++    request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();historyPhotosDbPromise=null;};resolve(db);};
++    request.onerror=()=>{historyPhotosDbPromise=null;reject(request.error||new Error('Could not open photo storage.'));};
+   });
+   return historyPhotosDbPromise;
+ }
+ async function storeHistoryPhotos(id,files){
++  if(!historyContains(id))return;
+   const images=await buildInvestigationImages(files,1000,.72);
+   const photos=images.map((url,index)=>{
+     const parts=url.split(',');const mime=(parts[0].match(/data:(.*?);base64/)||[])[1]||'image/jpeg';
+@@ -761,28 +779,47 @@
+     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+     return{blob:new Blob([bytes],{type:mime}),name:`investigation-photo-${index+1}.jpg`,type:mime};
+   });
+-  const db=await openHistoryPhotosDb();
+-  await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put({id,photos});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Could not save investigation photos.'));tx.onabort=()=>reject(tx.error||new Error('Photo saving was cancelled.'));});
++  // Encoding may outlive deletion. Recheck the retained entry immediately
++  // before opening a write transaction and serialize all photo mutations.
++  await queueHistoryPhotoOperation(async()=>{
++    if(!historyContains(id))return;
++    const db=await openHistoryPhotosDb();
++    if(!historyContains(id))return;
++    await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put({id,photos});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Could not save investigation photos.'));tx.onabort=()=>reject(tx.error||new Error('Photo saving was cancelled.'));});
++  });
+ }
+ async function readHistoryPhotos(id){
+   const db=await openHistoryPhotosDb();
+   return new Promise((resolve,reject)=>{const request=db.transaction('photos','readonly').objectStore('photos').get(id);request.onsuccess=()=>resolve(request.result?.photos||[]);request.onerror=()=>reject(request.error||new Error('Could not load saved photographs.'));});
+ }
+ async function deleteHistoryPhotos(id){
+-  try{const db=await openHistoryPhotosDb();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch{}
++  if(!('indexedDB' in window))return;
++  return queueHistoryPhotoOperation(async()=>{
++    const db=await openHistoryPhotosDb();
++    await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Could not delete photograph.'));tx.onabort=()=>reject(tx.error||new Error('Photograph deletion was cancelled.'));});
++  });
+ }
+ async function clearHistoryPhotos(){
+-  try{const db=await openHistoryPhotosDb();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch{}
++  if(!('indexedDB' in window))return;
++  return queueHistoryPhotoOperation(async()=>{
++    const db=await openHistoryPhotosDb();
++    await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Could not clear photographs.'));tx.onabort=()=>reject(tx.error||new Error('Photo deletion was cancelled.'));});
++  });
+ }
+ async function restoreHistoryPhotos(id){
+   const generation=investigationGeneration;
++  if(pendingHistoryPhotos.has(id))await pendingHistoryPhotos.get(id).catch(()=>{});
++  if(generation!==investigationGeneration||!historyContains(id))return false;
+   const saved=await readHistoryPhotos(id);
+   if(generation!==investigationGeneration||!saved.length)return false;
+   const files=saved.slice(0,5).map((photo,index)=>new File([photo.blob],photo.name||'investigation-photo-'+(index+1)+'.jpg',{type:photo.type||photo.blob.type||'image/jpeg',lastModified:Date.now()}));
+   const checks=await Promise.all(files.map(file=>inspectPhoto(file).catch(()=>({level:'warn',message:'Photo quality could not be checked.'}))));
+   if(generation!==investigationGeneration)return false;
+-  selectedFiles=files;photoChecks=checks;
+-  showMainPhoto(files[0]);updatePhotoGuide();identify.disabled=false;
++  const accepted=files.map((file,index)=>({file,check:checks[index]})).filter(item=>item.check.level!=='invalid');
++  if(!accepted.length)return false;
++  selectedFiles=accepted.map(item=>item.file);photoChecks=accepted.map(item=>item.check);
++  if(accepted.length!==files.length)historyStatus('Some saved photographs could not be opened. The available photographs and result are retained.');
++  showMainPhoto(selectedFiles[0]);updatePhotoGuide();identify.disabled=false;
+   return true;
+ }
+ 
+@@ -800,7 +837,7 @@
+ function clearMainPhoto(){if(mainPreviewUrl)URL.revokeObjectURL(mainPreviewUrl);mainPreviewUrl="";preview.removeAttribute("src");preview.style.display="none";photoArea.classList.remove("has-photo");placeholder.classList.remove("hidden")}
+ 
+ function openCamera(){
+-  if(selectedFiles.length>=5)return;
++  if(takePhoto.disabled||activeInvestigation||selectedFiles.length>=5)return;
+   cameraFile.value='';
+   cameraFile.click();
+ }
+@@ -813,7 +850,7 @@
+   }
+ });
+ chooseGallery.onclick=()=>{
+-  if(selectedFiles.length>=5)return;
++  if(chooseGallery.disabled||activeInvestigation||selectedFiles.length>=5)return;
+   galleryFile.value='';
+   galleryFile.click();
+ };
+@@ -826,7 +863,7 @@
+   const picked=Array.from(fileList||[]);
+   if(!picked.length)return;
+   if(currentFeedbackData||!result.classList.contains('hidden'))clear.onclick();
+-  const incoming=picked.slice(0,5-selectedFiles.length);
++  const incoming=selectedFiles.length<5?picked.slice(0,5*2):[];
+   if(!incoming.length)return;
+   cancelInvestigation();statusBox.classList.add('hidden');
+   result.classList.add('hidden');errorBox.classList.add('hidden');
+@@ -834,17 +871,23 @@
+   takePhoto.disabled=true;
+   chooseGallery.disabled=true;
+   identify.disabled=true;
++  let rejected=0;
+   try{
+     for(const selectedFile of incoming){
++      if(selectedFiles.length>=5)break;
+       const check=await inspectPhoto(selectedFile).catch(()=>({level:'warn',message:'Photo quality could not be checked.'}));
+       if(generation!==investigationGeneration)return;
++      if(check.level==='invalid'){rejected++;continue;}
+       selectedFiles.push(selectedFile);
+       photoChecks.push(check);
+     }
+     const mainPhoto=selectedFiles[0];
+-    showMainPhoto(mainPhoto);
++    if(mainPhoto)showMainPhoto(mainPhoto);
+     result.classList.add('hidden');
+-    errorBox.classList.add('hidden');
++    if(rejected){
++      errorBox.textContent=rejected===1?'One photograph could not be opened. Choose a supported photo or retake it.':rejected+' photographs could not be opened. Choose supported photos or retake them.';
++      errorBox.classList.remove('hidden');
++    }else errorBox.classList.add('hidden');
+   }finally{
+     if(generation===investigationGeneration){updatePhotoGuide();identify.disabled=selectedFiles.length===0;}
+   }
+@@ -955,7 +998,7 @@
+ };
+ 
+ async function inspectPhoto(input){
+-  const image=await loadImage(input);
++  let image;try{image=await loadImage(input);}catch{return {level:'invalid',message:'This photograph cannot be opened. Choose a JPEG, PNG or supported photo.'};}
+   const width=image.naturalWidth||image.width;
+   const height=image.naturalHeight||image.height;
+   // Judge the total pixel count, not the shortest edge: narrow but detailed
+@@ -1555,13 +1598,18 @@
   if(!expected)return [];
   const params=new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*',maxlag:'5'});
   const res=await refFetch('https://commons.wikimedia.org/w/api.php?'+params,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
@@ -20,7 +183,7 @@
  async function searchReferenceCatalogue(data,query){
    const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
    const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
-@@ -1581,7 +1586,7 @@
+@@ -1581,7 +1629,7 @@
    const requests=queries.map(async q=>{
      const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
      const response=await refFetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),8000,{credentials:'omit',referrerPolicy:'no-referrer'});
@@ -29,7 +192,7 @@
      const payload=response.payload;
      return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)).filter(Boolean);
    });
-@@ -1598,7 +1603,7 @@
+@@ -1598,7 +1646,7 @@
      try{
      const params=new URLSearchParams({q:publicQuery,page_size:'20',license:'by,by-sa,cc0,pdm',category:'photograph'});
      const response=await refFetch('https://api.openverse.org/v1/images/?'+params,8000,{credentials:'omit',referrerPolicy:'no-referrer'});
@@ -38,7 +201,7 @@
      if(!response.ok)throw Error('Openverse unavailable');
      const payload=response.payload;
      const leads=(Array.isArray(payload.results)?payload.results:[]).map(item=>refOpenverseCandidate(target,item)).filter(Boolean).sort((a,b)=>b.score-a.score);
-@@ -1609,16 +1614,17 @@
+@@ -1609,16 +1657,17 @@
      if(!titles.length)return [];
      const verifyParams=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
      const verified=await refFetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,4000,{credentials:'omit',referrerPolicy:'no-referrer'});
@@ -60,7 +223,7 @@
  
  }
  let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null;
-@@ -1675,13 +1681,13 @@
+@@ -1675,13 +1724,13 @@
      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
  
      if(payload.sourceLead&&refPublicHttps(payload.sourceLead)){openverseSource.href=payload.sourceLead;openverseSource.classList.remove('hidden');}
@@ -79,7 +242,7 @@
      let triedRemoteFallback=false;
      const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
      const startImage=url=>{
-@@ -1692,12 +1698,12 @@
+@@ -1692,12 +1741,12 @@
      const nextCandidate=()=>{
        if(!active())return false;
        clearReferenceImageTimer();
@@ -94,7 +257,7 @@
      };
      referenceNextCandidate=nextCandidate;
      referenceImage.onload=()=>{
-@@ -1720,7 +1726,7 @@
+@@ -1720,7 +1769,7 @@
        referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
        referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');odReferenceUnavailable(empty,note,official,search,true);
      };
@@ -103,7 +266,175 @@
    }catch(error){
      if(requestId===visualReferenceRequestId&&generation===investigationGeneration){odReferenceUnavailable(empty,note,official,search,true);}
    }
-@@ -2674,11 +2680,17 @@
+@@ -2258,17 +2307,37 @@
+ }
+ 
+ async function saveInvestigation(data){
+-  const id=Date.now();data.local_result_id=id;
++  const id=nextHistoryId();data.local_result_id=id;
+   const photos=selectedFiles.slice();
+-  const thumbnail=await makeHistoryThumbnail(photos[0]).catch(()=>'');
++  // Save result details before doing expensive image work, so Recents is
++  // immediately tappable. Further updates never recreate a deleted result.
+   const items=readHistory();
+-  items.unshift({id,date:new Date().toISOString(),thumbnail,data,photo_count:photos.length});
++  items.unshift({id,date:new Date().toISOString(),thumbnail:'',data,photo_count:photos.length});
+   const retained=items.slice(0,10);
+-  if(writeHistory(retained)){
+-    renderHistory();
+-    try{await storeHistoryPhotos(id,photos);}catch(error){console.warn('Investigation details were saved, but full-size history photos could not be stored.',error);}
+-    for(const removed of items.slice(10))deleteHistoryPhotos(removed.id);
+-  }
++  if(!writeHistory(retained)){historyStatus('Investigation could not be saved to History. Check available storage.');return;}
++  historyStatus('');renderHistory();
++  for(const removed of items.slice(10))deleteHistoryPhotos(removed.id).catch(()=>{historyCleanupFailed=true;historyStatus('An older stored photograph could not be removed. Use Clear to retry.');renderHistory();});
++  const task=(async()=>{
++    const thumbnail=await makeHistoryThumbnail(photos[0]).catch(()=>'');
++    if(!historyContains(id))return;
++    const updated=readHistory().map(entry=>entry.id===id?{...entry,thumbnail}:entry);
++    if(writeHistory(updated))renderHistory();
++    try{await storeHistoryPhotos(id,photos);}catch(error){
++      if(historyContains(id)){historyStatus('Investigation details are saved; full-size photographs could not be saved on this device.');console.warn('Could not save history photographs.',error);}
++    }
++  })();
++  pendingHistoryPhotos.set(id,task);
++  try{await task;}finally{pendingHistoryPhotos.delete(id);}
++}
++function odUpdateSavedResult(data){
++  const id=data.history_item_id||data.local_result_id;
++  if(!id)return false;
++  const entries=readHistory();
++  if(!entries.some(entry=>entry.id===id))return false;
++  const ok=writeHistory(entries.map(entry=>entry.id===id?{...entry,data:{...data,local_result_id:id}}:entry));
++  if(ok)renderHistory();
++  else historyStatus('The change could not be saved to History.');
++  return ok;
+ }
+ 
+ const GUIDE_KEY='object-detective-guide-complete-v1',THEME_KEY='object-detective-theme-v1';
+@@ -2301,6 +2370,7 @@
+   try{
+     localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(saved));
+     currentFeedbackData=locked;
++    odUpdateSavedResult(locked);
+     status.textContent='Confirmed result saved. These exact photos will reuse it on this device.';
+     document.getElementById('feedback-yes').textContent='Saved for these photos';
+   }catch{status.textContent='Could not save this result on the device. It remains available in History.'}
+@@ -2322,10 +2392,11 @@
+   if(!files||!files.length)return null;
+   try{
+     if(!window.crypto||!crypto.subtle)return null;
+-    const hashes=await Promise.all(files.map(async file=>{
++    const hashes=[];
++    for(const file of files){
+       const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+-      return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+-    }));
++      hashes.push(Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join(''));
++    }
+     hashes.sort();
+     const combined=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hashes.join(':')));
+     return Array.from(new Uint8Array(combined),byte=>byte.toString(16).padStart(2,'0')).join('');
+@@ -2337,9 +2408,19 @@
+   const typedObject=(correction.object||'').trim();
+   const priorBrand=String(corrected.brand||'').trim(),priorObject=String(corrected.object||'item');
+   const existingObject=priorBrand&&priorObject.toLowerCase().startsWith(priorBrand.toLowerCase()+' ')?priorObject.slice(priorBrand.length).trim():priorObject;
+-  corrected.brand=brand||corrected.brand||'Unknown';
++  corrected.brand=brand||(typedObject?'Unknown':corrected.brand)||'Unknown';
+   corrected.object=typedObject||[brand,existingObject].filter(Boolean).join(' ');
+   corrected.manufacturer=corrected.brand;
++  // Do not send a previous object's identifiers, confidence, evidence or
++  // vehicle fitment back into search, valuation or the repair assistant.
++  corrected.part_number='Unknown';corrected.serial_number='Unknown';corrected.confidence=undefined;
++  corrected.pro_family_lead='';corrected.identifying_clues='User-supplied correction; previous AI identity evidence is no longer verified.';
++  corrected.case_file_summary='User-corrected identification; verify an actual product label.';
++  corrected.compatible_vehicles='Unknown';corrected.fitment_notes='Fitment not verified';corrected.common_failures='Unknown';corrected.fitting_difficulty='Not verified';corrected.vehicle_safety='Check manufacturer information before fitting or use.';
++  corrected.age_era_estimate='Unknown';corrected.buyer_seller_check='Check the actual brand, model and condition before buying or selling.';
++  corrected.completeness_check='Not reassessed';corrected.confidence_booster='Photograph the corrected item and its model label.';
++  corrected.next_photo='Show the corrected item clearly, including its maker/model label.';
++  if(typedObject){corrected.category='Unconfirmed';corrected.purpose='Not reassessed';corrected.is_vehicle_part=false;corrected.vehicle_type='Unknown';corrected.condition='Not reassessed';corrected.condition_grade='cannot_tell';corrected.condition_evidence='Condition not reassessed after manual correction.';}
+   corrected.model='Unknown';corrected.model_number='Unknown';corrected.variant='Unknown';corrected.reported_model_code='';corrected.value_reasoning='A manual correction requires a fresh valuation.';corrected.compatibility='Compatibility is unverified after this correction.';corrected.user_confirmed_result=false;
+   corrected.exact_match_status='not_confirmed';corrected.exact_match_confidence=0;corrected.catalogue_match=null;
+   corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
+@@ -2358,17 +2439,16 @@
+   const current=currentFeedbackData,generation=investigationGeneration;if(!current)return;
+   const actualKey=await fingerprintFiles(selectedFiles.slice());if(generation!==investigationGeneration||current!==currentFeedbackData)return;const photoKey=actualKey&&actualKey===current.photo_set_key?actualKey:null;const keys=photoKey?[photoKey]:[];
+   if(photoKey){const confirmed=readConfirmedResults();delete confirmed[photoKey];try{localStorage.setItem(CONFIRMED_RESULTS_KEY,JSON.stringify(confirmed))}catch{}}
++  let correctionSaved=false;
+   if(keys.length){
+     const saved=readPhotoCorrections();for(const key of keys)saved[key]=correction;
+     const savedKeys=Object.keys(saved);if(savedKeys.length>25)for(const oldKey of savedKeys.slice(0,savedKeys.length-25))delete saved[oldKey];
+-    try{localStorage.setItem(CORRECTIONS_KEY,JSON.stringify(saved))}catch{}
++    try{localStorage.setItem(CORRECTIONS_KEY,JSON.stringify(saved));correctionSaved=true;}catch{}
+   }
+   const corrected=applyCorrection(current,correction);
+-  if(corrected.history_item_id){
+-    const entries=readHistory().map(entry=>entry.id===corrected.history_item_id?{...entry,data:corrected}:entry);
+-    writeHistory(entries);render(corrected,false);renderHistory();
+-  }else render(corrected);
+-  status.textContent=keys.length?`${brand||object} correction applied and saved for these photos on this device.`:'Correction applied to this result. Photo-set saving is unavailable on this device.';
++  odUpdateSavedResult(corrected);
++  render(corrected,false);
++  status.textContent=correctionSaved?`${brand||object} correction applied and saved for these photos on this device.`:'Correction applied to this result. Photo-set saving was unavailable or unsuccessful on this device.';
+ };
+ function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','App version: 1.29','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
+ async function shareFeedback(text,statusId){const status=document.getElementById(statusId),box=document.getElementById('feedback-export');try{if(navigator.share){await navigator.share({title:'Object Detective feedback',text});status.textContent='Feedback shared using the app you chose.';return}}catch(error){if(error&&error.name==='AbortError'){status.textContent='Sharing cancelled. Nothing was sent.';return}}try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);status.textContent='Feedback copied. Paste it into a message to share.';return}}catch{}box.value=text;box.classList.remove('hidden');box.focus();box.select();status.textContent='Feedback text is ready to copy and share. Nothing was sent automatically.'}
+@@ -2382,7 +2462,10 @@
+ 
+ function renderHistory(){
+   const items=readHistory();historyList.innerHTML='';
+-  emptyHistory.classList.toggle('hidden',items.length>0);clearHistory.classList.toggle('hidden',items.length===0);
++  emptyHistory.classList.toggle('hidden',items.length>0);
++  // Keep the deletion action available even with no visible rows, so the
++  // user can retry removal of residual photographs after a storage failure.
++  clearHistory.classList.remove('hidden');
+   items.forEach(item=>{
+     const entry=document.createElement('div');entry.className='history-entry';
+     const openButton=document.createElement('button');openButton.type='button';openButton.className='history-item';
+@@ -2412,7 +2495,7 @@
+           photoRestoreFailed=true;
+           console.warn('Could not restore history photographs.',photoError);
+         }
+-        if(historyGeneration!==investigationGeneration)return;
++        if(historyGeneration!==investigationGeneration||!historyContains(item.id))return;
+         if(!restored){
+           if(item.thumbnail){preview.src=item.thumbnail;preview.style.display='block';placeholder.classList.add('hidden');}
+           photoCount.textContent='Original photos unavailable for this older investigation';
+@@ -2433,16 +2516,28 @@
+     const remove=document.createElement('button');remove.type='button';remove.className='history-delete';remove.textContent='×';remove.setAttribute('aria-label','Delete saved investigation');
+     remove.addEventListener('click',event=>{
+       event.stopPropagation();
+-      if(confirm('Delete this saved investigation?')){
+-        writeHistory(readHistory().filter(saved=>saved.id!==item.id));
+-        deleteHistoryPhotos(item.id);
+-        renderHistory();
++      if(confirm('Delete this saved investigation and its stored photographs?')){
++        void removeSavedInvestigation(item.id);
+       }
+     });
+     entry.append(openButton,remove);historyList.appendChild(entry);
+   });
+ }
+-clearHistory.onclick=()=>{if(confirm('Delete all saved investigations?')){writeHistory([]);clearHistoryPhotos();renderHistory()}};
++async function removeSavedInvestigation(id){
++  if(!writeHistory(readHistory().filter(saved=>saved.id!==id))){historyStatus('Could not delete this investigation. Please try again.');return;}
++  historyDeletesPending++;historyStatus('Deleting stored photographs…');renderHistory();
++  try{await deleteHistoryPhotos(id);historyStatus(historyCleanupFailed?'Investigation removed. Some older photos could not be deleted; use Clear to retry.':'Investigation removed.');}
++  catch{historyCleanupFailed=true;historyStatus('Investigation removed, but stored photographs could not be deleted. Use Clear to retry.');}
++  finally{historyDeletesPending--;renderHistory();}
++}
++async function removeAllSavedInvestigations(){
++  if(!writeHistory([])){historyStatus('Could not clear History. Please try again.');return;}
++  historyDeletesPending++;historyStatus('Deleting stored photographs…');renderHistory();
++  try{await clearHistoryPhotos();historyCleanupFailed=false;historyStatus('Saved investigations and their stored photographs cleared.');}
++  catch{historyCleanupFailed=true;historyStatus('History details cleared, but stored photographs could not be deleted. Use Clear to retry.');}
++  finally{historyDeletesPending--;renderHistory();}
++}
++clearHistory.onclick=()=>{if(confirm('Delete all saved investigations and their photographs? Saved photo corrections and confirmed-result locks can be deleted separately in Settings.'))void removeAllSavedInvestigations();};
+ const clearPhotoCorrections=document.getElementById('clear-photo-corrections');
+ clearPhotoCorrections.onclick=()=>{if(confirm('Delete all saved photo corrections from this device? Your investigation history and photographs will remain.')){try{localStorage.removeItem(CORRECTIONS_KEY);localStorage.removeItem(CONFIRMED_RESULTS_KEY);document.getElementById('feedback-status').textContent='Saved photo corrections and confirmed photo-set results deleted from this device.';}catch{document.getElementById('feedback-status').textContent='Could not delete saved photo corrections. Please try again.';}}};
+ const clearConfirmedResults=document.getElementById('clear-confirmed-results');
+@@ -2674,11 +2769,17 @@
      if(!scannerState.isQr&&scannerState.value)void lookupScannedProduct();
    };
    window.onNativeBarcodeVerified=function(value,format){
@@ -126,7 +457,7 @@
      showBarcodePhotoFallback();
    };
    window.onNativeBarcodeError=function(message){
-@@ -2736,6 +2748,14 @@
+@@ -2736,6 +2837,14 @@
        return new Intl.NumberFormat(undefined,{style:"currency",currency:price.currency}).format(price.amount)+" — "+(price.retailer?price.retailer+" · ":"")+"Recorded "+price.observedDate;
      }catch{return ""}
    }
@@ -141,7 +472,7 @@
    async function showBarcodeExtras(details,heading,data,code,lookupFormat,generation){
      const p=data.product||{},existing=details.querySelector("img");
      const photoNote=document.createElement("p");photoNote.textContent=existing?"Catalogue photograph":"Checking for a product photograph…";
-@@ -2744,8 +2764,8 @@
+@@ -2744,8 +2853,8 @@
      const priceLine=document.createElement("p");priceLine.textContent="Checking recorded retail prices…";priceLine.style.fontWeight="700";details.appendChild(priceLine);
      const current=()=>generation===barcodeLookupGeneration&&details.contains(priceLine);
      try{
@@ -152,7 +483,7 @@
        if(!current())return;
        const formatted=barcodePriceText(extra?.price);
        priceLine.textContent=formatted?"Recorded retail price: "+formatted:"Price unavailable.";
-@@ -2768,10 +2788,8 @@
+@@ -2768,10 +2877,8 @@
      hideBarcodePhotoFallback();details.classList.add("hidden");details.textContent="";button.disabled=true;button.classList.add("hidden");status.textContent="Checking product catalogues…";
      try{
        const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format;
@@ -165,7 +496,7 @@
        if(generation!==barcodeLookupGeneration)return;
        if(!response.ok)throw new Error(data.error||"The product lookup service is unavailable. Please try again.");
        details.classList.remove("hidden");
-@@ -2790,6 +2808,10 @@
+@@ -2790,6 +2897,10 @@
          });
          const note=document.createElement("p");note.textContent="Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
          if(data.sourceUrl){try{const url=new URL(data.sourceUrl);if(url.protocol==="https:"){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}}catch{}}
@@ -246,3 +577,18 @@
   await api.loadVisualReference(data);assert.equal(image.src,thumb);
   [...timers.values()][0]();assert.equal(image.src,original);
   image.onerror();assert.equal(image.src,other);
+--- a/scripts/verify-protected-app-features.sh
++++ b/scripts/verify-protected-app-features.sh
+@@ -8,7 +8,11 @@
+   'restoreHistoryPhotos(item.id)'
+   'async function saveInvestigation(data)'
+   'const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format'
+-  'JSON.stringify({code,format:lookupFormat})'
++  'const response=await odBarcodeJson({code,format:lookupFormat},20000)'
++  'body:JSON.stringify(body)'
++  'window.onNativeBarcodeVerified=function'
++  'queueHistoryPhotoOperation'
++  'if(!historyContains(id))return;'
+ )
+ for pattern in "${required[@]}"; do
+   if ! grep -Fq "$pattern" "$FILE"; then
