@@ -15,7 +15,9 @@ test('verified catalogue source, reference validation, failure state and origina
 test('iPhone uses the identical Free result/reference, history-source and photo capture implementation',()=>{
  for(const name of ['async function loadVisualReference(', 'async function searchReferenceCatalogue(', 'async function addSelectedFiles(','function odHistoryReference('])assert.equal(fn(ios,name),fn(free,name),name);
  const route=h=>h.match(/const FUNCTION_URL='([^']+)'/)[1];
- assert.equal(route(ios),route(free));
+ assert.equal(route(ios),route(free).replace(/investigate-object-preview$/, 'investigate-object-free-preview'));
+ assert.match(route(ios),/investigate-object-free-preview$/);
+ assert.match(pro,/const PRIMARY_IDENTITY_URL='[^']+investigate-object-free-preview'/);
  assert.match(ios,/selectedFiles.length>=5/);
  assert.match(pro,/const PRO_PHOTO_LIMIT=15/);
 });
@@ -43,4 +45,29 @@ test('browser scanner preserves leading zeroes, barcode type and QR data; reject
  assert.match(ios,/window.onNativeBarcodeScanned\(hit.value,hit.format\)/);
  assert.match(ios,/if\(generation!==barcodeLookupGeneration\)return/);
  assert.match(ios,/Camera barcode scanning is not supported by this browser/);
+});
+test('Free, Pro and iPhone share exactly the same barcode lookup and conflict logic',()=>{
+ const block=(s,a,b)=>{const x=s.indexOf(a),y=s.indexOf(b,x);assert.ok(x>=0&&y>x,a);return s.slice(x,y)};
+ for(const [a,b] of [
+  ['window.onNativeBarcodeScanned=function','scannerEl("open-scanner").addEventListener'],
+  ['  function normalizeManualBarcode(','  scannerEl("scanner-search-product").addEventListener']
+ ]){
+   assert.equal(block(pro,a,b),block(free,a,b));
+   assert.equal(block(ios,a,b),block(free,a,b));
+ }
+ assert.doesNotMatch(pro,/www.googleapis.com\/books\/v1\/volumes/);
+ assert.match(free,/Check this ISBN on Google Books/);
+});
+test('conflicting second native scan invalidates pending result, and stale manual checks are ignored',()=>{
+ const begin=free.indexOf('window.onNativeBarcodeVerified=function'),end=free.indexOf('window.onNativeBarcodeError=function',begin);
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:'',classList:{add(){}}});return nodes.get(id)};
+ const ctx={window:{},scannerState:{value:'5010134923002',format:'EAN_13',isQr:false},barcodeLookupGeneration:10,scannerEl:get,showBarcodePhotoFallback:()=>{ctx.fallback=true}};
+ vm.runInNewContext(free.slice(begin,end),ctx);
+ ctx.window.onNativeBarcodeVerified('5010134923002','EAN_13');
+ assert.equal(ctx.barcodeLookupGeneration,10);
+ ctx.window.onNativeBarcodeVerified('5010134922500','EAN_13');
+ assert.equal(ctx.barcodeLookupGeneration,11);assert.equal(ctx.scannerState.value,'');assert.equal(ctx.fallback,true);
+ assert.match(get('scanner-status').textContent,/Conflicting barcode readings/);
+ ctx.scannerState={value:'5010134923002',format:'Manual entry',isQr:false};ctx.window.onNativeBarcodeVerified('5010134922500','EAN_13');
+ assert.equal(ctx.barcodeLookupGeneration,11);
 });

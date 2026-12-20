@@ -25,6 +25,11 @@ def sync(free):
 <meta name="apple-mobile-web-app-title" content="Object Detective">
 <meta name="theme-color" content="#07101f">''')
     once('> PREVIEW BUILD</span>', '> IPHONE TEST</span>')
+    # Android Free's workflow substitutes the tier's service at build time.
+    # The standalone iPhone web page does not pass through that workflow.
+    once("const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview';",
+         "const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-free-preview';")
+
     once('<div class="feedback-status" id="feedback-status" role="status"></div>', '''<button class="secondary" type="button" id="share-confirmed-feedback">Share test result with developer</button>
       <p>Choose a messaging app and send the report to your tester contact. No photographs are attached.</p>
       <div class="feedback-status" id="feedback-status" role="status"></div>''')
@@ -36,9 +41,6 @@ document.getElementById('share-correction').onclick=""")
     once('<a class="link-button" id="rate-app" href="https://play.google.com/store/apps/details?id=com.objectdetective.app" rel="noopener">Open Object Detective on Google Play</a>', '')
     once('<p class="photo-guide">The Play Store rating option depends on the app and testing track available to your account.</p>', '')
     once('if(window.AndroidPlayCatalogue&&typeof window.AndroidPlayCatalogue.showPlans==="function")window.AndroidPlayCatalogue.showPlans();\n    else document.getElementById("od-plan-status").textContent="Google Play plan information is unavailable in this build. Free remains available; no payment has been taken.";', 'document.getElementById("od-plan-status").textContent="Pro subscriptions are not enabled in this iPhone test. Free remains available; no payment has been taken.";')
-    # Portable barcode JSON requests; Safari may not expose AbortSignal.timeout.
-    once('const response=await fetch("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(12000),body:JSON.stringify({code,format:lookupFormat,mode:"extras",needImage:!existing})});\n      const extra=response.ok?await response.json():null;', 'const response=await refFetch("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview",12000,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,format:lookupFormat,mode:"extras",needImage:!existing})});\n      const extra=response.payload;')
-    once('const response=await fetch("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview",{\n        method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify({code,format:lookupFormat})\n      });\n      const data=await response.json().catch(()=>({}));', 'const response=await refFetch("https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview",20000,{\n        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,format:lookupFormat})\n      });\n      const data=response.payload||{};')
     once('<button class="primary" id="open-scanner" type="button" style="width:100%">▦ Scan QR code or barcode</button>', '''<button class="primary" id="open-scanner" type="button" style="width:100%">▦ Scan QR code or barcode</button>
     <input id="od-web-barcode-file" type="file" accept="image/*" capture="environment" hidden>''')
     once('}else window.onNativeBarcodeError("The scanner is unavailable in this browser.");', '''}else if(typeof window.BarcodeDetector==="function"){
