@@ -21,3 +21,78 @@ test('confirmed results and ordinary unconfirmed models unaffected',()=>{for(con
 test('duplicate empty reference placeholder is removed',()=>{assert.match(h,/nth-child\(2\)::after\{content:none!important;display:none!important\}/);assert.match(h,/od-reference-empty\.hidden\{display:none!important\}/);});
 
 test('Renault marketplace uses a verified trim-specific page, not an ordinary Megane page',()=>{const i=h.indexOf('function buildVehicleSearchTerms('),j=h.indexOf('function isWatchStrap(',i);const fn=vm.runInNewContext(h.slice(i,j)+'\n buildVehicleSearchTerms',{usefulText:v=>String(v||'')});const d=fn({brand:'Renault',model:'Mégane III R.S. (facelift)',object:'Renault Mégane R.S. three-door performance hatchback'});assert.equal(d.catalogueUrl,'https://www.autotrader.co.uk/cars/used/renault/coupe/megane/renaultsport');assert.equal(d.autoTraderUrl,d.catalogueUrl);assert.equal(d.cazooUrl,'https://www.cazoo.co.uk/cars/renault/megane/renaultsport/');assert.equal(fn({brand:'Ford',model:'Focus'}).model,'Focus');assert.match(h,/autoTrader.href=vehicleQuery.autoTraderUrl/);});
+
+/* Protect the visible comparison states, not merely the presence of a message in source. */
+function referenceUiHarness(lookup){
+ const nodes=new Map();
+ function makeNode(){
+   const classes=new Set();const attrs=new Map();
+   return {style:{},textContent:'',children:[],parentNode:null,src:'',href:'',
+     classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
+     getAttribute(k){return this[k]||attrs.get(k)||null;},setAttribute(k,v){attrs.set(k,v);},
+     removeAttribute(k){attrs.delete(k);this[k]='';},
+     replaceChildren(){this.children=[];this.textContent='';},
+     append(...items){this.children.push(...items);},appendChild(item){this.children.push(item);item.parentNode=this;},
+     querySelector(){return this.feedbackActions||(this.feedbackActions=makeNode());}};
+ }
+ const get=id=>{if(!nodes.has(id))nodes.set(id,makeNode());return nodes.get(id);};
+ const document={getElementById:get,createElement:makeNode};
+ const timers=new Map();let nextTimer=0;
+ const ctx={document,URL,visualReferenceRequestId:0,investigationGeneration:0,
+   manualComparisonUrl:'',visualUserPhotoUrl:'',selectedFiles:[],preview:{hasAttribute:()=>false},
+   result:{querySelector:()=>null,insertBefore(){}},searchReferenceCatalogue:lookup,
+   odHistoryReference:()=>({saved:'data:image/png;base64,original'}),refManufacturerPage:()=>null,
+   refVehicleFamily:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',refPublicHttps:()=>false,
+   refMediaUrl:url=>typeof url==='string'&&url.startsWith('https://upload.wikimedia.org/')?url:'',
+   setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);}};
+ const a=h.indexOf('let referenceRetryContext='),b=h.indexOf('let manualComparisonUrl=',a);
+ const c=h.indexOf('function odReferenceUnavailable('),d=h.indexOf('\n}',c)+2;
+ assert.ok(a>=0&&b>a&&c>=0&&d>c);
+ const api=vm.runInNewContext(h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
+ return {ctx,get,load:data=>api.loadVisualReference(data,makeNode())};
+}
+const testProduct=Object.freeze({object:'Example Drill ABC-123',model_number:'ABC-123'});
+const imageUrl='https://upload.wikimedia.org/example.jpg';
+test('no reference match clearly explains the missing photo and preserves the original',async()=>{
+ const ui=referenceUiHarness(async()=>({}));
+ await ui.load(testProduct);
+ assert.equal(ui.get('od-reference-empty').classList.contains('hidden'),false);
+ assert.match(ui.get('od-reference-empty').textContent,/No matching photo/i);
+ assert.match(ui.get('visual-reference-note').textContent,/No matching reference photograph found for this product/i);
+ assert.equal(ui.get('visual-reference-image').style.display,'none');
+ assert.equal(ui.get('visual-user-photo').src,'data:image/png;base64,original');
+});
+test('family, category and design images must explicitly say no exact matching photo',async()=>{
+ for(const flag of ['familyOnly','categoryOnly','designOnly']){
+  const ui=referenceUiHarness(async()=>({imageUrl,title:'Comparison',[flag]:true}));
+  await ui.load(testProduct);ui.get('visual-reference-image').onload();
+  assert.match(ui.get('visual-reference-note').textContent,/No exact matching reference photograph found for this product/i);
+  assert.equal(ui.get('od-reference-empty').classList.contains('hidden'),true);
+ }
+});
+test('a reviewed exact image does not display a false no-match warning',async()=>{
+ const ui=referenceUiHarness(async()=>({imageUrl,title:'Exact model',storedCatalogue:true}));
+ await ui.load(testProduct);ui.get('visual-reference-image').onload();
+ assert.doesNotMatch(ui.get('visual-reference-note').textContent,/No (exact )?matching/i);
+ assert.equal(ui.get('visual-reference-image').style.display,'block');
+ assert.equal(ui.get('visual-user-photo').src,'data:image/png;base64,original');
+});
+test('download failure and provider outage are shown as unavailable, not a proven no-match',async()=>{
+ const broken=referenceUiHarness(async()=>({imageUrl,title:'Example'}));
+ await broken.load(testProduct);broken.get('visual-reference-image').onerror();
+ assert.match(broken.get('od-reference-empty').textContent,/Reference photo unavailable/i);
+ assert.match(broken.get('visual-reference-note').textContent,/could not be displayed.*Try again/i);
+ assert.equal(broken.get('visual-reference-image').style.display,'none');
+ const outage=referenceUiHarness(async()=>{throw Error('Network failure');});
+ await outage.load(testProduct);
+ assert.match(outage.get('od-reference-empty').textContent,/Reference photo unavailable/i);
+});
+test('a late lookup cannot replace the current product reference or its no-match message',async()=>{
+ let complete;const first=new Promise(resolve=>{complete=resolve;});let count=0;
+ const ui=referenceUiHarness(()=>++count===1?first:Promise.resolve({}));
+ const pending=ui.load(testProduct);ui.ctx.investigationGeneration++;
+ await ui.load({object:'Fresh product'});
+ complete({imageUrl,title:'Old product'});await pending;
+ assert.match(ui.get('visual-reference-note').textContent,/No matching reference photograph found/i);
+ assert.equal(ui.get('visual-reference-image').src,'');
+});
