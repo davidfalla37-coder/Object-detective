@@ -20,8 +20,8 @@ def sync(free):
 
     once('<title>Object Detective</title>', '''<title>Object Detective — iPhone Test</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="object-detective-icon.svg">
-<link rel="apple-touch-icon" href="object-detective-icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="object-detective-icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Object Detective">
 <meta name="theme-color" content="#07101f">''')

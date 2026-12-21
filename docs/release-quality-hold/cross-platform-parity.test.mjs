@@ -24,6 +24,8 @@ test('iPhone uses the identical Free result/reference, history-source and photo 
 test('iPhone web retains test feedback and home-screen identity without linking to Android payments',()=>{
  assert.match(ios,/id="share-confirmed-feedback"/);
  assert.match(ios,/href="manifest.webmanifest"/);
+ assert.match(ios,/href="object-detective-icon-192\.png"/);
+ assert.match(ios,/href="apple-touch-icon\.png"/);
  assert.match(ios,/Pro subscriptions are not enabled in this iPhone test/);
  assert.doesNotMatch(ios,/play.google.com\/store\/account\/subscriptions/);
  assert.doesNotMatch(ios,/play.google.com\/store\/apps\/details/);
