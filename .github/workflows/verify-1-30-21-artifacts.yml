@@ -1,0 +1,100 @@
+name: Verify exact Object Detective 1.30.21 release artifacts
+on:
+  push:
+    branches: [release-quality-hold]
+    paths: ['.github/workflows/verify-1-30-21-artifacts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  packaged-mobile-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Object-Detective-Isolated-Preview-APK
+          run-id: 50864544956
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/od-free-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: Object-Detective-PRO-Preview-APK
+          run-id: 50864538900
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/od-pro-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: Object-Detective-iPhone-Test
+          run-id: 50867685304
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/od-ios-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: Object-Detective-1.30.21-Play-Update
+          run-id: 50864544956
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/od-production-artifact
+      - name: Check exact downloaded binary hashes and extract packaged interfaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          cases={
+              "free":("apk","assets/index-2.html","521e28eec2a2ec49d3572d0ac2a74eb941f012519098e73c739cff22bb4da9b7","611355c62356320c8b3e1b3bbd70fe2a16c482cc105ec63fd946fc5d5d29bb76"),
+              "pro":("apk","assets/index-2.html","d9b96505acd323d24012169383945860b999b5a7fe74c2546a6f3cd96dc9d1f5","e8eb03f696eec9142816463b25cf17abd8baa5657fa0ff4379fae330c14d9232"),
+              "ios":("apk","assets/index-2.html","104b3c207e21683c20df57f4ede4a25eb56f900f7fbc0f50059508b3d8909af6","31056ee54101e687701feeac4656e42dc923b43448a94b30df8e25b02b486b93"),
+              "production":("aab","base/assets/index-2.html","bb988479bf8d2a423c9f2807919414fab5c960161f669cc74e21da2f82c3a879","7f4e7fd81e005debf0b13ee8cd10a8138a7f2c1aa608cf93536968903f368e4e"),
+          }
+          for tier,(suffix,member,expected,html_hash) in cases.items():
+              found=list((root/f"od-{tier}-artifact").rglob("*."+suffix))
+              assert len(found)==1,(tier,found)
+              archive=found[0]
+              assert hashlib.sha256(archive.read_bytes()).hexdigest()==expected,tier
+              with zipfile.ZipFile(archive) as z:
+                  assert z.testzip() is None,tier
+                  data=z.read(member)
+              assert hashlib.sha256(data).hexdigest()==html_hash,tier
+              path=root/f"verified-{tier}.html"
+              path.write_bytes(data)
+              with open(os.environ["GITHUB_ENV"],"a") as out:
+                  out.write(f"OD_{tier.upper()}={path}\n")
+              print(tier,"exact binary and interface SHA256 verified")
+          PY
+      - name: Run packaged-source parity and history checks
+        run: node --test docs/release-quality-hold/{cross-platform-parity,history-capture-regression}.test.mjs
+      - name: Install browser in isolated test directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Exercise exact packaged interfaces with no external app network calls
+        env:
+          OD_REQUIRE_BROWSER: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("docs/release-quality-hold/mobile-browser-smoke.test.mjs").read_text()
+          old="['iPhone web','OD_IOS',5]]"
+          assert s.count(old)==1
+          s=s.replace(old,"['iPhone web','OD_IOS',5],['Production bundle','OD_PRODUCTION',5]]")
+          old="url.pathname.includes('lookup-barcode-preview')"
+          assert s.count(old)==1
+          s=s.replace(old,"url.pathname.includes('lookup-barcode')")
+          p=Path("docs/release-quality-hold/packaged-smoke.tmp.test.mjs")
+          p.write_text(s)
+          PY
+          node --test docs/release-quality-hold/packaged-smoke.tmp.test.mjs
