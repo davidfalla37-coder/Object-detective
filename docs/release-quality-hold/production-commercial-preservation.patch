@@ -1,0 +1,75 @@
+--- a/index.ts
++++ b/index.ts
+@@ -1,7 +1,7 @@
+ import { validGtin } from "./gtin.ts";
+ import { catalogueMatch, webMatch } from "./fallback.mjs";
+ import { priceRecord, exactImage, recordedPrice } from "./extras.mjs";
+-import { verifiedProductGuru, validIsbn10, expandVerifiedUpcE } from "./barcode-provider-evidence.mjs";
++import { verifiedProductGuru, verifiedCommercialBarcode, validIsbn10, expandVerifiedUpcE } from "./barcode-provider-evidence.mjs";
+ const corsHeaders = {
+   "Access-Control-Allow-Origin": "*",
+   "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
+@@ -108,6 +108,24 @@
+   const url = "https://myproduct.guru/lookup/" + encodeURIComponent(gtin) + ".json";
+   const { response, data } = await fetchJson(url, "ObjectDetective/preview (barcode product lookup)");
+   return response?.ok ? verifiedProductGuru(data,gtin) : null;
++}
++
++// Preserve the pre-existing production-only, optional fallback. No paid provider
++// is enabled or credential created here. If no previously configured key is
++// present this executes no network request. Never log a key-bearing URL.
++async function lookupExistingCommercialCatalogue(gtin: string) {
++  const key = Deno.env.get("BARCODE_LOOKUP_API_KEY");
++  if(!key)return {match:null,unavailable:false};
++  try {
++    const url=new URL("https://api.barcodelookup.com/v3/products");
++    url.searchParams.set("barcode",gtin);
++    url.searchParams.set("formatted","y");
++    url.searchParams.set("key",key);
++    const response=await fetch(url.toString(),{headers:{"User-Agent":"ObjectDetective/barcode catalogue","Accept":"application/json"},redirect:"error",signal:AbortSignal.timeout(3500)});
++    if(!response.ok)return {match:null,unavailable:response.status!==404};
++    const data=await response.json();
++    return {match:verifiedCommercialBarcode(data,gtin),unavailable:false};
++  }catch{return {match:null,unavailable:true};}
+ }
+ 
+ // Source-backed product records. Only exact, checksum-valid GTINs are eligible.
+@@ -273,6 +291,9 @@
+       ...["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)),
+     ]);
+     if (directMatch) return json({...directMatch,code:gtin,format});
++    const existingCommercial = await lookupExistingCommercialCatalogue(gtin);
++    if (existingCommercial.match) return json({...existingCommercial.match,code:gtin,format});
++    unavailable ||= existingCommercial.unavailable;
+     return json({found:false,code:gtin,format,message:unavailable?"Some catalogues were unavailable. Retry or identify the item using photographs of its packaging and barcode.":"No verified product match was returned. Try photographing the packaging and barcode.",catalogue_unavailable:unavailable});
+   } catch (error) {
+     console.error("Barcode lookup failed:", error instanceof Error ? error.message : error);
+--- a/barcode-provider-evidence.mjs
++++ b/barcode-provider-evidence.mjs
+@@ -66,3 +66,26 @@
+     ...(numericScore!==null?{sourceConfidence:numericScore}:{}),
+     disclaimer:"Barcode catalogue match from ProductGuru. Compare the brand, model and physical item before relying on it; a barcode match does not prove authenticity."};
+ }
++
++// Existing production-only provider: use its documented barcode_number, not
++// the request echo, first product, image, price, or fuzzy name.
++export function verifiedCommercialBarcode(data,gtin){
++  if(!validBarcodeGtin(gtin)||!Array.isArray(data?.products))return null;
++  const expected=gtin.padStart(14,"0");
++  const rows=data.products.slice(0,10).filter(r=>{
++    const code=clean(r?.barcode_number);
++    return validBarcodeGtin(code)&&code.padStart(14,"0")===expected;
++  }).map(r=>({
++    name:pick([r],["title","product_name","name"]),
++    brand:pick([r],["brand","manufacturer"]),
++    model:pick([r],["model","mpn"]),
++    category:pick([r],["category"])
++  })).filter(r=>r.name);
++  if(!rows.length||new Set(rows.map(r=>norm(r.name))).size!==1||
++     new Set(rows.map(r=>norm(r.brand)).filter(Boolean)).size>1||
++     new Set(rows.map(r=>norm(r.model)).filter(Boolean)).size>1)return null;
++  const m=rows[0];
++  return {found:true,product:{name:m.name,brand:m.brand,type:[m.category,m.model&&m.model!==m.name?"Model "+m.model:""].filter(Boolean).join(" · "),quantity:""},
++    source:"Barcode Lookup",sourceUrl:"https://www.barcodelookup.com/",
++    disclaimer:"Commercial catalogue match. Verify the barcode, model and physical item."};
++}
