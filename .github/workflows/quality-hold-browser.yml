@@ -51,8 +51,29 @@ jobs:
           IOS="$RUNNER_TEMP/od-iphone.html"
           python3 "$HOLD/sync-iphone-web.py" "$FREE" "$IOS"
           printf '%s\n' "OD_FREE=$FREE" "OD_PRO=$PRO" "OD_IOS=$IOS" >> "$GITHUB_ENV"
+          sha256sum "$FREE" "$PRO" "$IOS"
+          # A disposable copy runs all shared frontend regressions against the actual
+          # generated iPhone HTML. Only the intentionally platform-specific billing
+          # assertions differ, and the adapter must apply exactly.
+          mkdir "$RUNNER_TEMP/od-ios-check"
+          cp -a "$RUNNER_TEMP/od-free/"{app,docs,scripts,supabase} "$RUNNER_TEMP/od-ios-check/"
+          (
+            cd "$RUNNER_TEMP/od-ios-check"
+            cp "$IOS" app/src/main/assets/index-2.html
+            git apply --check "$HOLD/iphone-ui-test-adapter.patch"
+            git apply "$HOLD/iphone-ui-test-adapter.patch"
+            node --test scripts/{android-ui-regression,automotive-reference,barcode-extras,barcode-fallback,condition-result-regression,consolidated-result,offline-reference-regression,reference-design,reference-family,supplier-result-regression}.test.mjs
+          )
+          (
+            cd "$RUNNER_TEMP/od-free"
+            git apply --check "$HOLD/barcode-service.patch"
+            git apply "$HOLD/barcode-service.patch"
+            cp "$HOLD/barcode-provider-evidence.mjs" supabase/functions/lookup-barcode-preview/
+          )
+          IDENTITY="$RUNNER_TEMP/od-free/supabase/functions/investigate-object-free-preview"
+          printf '%s\n' "OD_IDENTITY_ENGINE=$IDENTITY/identity-engine.mjs" "OD_IDENTITY_OCR=$IDENTITY/identity-ocr.mjs" "OD_BARCODE_INDEX=$RUNNER_TEMP/od-free/supabase/functions/lookup-barcode-preview/index.ts" >> "$GITHUB_ENV"
       - name: Verify shared capture, history, evidence, and reference safeguards
-        run: node --test docs/release-quality-hold/{cross-platform-parity,history-capture-regression}.test.mjs
+        run: node --test docs/release-quality-hold/{cross-platform-parity,history-capture-regression,photo-evidence-boundaries,barcode-provider-evidence,barcode-service-handler}.test.mjs
       - name: Install browser in temporary test directory
         shell: bash
         run: |
@@ -64,3 +85,43 @@ jobs:
         env:
           OD_REQUIRE_BROWSER: '1'
         run: node --test docs/release-quality-hold/mobile-browser-smoke.test.mjs
+  verify-billing-in-disposable-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Reconstruct reviewed billing source and test with synthetic transactions
+        env:
+          PGPASSWORD: fixture
+        run: |
+          set -euo pipefail
+          HOLD="$GITHUB_WORKSPACE/docs/release-quality-hold"
+          git worktree add --detach "$RUNNER_TEMP/od-billing" bc14a5ddc59d7a5f058a72524e1acb0e1f0f6efd
+          cd "$RUNNER_TEMP/od-billing"
+          git apply --check "$HOLD/billing-lifecycle.patch"
+          git apply "$HOLD/billing-lifecycle.patch"
+          node --test server/*.test.mjs
+          psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql
+          psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql
+          psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-ai-usage.sql
+          psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-ai-usage.test.sql
