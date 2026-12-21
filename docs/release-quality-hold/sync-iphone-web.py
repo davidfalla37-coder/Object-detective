@@ -7,6 +7,7 @@ only when its next controlled candidate is authorised. Keep manifest/icon from
 ios-web-test; the browser document is not a native iOS application.
 """
 import sys
+import re
 from pathlib import Path
 
 def sync(free):
@@ -35,7 +36,9 @@ def sync(free):
       <div class="feedback-status" id="feedback-status" role="status"></div>''')
     once("document.getElementById('share-correction').onclick=", """document.getElementById('share-confirmed-feedback').onclick=()=>shareFeedback(feedbackText('test result','Tester assessment: '+(currentFeedbackData?.user_confirmed_result?'Confirmed correct':'Not yet confirmed')),'feedback-status');
 document.getElementById('share-correction').onclick=""")
-    once("'App version: 1.29'", "'iPhone test source: Free parity'")
+    versions=re.findall(r"'App version: (\d+(?:\.\d+)+)'",free)
+    if len(versions)!=1: raise ValueError("Expected one explicit app version in feedback")
+    once(f"'App version: {versions[0]}'", f"'iPhone test source: Free parity {versions[0]}'")
     once('Actual prices, renewal terms and eligibility will be supplied by Google Play before purchase.', 'Actual prices, renewal terms and eligibility must be confirmed before purchase.')
     once('<a class="link-button" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">Manage Google Play subscriptions</a>', '')
     once('<a class="link-button" id="rate-app" href="https://play.google.com/store/apps/details?id=com.objectdetective.app" rel="noopener">Open Object Detective on Google Play</a>', '')
