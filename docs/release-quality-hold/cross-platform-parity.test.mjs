@@ -90,3 +90,19 @@ test('no edition displays a verified catalogue or retail search when identity is
   assert.match(html,/if\(data.identity_evidence_blocked\)\{referenceRetryContext=null;empty.textContent='No reliable reference until the item is identified'/);
  }
 });
+
+test('all three share duplicate-free maker/model search terms, preserving complete code and qualifiers',()=>{
+ const get=html=>vm.runInNewContext(fn(html,'function odJoinSearchTerms(')+'\nodJoinSearchTerms');
+ assert.equal(fn(free,'function odJoinSearchTerms('),fn(pro,'function odJoinSearchTerms('));
+ assert.equal(fn(free,'function odJoinSearchTerms('),fn(ios,'function odJoinSearchTerms('));
+ for(const html of [free,pro,ios]){
+  const combine=get(html);
+  assert.equal(combine(['CHINT','CHINT single-circuit consumer unit']),'CHINT single-circuit consumer unit');
+  assert.equal(combine(['Shark','XSBT700EU','Shark XSBT700EU removable battery pack','25.2V']),'Shark XSBT700EU removable battery pack 25.2V');
+  assert.equal(combine(['Samsung','SM-R630','SM-R630/XYZ']),'Samsung SM-R630 SM-R630/XYZ');
+  assert.equal(combine(['DeWalt','DCD776','Unknown','DCD776 drill','18V']),'DeWalt DCD776 drill 18V');
+  assert.match(html,/id="od-result-fit-20261221"/);
+  assert.match(html,/#result #condition_badge\{[^}]*max-width:100%[^}]*white-space:normal[^}]*overflow-wrap:anywhere/);
+  assert.match(html,/printedConfirmed\?'Printed model code confirmed — catalogue not verified'/);
+ }
+});

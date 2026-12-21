@@ -1,0 +1,281 @@
+--- a/app/src/main/assets/index-2.html
++++ b/app/src/main/assets/index-2.html
+@@ -420,6 +420,16 @@
+ #result #vehicle-shops .buttons,#result #general-buy-shops,#result #od-specialist-shops,#result #vehicle-buy-shops{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ @media(max-width:340px){#result #vehicle-shops .buttons,#result #general-buy-shops,#result #od-specialist-shops,#result #vehicle-buy-shops{grid-template-columns:minmax(0,1fr)}}
+ </style>
++<style id="od-result-fit-20261221">
++#result .od-summary-grid .row{min-width:0;max-width:100%;box-sizing:border-box;padding:7px}
++#result .od-summary-grid .label,#result .od-summary-grid .value{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
++#result #condition_badge{display:inline-block;width:auto;max-width:100%;min-width:0;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-size:12px;padding:6px 8px;border-radius:10px;margin-top:4px}
++#result .od-summary-grid .value{font-size:14px;line-height:1.3}
++#result .od-condition-input{padding:8px;margin:8px 0}
++#result #visual-reference .visual-reference-credit{margin:4px 0}
++#result .od-fold>summary{padding:8px 10px}
++#result .od-fold{margin:5px 0}
++</style>
+ </head>
+ <body>
+ <main>
+@@ -491,7 +501,7 @@
+     <section class="card visual-reference hidden" id="visual-reference" aria-live="polite">
+       <h3>Visual reference comparison</h3>
+       <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
+-      <p class="od-zoom-hint">Tap either photograph to enlarge and zoom.</p>
++      <p class="od-zoom-hint">Tap a photograph to enlarge and zoom.</p>
+       <div class="visual-comparison-grid">
+         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
+         <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"><div id="od-reference-empty" class="od-reference-empty">Searching…</div></div>
+@@ -1147,10 +1157,24 @@
+   const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
+   return [...new Set(ids)];
+ }
++function odJoinSearchTerms(parts){
++  const out=[];
++  const normal=token=>token.normalize('NFKC').toLowerCase().replace(/[,:;]+$/g,'');
++  const contains=(hay,needle)=>needle.length>0&&hay.some((_,i)=>needle.every((word,j)=>hay[i+j]===word));
++  for(const item of parts){
++    const term=typeof item==='string'?item.trim():'';if(!term||/^unknown(?:\s*\([^)]*\))?$/i.test(term))continue;
++    const words=term.split(/\s+/), normalized=words.map(normal), existing=out.map(normal);
++    if(contains(existing,normalized))continue;
++    // Only remove a duplicated leading phrase (brand, model, or their combination).
++    let start=0;while(start<normalized.length&&contains(existing,normalized.slice(0,start+1)))start++;
++    out.push(...words.slice(start));
++  }
++  return out.join(' ');
++}
+ function refExactQuery(data){
+   const id=refIds(data)[0];if(!id)return '';
+   const brand=String(data.brand||'').trim();
+-  return [refWords(brand).length?brand:'',id].filter(Boolean).join(' ');
++  return odJoinSearchTerms([refWords(brand).length?brand:'',id]);
+ }
+ function refHasId(text,id){
+  const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
+@@ -1721,7 +1745,7 @@
+     userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
+   }
+   const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
+-  const query=[...new Set(queryParts)].join(' ').slice(0,180);
++  const query=odJoinSearchTerms(queryParts).slice(0,180);
+   const openverseSource=document.getElementById('visual-openverse-source');openverseSource.classList.add('hidden');openverseSource.removeAttribute('href');
+   const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
+   const official=data.identity_evidence_blocked?null:refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
+@@ -1977,14 +2001,15 @@
+   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
+   const exactStatus=data.exact_match_status||'not_confirmed';
+   const valueBasis=document.getElementById('value-basis');valueBasis.textContent=usefulText(data.value_reasoning)||'AI estimate only; not checked against completed sales.';
+-  const soldLink=document.getElementById('sold-comparison');const soldQuery=data.identity_evidence_blocked?'':[data.brand,data.model_number,data.reported_model_code,data.model,data.object].map(usefulText).filter(Boolean).join(' ');soldLink.classList.toggle('hidden',!soldQuery);soldLink.href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+encodeURIComponent(soldQuery);
++  const soldLink=document.getElementById('sold-comparison');const soldQuery=data.identity_evidence_blocked?'':odJoinSearchTerms([data.brand,data.model_number,data.reported_model_code,data.model,data.object]);soldLink.classList.toggle('hidden',!soldQuery);soldLink.href='https://www.ebay.co.uk/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+encodeURIComponent(soldQuery);
+   const catalogueModel=odVerifiedCatalogueModel(data);
+   const modelText=catalogueModel?.code||usefulText(data.model_number)||usefulText(data.model)||usefulText(data.reported_model_code);
+-  const reference=document.getElementById('reference-search');const referenceQuery=data.identity_evidence_blocked?'':[data.brand,modelText,data.object].map(usefulText).filter(Boolean).join(' ');reference.classList.toggle('hidden',!referenceQuery);reference.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(referenceQuery);
++  const reference=document.getElementById('reference-search');const referenceQuery=data.identity_evidence_blocked?'':odJoinSearchTerms([data.brand,modelText,data.object]);reference.classList.toggle('hidden',!referenceQuery);reference.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(referenceQuery);
+   document.getElementById('reported-model-row').classList.toggle('hidden',!modelText);
+-  document.getElementById('reported-model').textContent=modelText+(modelText&&!catalogueModel&&exactStatus!=='exact'?' (not independently confirmed)':'');
++  document.getElementById('reported-model').textContent=modelText+(modelText&&!catalogueModel&&data.printed_model_confirmed!==true&&exactStatus!=='exact'?' (not independently confirmed)':'');
++  const printedConfirmed=data.printed_model_confirmed===true&&!data.identity_evidence_blocked&&!data.identity_model_disputed&&!data.user_correction;
+   const exactLabels={exact:'AI reports an exact match',likely:isWholeVehicleResult(data)?'Likely match — verify vehicle specification':'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
+-  document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
++  document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):printedConfirmed?'Printed model code confirmed — catalogue not verified':(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
+   document.getElementById('exact-match-evidence').textContent=catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
+   currentFeedbackData=data;
+   loadVisualReference(data);
+@@ -2249,11 +2274,11 @@
+   ].filter(Boolean);
+   if(isWatchStrap(data)){
+     const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
+-    return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
++    return odJoinSearchTerms(["replacement watch strap band",...known,...manual]);
+   }
+   if(refStarterBattery(data))return [refVehiclePartQuery(data),...manual].join(' ');
+   const verified=odVerifiedCatalogueModel(data);
+-  if(verified)return [refVehicleSearchBrand(data),verified.code,...manual].filter(Boolean).join(' ');
++  if(verified)return odJoinSearchTerms([refVehicleSearchBrand(data),verified.code,...manual]);
+   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
+   if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
+     const named=refFamilySpec(data);
+@@ -2269,7 +2294,7 @@
+   if(!terms.length&&usefulText(data.category))terms.push(data.category);
+   const unique=[];
+   for(const term of terms){if(!unique.some(x=>x.toLowerCase()===term.toLowerCase()))unique.push(term);}
+-  return unique.join(" ");
++  return odJoinSearchTerms(unique);
+ }
+ function updateShoppingSearches(data){
+   const rawQuery=buildShopSearchTerms(data),query=encodeURIComponent(rawQuery);
+@@ -2440,6 +2465,7 @@
+   delete corrected.identity_evidence_blocked;delete corrected.identity_model_disputed;
+   corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
+   corrected.value_estimate='Unconfirmed';
++  delete corrected.printed_model_confirmed;
+   corrected.explanation=`User-corrected identification: ${corrected.object}. Exact make/model and resale value remain unconfirmed; functionality was not tested.`;
+   corrected.warning='A user correction has been applied. The exact model and resale value remain unconfirmed.';
+   corrected.user_correction=true;
+--- a/scripts/android-ui-regression.test.mjs
++++ b/scripts/android-ui-regression.test.mjs
+@@ -148,7 +148,7 @@
+  refManufacturerPage:()=>null,refVehicleFamily:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',odHistoryReference:()=>({}),refPublicHttps:()=>false,
+  searchReferenceCatalogue:async()=>{lookups++;return {imageUrl:thumb,originalUrl:original,title:'First photo',alternatives:[{imageUrl:other,title:'Alternative'}]};},
+  setTimeout:f=>{const id=++tick;timers.set(id,f);return id;},clearTimeout:id=>timers.delete(id)};
+- const api=vm.runInNewContext(between('function refImageSource(', 'async function searchReferenceCatalogue(')+between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
++ const api=vm.runInNewContext(between('function odJoinSearchTerms(', 'function refExactQuery(')+between('function refImageSource(', 'async function searchReferenceCatalogue(')+between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
+  await api.loadVisualReference(data);assert.equal(image.src,thumb);
+  [...timers.values()][0]();assert.equal(image.src,original);
+  image.onerror();assert.equal(image.src,other);
+--- a/scripts/reference-family.test.mjs
++++ b/scripts/reference-family.test.mjs
+@@ -50,7 +50,7 @@
+  const c=h.indexOf('function odReferenceUnavailable('),d=h.indexOf('\n}',c)+2;
+  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+  const e=h.indexOf('function refImageSource('),f=h.indexOf('async function searchReferenceCatalogue(',e);
+- const api=vm.runInNewContext(h.slice(e,f)+'\n'+h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
++ const api=vm.runInNewContext(h.slice(h.indexOf('function odJoinSearchTerms('),h.indexOf('function refExactQuery('))+'\n'+h.slice(e,f)+'\n'+h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
+  return {ctx,get,load:data=>api.loadVisualReference(data,makeNode())};
+ }
+ const testProduct=Object.freeze({object:'Example Drill ABC-123',model_number:'ABC-123'});
+--- a/scripts/identity-engine.test.mjs
++++ b/scripts/identity-engine.test.mjs
+@@ -40,3 +40,20 @@
+   assert.equal(d.modelPriceSupported,false);
+   assert.match(d.result.next_photo,/main item on its own/);
+ });
++
++test("standalone battery explicit label survives component words and unrelated serial/charger codes",()=>{
++ const r={brand:"Shark",object:"Shark XSBT700EU removable lithium-ion battery pack for cordless vacuum",category:"battery",model:"XSBT700EU",model_number:"XSBT700EU",confidence:.99,exact_match_status:"likely",exact_match_confidence:.74,exact_match_evidence:"Battery pack model XSBT700EU printed on label."};
++ const label="Shark\nModel:\nXSBT700EU\nS/N: H25SS320A8H1\nXSBT700EU: 2450mAh 25.2V 61.74Wh\nCharger DK33-288080H";
++ const code=strictOcrIdentity(r,null,ocr(label));
++ assert.equal(code?.code,"XSBT700EU");assert.equal(code?.explicit,true);
++ for(const text of ["Shark\nSerial: XSBT700EU","Shark\nModel: XSBT700EU/XY","Shark\nModel: XSBT700EU\nModel: XSBT701EU","Shark\nModel: XSBT700EU\nXSBT701EU","Shark\nCharger Model: XSBT700EU"]){
++   assert.equal(strictOcrIdentity(r,null,ocr(text)),null,text);
++ }
++ assert.equal(strictOcrIdentity(r,null,JSON.stringify([{photo:1,text:"Shark"},{photo:2,text:"Model: XSBT700EU"}])),null);
++});
++
++test("separate same-brand accessory label does not invalidate an independently read main tool label",()=>{
++ const main={...p,exact_match_evidence:"Drill label reads DCD776; battery model DCB181."};
++ const data=JSON.stringify([{photo:1,text:"DEWALT\nModel: DCD776"},{photo:2,text:"DEWALT\nBattery\nModel: DCB181"}]);
++ assert.equal(strictOcrIdentity(main,null,data)?.code,"DCD776");
++});
+--- a/scripts/direct-output-guard.test.mjs
++++ b/scripts/direct-output-guard.test.mjs
+@@ -35,3 +35,9 @@
+  const r=guardDirectResult({...result,confidence:.4,exact_match_evidence:"Definitely the exact model",case_file_summary:"Exact model proven"}, {brand:"Samsung",code:"SM-R630"});
+  assert.equal(r.exact_match_status,"not_confirmed");assert.match(r.exact_match_evidence,/not identified/);assert.doesNotMatch(r.case_file_summary,/proven/);
+ });
++
++test("explicit same-photo model label is surfaced without pretending a catalogue confirmed the match",()=>{
++ const r=guardDirectResult({...result,exact_match_status:"likely",next_photo:"Photograph model label"},{brand:"Samsung",code:"SM-R630",explicit:true});
++ assert.equal(r.printed_model_confirmed,true);assert.equal(r.exact_match_status,"likely");assert.match(r.exact_match_evidence,/Catalogue.*not independently verified/);
++ assert.equal(guardDirectResult({...result,confidence:.4},{brand:"Samsung",code:"SM-R630",explicit:true}).printed_model_confirmed,undefined);
++});
+--- a/supabase/functions/investigate-object-free-preview/identity-engine.mjs
++++ b/supabase/functions/investigate-object-free-preview/identity-engine.mjs
+@@ -58,6 +58,33 @@
+   const pieces=String(code??"").normalize("NFKC").trim().split(/[\s‐‑‒–—−/-]+/).filter(Boolean);
+   return pieces.length>0&&new RegExp("(^|[^a-z0-9])"+pieces.map(escape).join("[\\s‐‑‒–—−/-]*")+"(?=$|[^a-z0-9])","i").test(String(text??"").normalize("NFKC"));
+ }
++// An explicit model field on the main photographed component is stronger
++// than an incidental mention of "battery" or "charger" in AI evidence.
++// Require the returned model, exact label role, maker on the same original
++// photo, and no separately labelled competing model. Never infer a new code.
++function explicitSamePhotoModel(primary,verification,grouped) {
++  const brand=primary?.brand,code=primary?.model_number;
++  if(!known(brand)||!known(code)||!/[a-z]/i.test(code)||!/\d/.test(code)||norm(code).length<4)return null;
++  if(verification?.verdict==="disagree"||verification&&known(verification.brand)&&!sameMaker(brand,verification.brand))return null;
++  const modelLabel=/^\s*(?:model(?:\s+(?:number|no\.?|code))?|model\s*#)\s*[:#.-]?\s*([a-z0-9][a-z0-9 ._/-]{2,38})\s*$/i;
++  const photos=[...grouped.values()];
++  let matched=false;
++  for(const text of photos){
++    const lines=text.normalize('NFKC').split(/\r?\n/);
++    let localMatch=false,localConflict=false;
++    for(let i=0;i<lines.length;i++){
++      // Accept printed "Model:" followed on the next line by the code.
++      const line=lines[i].trim();const next=/^model(?:\s+(?:number|no\.?|code))?\s*[:#.-]?$/i.test(line)?line+' '+(lines[i+1]||'').trim():line;
++      const read=next.match(modelLabel)?.[1]?.trim();
++      if(!read||!/[a-z]/i.test(read)||!/\d/.test(read))continue;
++      if(norm(read)!==norm(code)){localConflict=true;continue;}
++      if(codeOnText(text,brand)&&modelCodeOnLabel(text,code,primary)&&modelCodeOnLabel(next,code,primary))localMatch=true;
++    }
++    if(localMatch&&localConflict)return {conflicting:true};
++    matched ||= localMatch;
++  }
++  return matched?{brand,code,explicit:true}:null;
++}
+ export function strictOcrIdentity(primary,verification,ocrEvidence) {
+   if(blockedIdentityReason(primary))return null;
+   let pair=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
+@@ -76,6 +103,9 @@
+     const componentMain=/^(?:battery(?: pack)?|charger|charging case|cradle|accessory|replacement part|spare part)s?$/.test(category);
+     if(componentMain && compareObjectTypes(primary,verification)==="agree")pair=agreed;
+   }
++  const explicit = explicitSamePhotoModel(primary,verification,grouped);
++  if(explicit?.conflicting)return null;
++  if(explicit)pair=explicit;
+   if(!pair)return null;
+   const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&modelCodeOnLabel(t,pair.code,primary));
+   if(!relevant.length)return null;
+--- a/supabase/functions/investigate-object-free-preview/direct-output-guard.mjs
++++ b/supabase/functions/investigate-object-free-preview/direct-output-guard.mjs
+@@ -20,6 +20,12 @@
+   out.exact_match_confidence=Number.isFinite(exactConfidence)?Math.max(0,Math.min(1,exactConfidence)):0;
+   const corroborated=!!confirmedOcr&&known(out.brand)&&known(out.model_number)&&norm(out.brand)===norm(confirmedOcr.brand)&&norm(out.model_number)===norm(confirmedOcr.code);
+   const disputed=!corroborated&&disputedModelEvidence(result,originals);
++  delete out.printed_model_confirmed;
++  if(corroborated&&confirmedOcr.explicit===true&&!originalBlocked&&out.confidence>=.85){
++    out.printed_model_confirmed=true;
++    out.exact_match_evidence="Maker and printed main-item model code match the text independently read from the same photo. Catalogue, authenticity and compatibility are not independently verified.";
++    if(/(?:model|maker|manufacturer|label)/i.test(String(out.next_photo||"")))out.next_photo="Printed model code read; check manufacturer specifications if exact variant or compatibility matters.";
++  }
+   if(out.exact_match_status==="exact"&&!corroborated){
+     out.exact_match_status="likely";
+     out.exact_match_confidence=Math.min(out.exact_match_confidence,.74);
+@@ -42,6 +48,7 @@
+   if(out.exact_match_status==="not_confirmed")out.exact_match_confidence=0;
+   const blocked=originalBlocked||blockedIdentityReason(out)||(!known(out.object)?'uncertain_object':'');
+   if(blocked){
++    delete out.printed_model_confirmed;
+     out.identity_evidence_blocked=blocked;
+     out.exact_match_status="not_confirmed";
+     out.exact_match_confidence=0;
+@@ -67,6 +74,7 @@
+     if(mixed){out.brand="Unknown";out.manufacturer="Unknown";out.confidence=Math.min(out.confidence,.55);out.next_photo="Photograph one item on its own, then add its label.";out.warning=out.exact_match_evidence;}
+     else if(!known(out.next_photo)||/^(?:no (?:additional|further)|none\b|not needed\b|not applicable\b)/i.test(out.next_photo.trim()))out.next_photo="Photograph the main item clearly on its own and add a label photo if possible.";
+   }else if(disputed){
++    delete out.printed_model_confirmed;
+     // Do not display an identifier contradicted by the actual text as a
+     // "likely match", and do not pass it to catalogue/retailer searches.
+     out.identity_model_disputed=true;
+--- a/supabase/functions/investigate-object-free-preview/index.ts
++++ b/supabase/functions/investigate-object-free-preview/index.ts
+@@ -794,7 +794,7 @@
+                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
+                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
+-                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial, battery and charger identifiers; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
++                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+                 "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+               ].join(" "),
+             },
+--- a/supabase/functions/investigate-object-preview/index.ts
++++ b/supabase/functions/investigate-object-preview/index.ts
+@@ -828,7 +828,7 @@
+                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
+                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
+-                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial, battery and charger identifiers; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
++                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+                 "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+               ].join(" "),
+             },
+--- a/supabase/functions/investigate-object/index.ts
++++ b/supabase/functions/investigate-object/index.ts
+@@ -827,7 +827,7 @@
+                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
+                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
+-                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial, battery and charger identifiers; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
++                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+                 "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+               ].join(" "),
+             },

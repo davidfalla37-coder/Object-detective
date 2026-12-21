@@ -1,0 +1,88 @@
+--- a/identity-engine.mjs
++++ b/identity-engine.mjs
+@@ -58,6 +58,33 @@
+   const pieces=String(code??"").normalize("NFKC").trim().split(/[\s‐‑‒–—−/-]+/).filter(Boolean);
+   return pieces.length>0&&new RegExp("(^|[^a-z0-9])"+pieces.map(escape).join("[\\s‐‑‒–—−/-]*")+"(?=$|[^a-z0-9])","i").test(String(text??"").normalize("NFKC"));
+ }
++// An explicit model field on the main photographed component is stronger
++// than an incidental mention of "battery" or "charger" in AI evidence.
++// Require the returned model, exact label role, maker on the same original
++// photo, and no separately labelled competing model. Never infer a new code.
++function explicitSamePhotoModel(primary,verification,grouped) {
++  const brand=primary?.brand,code=primary?.model_number;
++  if(!known(brand)||!known(code)||!/[a-z]/i.test(code)||!/\d/.test(code)||norm(code).length<4)return null;
++  if(verification?.verdict==="disagree"||verification&&known(verification.brand)&&!sameMaker(brand,verification.brand))return null;
++  const modelLabel=/^\s*(?:model(?:\s+(?:number|no\.?|code))?|model\s*#)\s*[:#.-]?\s*([a-z0-9][a-z0-9 ._/-]{2,38})\s*$/i;
++  const photos=[...grouped.values()];
++  let matched=false;
++  for(const text of photos){
++    const lines=text.normalize('NFKC').split(/\r?\n/);
++    let localMatch=false,localConflict=false;
++    for(let i=0;i<lines.length;i++){
++      // Accept printed "Model:" followed on the next line by the code.
++      const line=lines[i].trim();const next=/^model(?:\s+(?:number|no\.?|code))?\s*[:#.-]?$/i.test(line)?line+' '+(lines[i+1]||'').trim():line;
++      const read=next.match(modelLabel)?.[1]?.trim();
++      if(!read||!/[a-z]/i.test(read)||!/\d/.test(read))continue;
++      if(norm(read)!==norm(code)){localConflict=true;continue;}
++      if(codeOnText(text,brand)&&modelCodeOnLabel(text,code,primary)&&modelCodeOnLabel(next,code,primary))localMatch=true;
++    }
++    if(localMatch&&localConflict)return {conflicting:true};
++    matched ||= localMatch;
++  }
++  return matched?{brand,code,explicit:true}:null;
++}
+ export function strictOcrIdentity(primary,verification,ocrEvidence) {
+   if(blockedIdentityReason(primary))return null;
+   let pair=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
+@@ -76,6 +103,9 @@
+     const componentMain=/^(?:battery(?: pack)?|charger|charging case|cradle|accessory|replacement part|spare part)s?$/.test(category);
+     if(componentMain && compareObjectTypes(primary,verification)==="agree")pair=agreed;
+   }
++  const explicit = explicitSamePhotoModel(primary,verification,grouped);
++  if(explicit?.conflicting)return null;
++  if(explicit)pair=explicit;
+   if(!pair)return null;
+   const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&modelCodeOnLabel(t,pair.code,primary));
+   if(!relevant.length)return null;
+--- a/direct-output-guard.mjs
++++ b/direct-output-guard.mjs
+@@ -20,6 +20,12 @@
+   out.exact_match_confidence=Number.isFinite(exactConfidence)?Math.max(0,Math.min(1,exactConfidence)):0;
+   const corroborated=!!confirmedOcr&&known(out.brand)&&known(out.model_number)&&norm(out.brand)===norm(confirmedOcr.brand)&&norm(out.model_number)===norm(confirmedOcr.code);
+   const disputed=!corroborated&&disputedModelEvidence(result,originals);
++  delete out.printed_model_confirmed;
++  if(corroborated&&confirmedOcr.explicit===true&&!originalBlocked&&out.confidence>=.85){
++    out.printed_model_confirmed=true;
++    out.exact_match_evidence="Maker and printed main-item model code match the text independently read from the same photo. Catalogue, authenticity and compatibility are not independently verified.";
++    if(/(?:model|maker|manufacturer|label)/i.test(String(out.next_photo||"")))out.next_photo="Printed model code read; check manufacturer specifications if exact variant or compatibility matters.";
++  }
+   if(out.exact_match_status==="exact"&&!corroborated){
+     out.exact_match_status="likely";
+     out.exact_match_confidence=Math.min(out.exact_match_confidence,.74);
+@@ -42,6 +48,7 @@
+   if(out.exact_match_status==="not_confirmed")out.exact_match_confidence=0;
+   const blocked=originalBlocked||blockedIdentityReason(out)||(!known(out.object)?'uncertain_object':'');
+   if(blocked){
++    delete out.printed_model_confirmed;
+     out.identity_evidence_blocked=blocked;
+     out.exact_match_status="not_confirmed";
+     out.exact_match_confidence=0;
+@@ -67,6 +74,7 @@
+     if(mixed){out.brand="Unknown";out.manufacturer="Unknown";out.confidence=Math.min(out.confidence,.55);out.next_photo="Photograph one item on its own, then add its label.";out.warning=out.exact_match_evidence;}
+     else if(!known(out.next_photo)||/^(?:no (?:additional|further)|none\b|not needed\b|not applicable\b)/i.test(out.next_photo.trim()))out.next_photo="Photograph the main item clearly on its own and add a label photo if possible.";
+   }else if(disputed){
++    delete out.printed_model_confirmed;
+     // Do not display an identifier contradicted by the actual text as a
+     // "likely match", and do not pass it to catalogue/retailer searches.
+     out.identity_model_disputed=true;
+--- a/index.ts
++++ b/index.ts
+@@ -794,7 +794,7 @@
+                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
+                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
+-                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial, battery and charger identifiers; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
++                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+                 "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+               ].join(" "),
+             },

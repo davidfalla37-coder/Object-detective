@@ -8,8 +8,9 @@ const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const executable=process.env.OD_CHROMIUM||(fs.existsSync(chromium.executablePath())?chromium.executablePath():'/usr/lib/chromium/chromium');
 let available=true;try{fs.accessSync(executable,fs.constants.X_OK)}catch{available=false}
+if(!available&&process.env.OD_REQUIRE_BROWSER==='1')throw new Error('Required test browser is unavailable');
 const tiers=[['Free','OD_FREE',5],['Pro','OD_PRO',15],['iPhone web','OD_IOS',5]];
-const fixture={engine_revision:'identity-v3',object:'Test cordless drill',category:'Power tool',purpose:'Drilling',brand:'Test Maker',manufacturer:'Test Maker',model:'Unknown',model_number:'Unknown',part_number:'Unknown',variant:'Unknown',exact_match_status:'not_confirmed',exact_match_confidence:0,confidence:.92,condition:'Used',condition_grade:'used',value_estimate:'£15–£30',value_reasoning:'Test fixture',explanation:'Mocked result for UI testing',compatibility:'Not verified',next_photo:'Show the label',is_vehicle_part:false,warning:'Mocked only',condition_evidence:'Used',case_file_summary:'Test fixture',identifying_clues:'Mocked',buyer_seller_check:'Verify',completeness_check:'Unknown',confidence_booster:'Label',age_era_estimate:'Unknown'};
+const fixture={engine_revision:'identity-v3',object:'Test cordless drill',category:'Power tool',purpose:'Drilling',brand:'Test Maker',manufacturer:'Test Maker',model:'Unknown',model_number:'Unknown',part_number:'Unknown',variant:'Unknown',exact_match_status:'not_confirmed',exact_match_confidence:0,confidence:.92,condition:'Used',condition_grade:'used',value_estimate:'£15–£30',value_reasoning:'Test fixture',explanation:'Mocked result for UI testing',compatibility:'Not verified',next_photo:'Show the label',is_vehicle_part:false,warning:'Mocked only',condition_evidence:'Visible scratches and scuffs',case_file_summary:'Test fixture',identifying_clues:'Mocked',buyer_seller_check:'Verify',completeness_check:'Unknown',confidence_booster:'Label',age_era_estimate:'Unknown'};
 for(const [tier,key,limit] of tiers)test(tier+' real mobile-size browser: capture, result, history, correction, barcode, clear and photo deletion',{timeout:60000,skip:available?false:'A Chromium browser executable is not installed; real-browser run pending.'},async()=>{
  const source=fs.readFileSync(process.env[key],'utf8');
  const browser=await chromium.launch({executablePath:executable,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -20,12 +21,15 @@ for(const [tier,key,limit] of tiers)test(tier+' real mobile-size browser: captur
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'*'}});
    if(url.hostname==='od-test.local'&&url.pathname==='/')return route.fulfill({contentType:'text/html',body:source});
    if(url.pathname.includes('investigate-object')){requests.push('identity');return route.fulfill({json:fixture,headers:{'access-control-allow-origin':'*'}})}
    if(url.pathname.includes('lookup-barcode-preview')){
      const body=route.request().postDataJSON();requests.push('barcode-'+(body.mode||'main'));
      return route.fulfill({json:body.mode==='extras'?{code:body.code,price:null,image:null}:{found:true,code:body.code,product:{name:'19 Crimes Red Wine',brand:'19 Crimes',type:'Wine'},source:'Test fixture',sourceUrl:'https://example.test/test'},headers:{'access-control-allow-origin':'*'}});
    }
+   if(url.hostname==='upload.wikimedia.org')return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64')});
+   if(url.hostname==='commons.wikimedia.org')return route.fulfill({json:{query:{pages:{1:{title:'File:Test Maker cordless drill.png',imageinfo:[{url:'https://upload.wikimedia.org/od-test.png',thumburl:'https://upload.wikimedia.org/od-test.png',extmetadata:{Artist:{value:'Synthetic browser test'},LicenseShortName:{value:'CC BY 4.0'}}}]}}}},headers:{'access-control-allow-origin':'*'}});
    // Do not permit live catalogue, analytics, AI or any other external requests.
    return route.fulfill({status:200,json:url.hostname==='api.openverse.org'?{results:[]}:{query:{pages:{}}},headers:{'access-control-allow-origin':'*'}});
  });
@@ -45,6 +49,15 @@ for(const [tier,key,limit] of tiers)test(tier+' real mobile-size browser: captur
  await page.waitForFunction(()=>!document.getElementById('result').classList.contains('hidden'));
  assert.equal(requests.filter(x=>x==='identity').length,1);
  assert.match(await page.locator('#confidence').textContent(),/92%/);
+ assert.match(await page.locator('#condition_badge').textContent(),/Visible signs of wear/);
+ for(const width of [320,360,390,430]){
+   await page.setViewportSize({width,height:844});
+   const geometry=await page.locator('#condition_badge').evaluate(e=>{const b=e.getBoundingClientRect(),row=e.closest('.row').getBoundingClientRect();return{left:b.left,right:b.right,rowLeft:row.left,rowRight:row.right,viewport:innerWidth}});
+   assert.ok(geometry.left>=geometry.rowLeft-1&&geometry.right<=geometry.rowRight+1&&geometry.right<=geometry.viewport+1,JSON.stringify({width,geometry}));
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(()=>{const e=document.getElementById('visual-reference-image');return e.style.display!=='none'&&e.naturalWidth>0});
+ assert.ok(await page.locator('#visual-user-photo').isVisible());
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('object-detective-history-v1')||'[]').length===1);
  await page.locator('.od-new-investigation').click();
  await page.waitForFunction(n=>document.getElementById('photo-count').textContent.includes('0 of '+n),limit);

@@ -1,0 +1,116 @@
+--- a/app/src/main/assets/index-2.html
++++ b/app/src/main/assets/index-2.html
+@@ -423,6 +423,16 @@
+ #result #vehicle-shops .buttons,#result #general-buy-shops,#result #od-specialist-shops,#result #vehicle-buy-shops{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ @media(max-width:340px){#result #vehicle-shops .buttons,#result #general-buy-shops,#result #od-specialist-shops,#result #vehicle-buy-shops{grid-template-columns:minmax(0,1fr)}}
+ </style>
++<style id="od-result-fit-20261221">
++#result .od-summary-grid .row{min-width:0;max-width:100%;box-sizing:border-box;padding:7px}
++#result .od-summary-grid .label,#result .od-summary-grid .value{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
++#result #condition_badge{display:inline-block;width:auto;max-width:100%;min-width:0;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-size:12px;padding:6px 8px;border-radius:10px;margin-top:4px}
++#result .od-summary-grid .value{font-size:14px;line-height:1.3}
++#result .od-condition-input{padding:8px;margin:8px 0}
++#result #visual-reference .visual-reference-credit{margin:4px 0}
++#result .od-fold>summary{padding:8px 10px}
++#result .od-fold{margin:5px 0}
++</style>
+ </head>
+ <body>
+ <main>
+@@ -535,7 +545,7 @@
+     <section class="card visual-reference hidden" id="visual-reference" aria-live="polite">
+       <h3>Visual reference comparison</h3>
+       <p class="visual-reference-note" id="visual-reference-note">Looking for a genuine reference photograph…</p>
+-      <p class="od-zoom-hint">Tap either photograph to enlarge and zoom.</p>
++      <p class="od-zoom-hint">Tap a photograph to enlarge and zoom.</p>
+       <div class="visual-comparison-grid">
+         <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
+         <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"><div id="od-reference-empty" class="od-reference-empty">Searching…</div></div>
+@@ -1366,10 +1376,24 @@
+   const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
+   return [...new Set(ids)];
+ }
++function odJoinSearchTerms(parts){
++  const out=[];
++  const normal=token=>token.normalize('NFKC').toLowerCase().replace(/[,:;]+$/g,'');
++  const contains=(hay,needle)=>needle.length>0&&hay.some((_,i)=>needle.every((word,j)=>hay[i+j]===word));
++  for(const item of parts){
++    const term=typeof item==='string'?item.trim():'';if(!term||/^unknown(?:\s*\([^)]*\))?$/i.test(term))continue;
++    const words=term.split(/\s+/), normalized=words.map(normal), existing=out.map(normal);
++    if(contains(existing,normalized))continue;
++    // Only remove a duplicated leading phrase (brand, model, or their combination).
++    let start=0;while(start<normalized.length&&contains(existing,normalized.slice(0,start+1)))start++;
++    out.push(...words.slice(start));
++  }
++  return out.join(' ');
++}
+ function refExactQuery(data){
+   const id=refIds(data)[0];if(!id)return '';
+   const brand=String(data.brand||'').trim();
+-  return [refWords(brand).length?brand:'',id].filter(Boolean).join(' ');
++  return odJoinSearchTerms([refWords(brand).length?brand:'',id]);
+ }
+ function refHasId(text,id){
+  const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
+@@ -1944,7 +1968,7 @@
+     userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
+   }
+   const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
+-  const query=[...new Set(queryParts)].join(' ').slice(0,180);
++  const query=odJoinSearchTerms(queryParts).slice(0,180);
+   const openverseSource=document.getElementById('visual-openverse-source');openverseSource.classList.add('hidden');openverseSource.removeAttribute('href');
+   const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
+   const official=data.identity_evidence_blocked?null:refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
+@@ -2302,8 +2326,9 @@
+   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
+   const catalogueModel=odVerifiedCatalogueModel(data);
+   const exactStatus=data.exact_match_status||'not_confirmed';
++  const printedConfirmed=data.printed_model_confirmed===true&&!data.identity_evidence_blocked&&!data.identity_model_disputed&&!data.user_correction;
+   const exactLabels={exact:'AI reports an exact match',likely:isWholeVehicleResult(data)?'Likely match — verify vehicle specification':'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
+-  document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
++  document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):printedConfirmed?'Printed model code confirmed — catalogue not verified':(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
+   document.getElementById('exact-match-evidence').textContent=catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
+   currentFeedbackData=data;
+   window.odProRefresh?.(odConditionPresentation(data));
+@@ -2567,11 +2592,11 @@
+   ].filter(Boolean);
+   if(isWatchStrap(data)){
+     const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
+-    return [...new Set(["replacement watch strap band",...known,...manual].map(x=>x.trim()).filter(Boolean))].join(" ");
++    return odJoinSearchTerms(["replacement watch strap band",...known,...manual]);
+   }
+   if(refStarterBattery(data))return [refVehiclePartQuery(data),...manual].join(' ');
+   const verified=odVerifiedCatalogueModel(data);
+-  if(verified)return [refVehicleSearchBrand(data),verified.code,...manual].filter(Boolean).join(' ');
++  if(verified)return odJoinSearchTerms([refVehicleSearchBrand(data),verified.code,...manual]);
+   const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
+   if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
+     const named=refFamilySpec(data);
+@@ -2587,7 +2612,7 @@
+   if(!terms.length&&usefulText(data.category))terms.push(data.category);
+   const unique=[];
+   for(const term of terms){if(!unique.some(x=>x.toLowerCase()===term.toLowerCase()))unique.push(term);}
+-  return unique.join(" ");
++  return odJoinSearchTerms(unique);
+ }
+ function updateShoppingSearches(data){
+   const rawQuery=buildShopSearchTerms(data),query=encodeURIComponent(rawQuery);
+@@ -2758,6 +2783,7 @@
+   delete corrected.identity_evidence_blocked;delete corrected.identity_model_disputed;
+   corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
+   corrected.value_estimate='Unconfirmed';
++  delete corrected.printed_model_confirmed;
+   corrected.explanation=`User-corrected identification: ${corrected.object}. Exact make/model and resale value remain unconfirmed; functionality was not tested.`;
+   corrected.warning='A user correction has been applied. The exact model and resale value remain unconfirmed.';
+   corrected.user_correction=true;
+--- a/scripts/reference-family.test.mjs
++++ b/scripts/reference-family.test.mjs
+@@ -49,7 +49,7 @@
+  const c=h.indexOf('function odReferenceUnavailable('),d=h.indexOf('\n}',c)+2;
+  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+  const e=h.indexOf('function refImageSource('),f=h.indexOf('async function searchReferenceCatalogue(',e);
+- const api=vm.runInNewContext(h.slice(e,f)+'\n'+h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
++ const api=vm.runInNewContext(h.slice(h.indexOf('function odJoinSearchTerms('),h.indexOf('function refExactQuery('))+'\n'+h.slice(e,f)+'\n'+h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
+  return {ctx,get,load:data=>api.loadVisualReference(data,makeNode())};
+ }
+ const testProduct=Object.freeze({object:'Example Drill ABC-123',model_number:'ABC-123'});
