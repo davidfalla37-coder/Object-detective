@@ -23,7 +23,7 @@ for(const [tier,key,limit] of tiers)test(tier+' real mobile-size browser: captur
    const url=new URL(route.request().url());
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'*'}});
    if(url.hostname==='od-test.local'&&url.pathname==='/')return route.fulfill({contentType:'text/html',body:source});
-   if(url.pathname.includes('investigate-object')){requests.push('identity');return route.fulfill({json:fixture,headers:{'access-control-allow-origin':'*'}})}
+   if(url.pathname.includes('investigate-object')){const body=route.request().postDataJSON();assert.ok(body.images.length>=1);assert.ok(Array.isArray(body.extractedEvidence));assert.ok(!('detailImages' in body),'Unused OCR image crops must never be uploaded');requests.push('identity');return route.fulfill({json:fixture,headers:{'access-control-allow-origin':'*'}})}
    if(url.pathname.includes('lookup-barcode-preview')){
      const body=route.request().postDataJSON();requests.push('barcode-'+(body.mode||'main'));
      return route.fulfill({json:body.mode==='extras'?{code:body.code,price:null,image:null}:{found:true,code:body.code,product:{name:'19 Crimes Red Wine',brand:'19 Crimes',type:'Wine'},source:'Test fixture',sourceUrl:'https://example.test/test'},headers:{'access-control-allow-origin':'*'}});

@@ -26,6 +26,19 @@
        <div class="visual-comparison-grid">
          <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
          <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"><div id="od-reference-empty" class="od-reference-empty">Searching…</div></div>
+@@ -1151,10 +1161,10 @@
+     statusBox.textContent='Reading labels across your photos…';
+     const [images,nativeEvidence]=await Promise.all([proEvidenceSheets(originalImages),extractOnDeviceText(ocrInputs)]);
+     const extractedEvidence=proGroupEvidence(nativeEvidence,originalImages.length);
+-    const detailImages=files.length<=5?ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image):[];
++    // Retain all original views, composite sheets and local OCR; skip unused crop upload.
+     if(generation!==investigationGeneration||controller.signal.aborted)return;
+     statusBox.textContent='Comparing visual evidence with product records…';
+-    const response=await fetch(PRIMARY_IDENTITY_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,detailImages,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence})});
++    const response=await fetch(PRIMARY_IDENTITY_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence})});
+     const data=await response.json().catch(()=>({}));
+     if(generation!==investigationGeneration)return;
+     if(!response.ok)throw new Error(data?.error?.message||data?.error||'Investigation failed');
 @@ -1366,10 +1376,24 @@
    const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
    return [...new Set(ids)];

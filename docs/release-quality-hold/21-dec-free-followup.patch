@@ -26,7 +26,22 @@
        <div class="visual-comparison-grid">
          <div><label>Your photograph</label><img id="visual-user-photo" alt="Your photographed object"></div>
          <div><label>Possible reference</label><img id="visual-reference-image" alt="Possible catalogue or reference photograph"><div id="od-reference-empty" class="od-reference-empty">Searching…</div></div>
-@@ -1147,10 +1157,24 @@
+@@ -968,11 +978,12 @@
+     }
+     const {images,ocrInputs}=await preparePhotoEvidence(files,1800,controller.signal);
+     markStage('image_preparation_ms');
+-    const detailCrops=ocrInputs.filter((_,index)=>index%2===1).map(entry=>entry.image);
++    // Crops are needed for local OCR; current shared services pass only full images to the model.
++    // Do not upload those unused duplicate image bytes.
+     const extractedEvidence=await extractOnDeviceText(ocrInputs);
+     markStage('ocr_ms');
+     if(generation!==investigationGeneration)return;
+-    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,detailImages:detailCrops,extractedEvidence,photoCount:files.length,mode:'multi-angle-accuracy'})});
++    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,extractedEvidence,photoCount:files.length,mode:'multi-angle-accuracy'})});
+     const data=await response.json().catch(()=>({}));
+     markStage('request_and_response_ms');
+     if(!response.ok)throw new Error(data?.error?.message||data?.error||`Investigation failed (${response.status})`);
+@@ -1147,10 +1158,24 @@
    const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
    return [...new Set(ids)];
  }
@@ -52,7 +67,7 @@
  }
  function refHasId(text,id){
   const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
-@@ -1721,7 +1745,7 @@
+@@ -1721,7 +1746,7 @@
      userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
    }
    const queryParts=[data.brand,data.model_number,data.reported_model_code,data.model,data.part_number,data.object].map(v=>String(v||'').trim()).filter(v=>v&&v.toLowerCase()!=='unknown');
@@ -61,7 +76,7 @@
    const openverseSource=document.getElementById('visual-openverse-source');openverseSource.classList.add('hidden');openverseSource.removeAttribute('href');
    const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
    const official=data.identity_evidence_blocked?null:refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
-@@ -1977,14 +2001,15 @@
+@@ -1977,14 +2002,15 @@
    const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
    const exactStatus=data.exact_match_status||'not_confirmed';
    const valueBasis=document.getElementById('value-basis');valueBasis.textContent=usefulText(data.value_reasoning)||'AI estimate only; not checked against completed sales.';
@@ -81,7 +96,7 @@
    document.getElementById('exact-match-evidence').textContent=catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
    currentFeedbackData=data;
    loadVisualReference(data);
-@@ -2249,11 +2274,11 @@
+@@ -2249,11 +2275,11 @@
    ].filter(Boolean);
    if(isWatchStrap(data)){
      const known=[data.brand,data.model,data.model_number].map(usefulText).filter(Boolean);
@@ -95,7 +110,7 @@
    const exactCode=usefulText(data.model_number)||usefulText(data.reported_model_code);
    if(!manual.length&&exactCode&&data.exact_match_status==="exact"){
      const named=refFamilySpec(data);
-@@ -2269,7 +2294,7 @@
+@@ -2269,7 +2295,7 @@
    if(!terms.length&&usefulText(data.category))terms.push(data.category);
    const unique=[];
    for(const term of terms){if(!unique.some(x=>x.toLowerCase()===term.toLowerCase()))unique.push(term);}
@@ -104,7 +119,7 @@
  }
  function updateShoppingSearches(data){
    const rawQuery=buildShopSearchTerms(data),query=encodeURIComponent(rawQuery);
-@@ -2440,6 +2465,7 @@
+@@ -2440,6 +2466,7 @@
    delete corrected.identity_evidence_blocked;delete corrected.identity_model_disputed;
    corrected.exact_match_evidence=`User correction applied: ${brand||typedObject}. Exact model is still unconfirmed.`;
    corrected.value_estimate='Unconfirmed';
@@ -169,6 +184,18 @@
 + assert.equal(r.printed_model_confirmed,true);assert.equal(r.exact_match_status,"likely");assert.match(r.exact_match_evidence,/Catalogue.*not independently verified/);
 + assert.equal(guardDirectResult({...result,confidence:.4},{brand:"Samsung",code:"SM-R630",explicit:true}).printed_model_confirmed,undefined);
 +});
+--- a/scripts/verify-identification-reliability.sh
++++ b/scripts/verify-identification-reliability.sh
+@@ -53,7 +53,8 @@
+ 
+ node --test scripts/valuation-range.test.mjs
+ grep -Fq 'function fitMainPhoto()' "$app_file"
+-grep -Fq 'const detailCrops=ocrInputs.filter' "$app_file"
++grep -Fq 'await extractOnDeviceText(ocrInputs)' "$app_file"
++! grep -Fq 'detailImages:detailCrops' "$app_file"
+ 
+ # Exercise the fast single-model response guard used by the deployed Free preview.
+ node --test scripts/direct-output-guard.test.mjs
 --- a/supabase/functions/investigate-object-free-preview/identity-engine.mjs
 +++ b/supabase/functions/investigate-object-free-preview/identity-engine.mjs
 @@ -58,6 +58,33 @@

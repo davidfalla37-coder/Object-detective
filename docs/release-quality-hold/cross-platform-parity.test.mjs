@@ -106,3 +106,18 @@ test('all three share duplicate-free maker/model search terms, preserving comple
   assert.match(html,/printedConfirmed\?'Printed model code confirmed — catalogue not verified'/);
  }
 });
+
+test('all platforms retain every original view and native OCR, without uploading unused detail crops',()=>{
+ for(const html of [free,pro,ios]){
+   const start=html.indexOf('identify.onclick=async()=>{');
+   const end=html.indexOf('\nasync function inspectPhoto(',start);
+   assert.ok(start>=0&&end>start);
+   const handler=html.slice(start,end);
+   assert.match(handler,/preparePhotoEvidence\(files,/);
+   assert.match(handler,/extractOnDeviceText\(ocrInputs\)/);
+   assert.match(handler,/JSON\.stringify\(\{images,(?:extractedEvidence,)?photoCount:files\.length,/);
+   assert.doesNotMatch(handler,/JSON\.stringify\(\{images,detailImages/);
+ }
+ assert.match(pro,/proEvidenceSheets\(originalImages\)/);
+ assert.match(pro,/proGroupEvidence\(nativeEvidence,originalImages.length\)/);
+});
