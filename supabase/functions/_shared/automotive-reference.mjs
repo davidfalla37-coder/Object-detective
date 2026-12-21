@@ -1,3 +1,4 @@
+import {blockedIdentityReason,modelCodeOnLabel} from "./identity-label-evidence.mjs";
 // Generated from docs/automotive-identification-reference.json; original generic evidence only.
 export const AUTOMOTIVE_GROUPS = [
   {
@@ -1251,11 +1252,11 @@ function printedCode(result,ocr){
  if(/\b(?:mixed photos|different objects|conflicting|unreadable|unclear|not visible)\b/i.test([result.warning,result.exact_match_evidence].join(" ")))return null;
  const escaped=escapeRegex(code).replace(/\s+/g,"\\s+");
  const re=new RegExp("(?:^|[^A-Za-z0-9/_-])"+escaped+"(?:$|[^A-Za-z0-9/_-])","i");
- return (Array.isArray(ocr)?ocr:[]).some(p=>Number.isInteger(p?.photoIndex)&&p.photoIndex>=0&&p.photoIndex<15&&typeof p.text==="string"&&re.test(p.text.slice(0,5000))&&(" "+words(p.text.slice(0,5000))+" ").includes(" "+words(brand)+" ")&&!/\b(?:compatible|replacement|replica|not|possibly|unreadable)\b/i.test(p.text))?code:null;
+ return (Array.isArray(ocr)?ocr:[]).some(p=>Number.isInteger(p?.photoIndex)&&p.photoIndex>=0&&p.photoIndex<15&&typeof p.text==="string"&&re.test(p.text.slice(0,5000))&&modelCodeOnLabel(p.text.slice(0,5000),code,result)&&(" "+words(p.text.slice(0,5000))+" ").includes(" "+words(brand)+" ")&&!/\b(?:compatible|replacement|replica|not|possibly|unreadable)\b/i.test(p.text))?code:null;
 }
 
 function applyAutomotiveReference(result,ocr,groups){
- if(!result||result.is_vehicle_part!==true)return result;
+ if(!result||blockedIdentityReason(result)||result.is_vehicle_part!==true)return result;
  const part=identifyPartType(result.object,groups),code=printedCode(result,ocr);
  const safe="Vehicle fitment is unconfirmed. Verify the exact OEM/service part number against the manufacturer's vehicle-specific catalogue using the VIN or registration before ordering or fitting.";
  const safety="For safety-critical or high-voltage components, use a qualified technician. Do not dismantle, energise or depressurise a component for identification.";

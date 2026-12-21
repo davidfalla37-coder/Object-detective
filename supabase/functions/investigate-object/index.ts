@@ -827,7 +827,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
                 "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
-                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial, battery and charger identifiers; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+                "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
                 "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
               ].join(" "),
             },
@@ -955,7 +955,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     const normalized = normalizeResult(parsed);
     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
-    const result = guardDirectResult(normalized, confirmedOcr);
+    const result = guardDirectResult(normalized, confirmedOcr, originals);
     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
     return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
 

@@ -88,7 +88,8 @@ test('unverified Openverse metadata is not displayed as an image',()=>{
  const code=between('async function searchReferenceCatalogue(', 'let manualComparisonUrl=');
  assert.match(code,/refCommonsTitle\(item.sourceUrl\)/);
  assert.match(code,/originals\?\.query\?\.pages/);
- assert.match(code,/const remoteImage=!!refMediaUrl\(payload.imageUrl\)/);
+ assert.match(between('function refImageSource(', 'async function searchReferenceCatalogue('),/return refMediaUrl\(candidate\?\.imageUrl\)/);
+ assert.match(code,/while\(!refImageSource\(payload\)/);
  assert.match(code,/response.status===429/);
 });
 
@@ -147,7 +148,7 @@ test('reference photo retry, failed thumbnail and rejection recover without modi
  refManufacturerPage:()=>null,refVehicleFamily:()=>null,refExactQuery:()=>'',refDesignSpec:()=>null,odReferenceLead:()=>'',odLikelyFamilyQuery:()=>'',refCompactQuery:()=>'',odHistoryReference:()=>({}),refPublicHttps:()=>false,
  searchReferenceCatalogue:async()=>{lookups++;return {imageUrl:thumb,originalUrl:original,title:'First photo',alternatives:[{imageUrl:other,title:'Alternative'}]};},
  setTimeout:f=>{const id=++tick;timers.set(id,f);return id;},clearTimeout:id=>timers.delete(id)};
- const api=vm.runInNewContext(between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
+ const api=vm.runInNewContext(between('function odJoinSearchTerms(', 'function refExactQuery(')+between('function refImageSource(', 'async function searchReferenceCatalogue(')+between('let referenceRetryContext=', 'let manualComparisonUrl=')+'\n({loadVisualReference,next:()=>referenceNextCandidate?.(),retry:()=>referenceRetryContext})',ctx);
  await api.loadVisualReference(data);assert.equal(image.src,thumb);
  [...timers.values()][0]();assert.equal(image.src,original);
  image.onerror();assert.equal(image.src,other);

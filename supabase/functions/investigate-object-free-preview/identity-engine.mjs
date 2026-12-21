@@ -1,3 +1,4 @@
+import { blockedIdentityReason, modelCodeOnLabel } from "../_shared/identity-label-evidence.mjs";
 import { findOcrConfirmedModelCode, findAgreedVisualModelCode, applyDirectModelMarkIdentity } from "./identity-ocr.mjs";
 export const ENGINE_REVISION = "identity-v3";
 const known = v => typeof v === "string" && !!v.trim() && !/^(?:unknown(?:\s*\([^)]*\))?|unconfirmed|n\/a)$/i.test(v.trim());
@@ -57,7 +58,35 @@ function codeOnText(text,code) {
   const pieces=String(code??"").normalize("NFKC").trim().split(/[\s‐‑‒–—−/-]+/).filter(Boolean);
   return pieces.length>0&&new RegExp("(^|[^a-z0-9])"+pieces.map(escape).join("[\\s‐‑‒–—−/-]*")+"(?=$|[^a-z0-9])","i").test(String(text??"").normalize("NFKC"));
 }
+// An explicit model field on the main photographed component is stronger
+// than an incidental mention of "battery" or "charger" in AI evidence.
+// Require the returned model, exact label role, maker on the same original
+// photo, and no separately labelled competing model. Never infer a new code.
+function explicitSamePhotoModel(primary,verification,grouped) {
+  const brand=primary?.brand,code=primary?.model_number;
+  if(!known(brand)||!known(code)||!/[a-z]/i.test(code)||!/\d/.test(code)||norm(code).length<4)return null;
+  if(verification?.verdict==="disagree"||verification&&known(verification.brand)&&!sameMaker(brand,verification.brand))return null;
+  const modelLabel=/^\s*(?:model(?:\s+(?:number|no\.?|code))?|model\s*#)\s*[:#.-]?\s*([a-z0-9][a-z0-9 ._/-]{2,38})\s*$/i;
+  const photos=[...grouped.values()];
+  let matched=false;
+  for(const text of photos){
+    const lines=text.normalize('NFKC').split(/\r?\n/);
+    let localMatch=false,localConflict=false;
+    for(let i=0;i<lines.length;i++){
+      // Accept printed "Model:" followed on the next line by the code.
+      const line=lines[i].trim();const next=/^model(?:\s+(?:number|no\.?|code))?\s*[:#.-]?$/i.test(line)?line+' '+(lines[i+1]||'').trim():line;
+      const read=next.match(modelLabel)?.[1]?.trim();
+      if(!read||!/[a-z]/i.test(read)||!/\d/.test(read))continue;
+      if(norm(read)!==norm(code)){localConflict=true;continue;}
+      if(codeOnText(text,brand)&&modelCodeOnLabel(text,code,primary)&&modelCodeOnLabel(next,code,primary))localMatch=true;
+    }
+    if(localMatch&&localConflict)return {conflicting:true};
+    matched ||= localMatch;
+  }
+  return matched?{brand,code,explicit:true}:null;
+}
 export function strictOcrIdentity(primary,verification,ocrEvidence) {
+  if(blockedIdentityReason(primary))return null;
   let pair=findOcrConfirmedModelCode(primary,verification,ocrEvidence);
   let rows;try{rows=JSON.parse(ocrEvidence)}catch{return null}
   if(!Array.isArray(rows))return null;
@@ -66,16 +95,19 @@ export function strictOcrIdentity(primary,verification,ocrEvidence) {
   const excluded=labelRoleCodes(primary,verification);
   // Explicit model fields outrank incidental codes in descriptive evidence.
   const agreed=known(primary?.model_number)&&same(primary.model_number,verification?.model_number)&&sameMaker(primary.brand,verification?.brand)?{brand:primary.brand,code:primary.model_number}:null;
-  if(agreed&&!excluded.has(norm(agreed.code))&&[...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code)))pair=agreed;
+  if(agreed&&!excluded.has(norm(agreed.code))&&[...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&modelCodeOnLabel(t,agreed.code,primary)))pair=agreed;
   // A structured model agreed by both checks and printed alongside its maker
   // is evidence even when the investigated object is itself a component.
-  if(!pair && agreed && [...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&codeOnText(t,agreed.code))) {
+  if(!pair && agreed && [...grouped.values()].some(t=>codeOnText(t,agreed.brand)&&modelCodeOnLabel(t,agreed.code,primary))) {
     const category=String(primary.category??"").trim().toLowerCase();
     const componentMain=/^(?:battery(?: pack)?|charger|charging case|cradle|accessory|replacement part|spare part)s?$/.test(category);
     if(componentMain && compareObjectTypes(primary,verification)==="agree")pair=agreed;
   }
+  const explicit = explicitSamePhotoModel(primary,verification,grouped);
+  if(explicit?.conflicting)return null;
+  if(explicit)pair=explicit;
   if(!pair)return null;
-  const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&codeOnText(t,pair.code));
+  const relevant=[...grouped.values()].filter(t=>codeOnText(t,pair.brand)&&modelCodeOnLabel(t,pair.code,primary));
   if(!relevant.length)return null;
   const stem=norm(pair.code).match(/^[a-z]+/)?.[0]||"";
   for(const t of [...grouped.values()].filter(t=>codeOnText(t,pair.brand)))for(const m of t.matchAll(/\b[A-Z]{1,8}(?:[-/][A-Z]{0,5})?\d[A-Z0-9-]{1,14}\b/gi)){

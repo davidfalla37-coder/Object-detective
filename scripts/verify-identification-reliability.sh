@@ -6,7 +6,7 @@ for file in supabase/functions/investigate-object/index.ts supabase/functions/in
   grep -Fq 'model: "gpt-6.2-sol"' "$file"
   grep -Fq 'store: false' "$file"
   grep -Fq 'strictOcrIdentity(normalized, null, ocrEvidence)' "$file"
-  grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$file"
+  grep -Fq 'guardDirectResult(normalized, confirmedOcr, originals)' "$file"
   grep -Fq 'withPreviewCatalogue(withAutomotiveReference(result, originals), originals)' "$file"
   grep -Fq 'engine_revision: "identity-v3"' "$file"
   ! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$file"
@@ -53,7 +53,8 @@ NODE
 
 node --test scripts/valuation-range.test.mjs
 grep -Fq 'function fitMainPhoto()' "$app_file"
-grep -Fq 'const detailCrops=ocrInputs.filter' "$app_file"
+grep -Fq 'await extractOnDeviceText(ocrInputs)' "$app_file"
+! grep -Fq 'detailImages:detailCrops' "$app_file"
 
 # Exercise the fast single-model response guard used by the deployed Free preview.
 node --test scripts/direct-output-guard.test.mjs

@@ -35,3 +35,9 @@ test("uncertain object cannot retain contradictory exact-match evidence",()=>{
  const r=guardDirectResult({...result,confidence:.4,exact_match_evidence:"Definitely the exact model",case_file_summary:"Exact model proven"}, {brand:"Samsung",code:"SM-R630"});
  assert.equal(r.exact_match_status,"not_confirmed");assert.match(r.exact_match_evidence,/not identified/);assert.doesNotMatch(r.case_file_summary,/proven/);
 });
+
+test("explicit same-photo model label is surfaced without pretending a catalogue confirmed the match",()=>{
+ const r=guardDirectResult({...result,exact_match_status:"likely",next_photo:"Photograph model label"},{brand:"Samsung",code:"SM-R630",explicit:true});
+ assert.equal(r.printed_model_confirmed,true);assert.equal(r.exact_match_status,"likely");assert.match(r.exact_match_evidence,/Catalogue.*not independently verified/);
+ assert.equal(guardDirectResult({...result,confidence:.4},{brand:"Samsung",code:"SM-R630",explicit:true}).printed_model_confirmed,undefined);
+});

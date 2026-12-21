@@ -1,3 +1,4 @@
+import {blockedIdentityReason,modelCodeOnLabel} from "./identity-label-evidence.mjs";
 import { PRODUCTS } from "./product-catalogue-data.mjs";
 const norm=v=>String(v??"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const contains=(v,p)=>(" "+norm(v)+" ").includes(" "+norm(p)+" ");
@@ -71,7 +72,7 @@ function codeIn(text,code){
 }
 function plainEvidence(v){
  // Number abbreviations on printed labels are not negations.
- const text=norm(String(v).replace(/\b(model|part|serial|item|product|type|cat|ref)\s+no[.:#]+(?=\s*[a-z0-9])/gi,"$1 number "));
+ const text=norm(String(v).replace(/\b(model|part|serial|item|product|type|cat|ref)\s+no(?:[.:#]+|(?=\s+[a-z0-9]))(?=\s*[a-z0-9])/gi,"$1 number "));
  return !/\b(?:not|no|without|missing|unclear|possibly|maybe|unreadable|compatible|replacement|replica|different|conflict)\b/.test(text);
 }
 
@@ -112,9 +113,9 @@ export function catalogueTechnical(row,printed){
 // Exact catalogue model-number evidence is separate from AI confidence,
 // authenticity, condition, variant, vehicle fitment and whole-item verification.
 export function verifiedCatalogueModel(row,result,byPhoto,printed,index){
- if(!row||!printed||result.is_vehicle_part===true&&row.type==='car model'||carBadge(row))return null;
+ if(!row||!printed||blockedIdentityReason(result)||result.identity_model_disputed||result.is_vehicle_part===true&&row.type==='car model'||carBadge(row))return null;
  if(/\b(?:mixed|different|conflicting|conflict|mismatch|disagree|ambiguous|unreadable|unclear)\b/.test(norm([result.warning,result.exact_match_evidence,result.identifying_clues].join(' '))))return null;
- const codes=[...new Map(row.codes.map(c=>[codeKey(c),c])).values()].filter(c=>codeKey(c).length>=4&&/[a-z]/i.test(c)&&/\d/.test(c)&&index.get(codeKey(c))?.size===1&&[...byPhoto.values()].some(text=>contains(text,row.brand)&&codeIn(text,c)&&plainEvidence(text)));
+ const codes=[...new Map(row.codes.map(c=>[codeKey(c),c])).values()].filter(c=>codeKey(c).length>=4&&/[a-z]/i.test(c)&&/\d/.test(c)&&index.get(codeKey(c))?.size===1&&[...byPhoto.values()].some(text=>contains(text,row.brand)&&modelCodeOnLabel(text,c,result)&&plainEvidence(text)));
  if(codes.length!==1)return null;
  const code=codes[0];
  // A labelled model must not contradict a different model name or part number.
@@ -135,7 +136,7 @@ export function verifiedCatalogueModel(row,result,byPhoto,printed,index){
 export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  const regularProducts=products.filter(row=>!carBadge(row));
  const codeIndex=buildCodeIndex(regularProducts);
- if(!result||result.user_correction||result.user_confirmed_result||isAccessory(result.object)||conflict([result.warning,result.exact_match_evidence,result.identifying_clues].join(" ")))return null;
+ if(!result||blockedIdentityReason(result)||result.identity_model_disputed||result.user_correction||result.user_confirmed_result||isAccessory(result.object)||conflict([result.warning,result.exact_match_evidence,result.identifying_clues].join(" ")))return null;
  const brand=result.brand;
  if(!known(brand))return null;
  const context=norm(result.object);
@@ -150,7 +151,7 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
   const vehicleContext=norm([result.object,result.category].join(" "));
   if(result.is_vehicle_part===true||carPart.test(vehicleContext)||isAccessory(vehicleContext))return null;
   const possible=products.filter(row=>carBadge(row)&&norm(row.brand)===norm(brand));
-  const matches=possible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>contains(text,row.brand)&&contains(text,code)&&plainEvidence(text))));
+  const matches=possible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>contains(text,row.brand)&&contains(text,code)&&modelCodeOnLabel(text,code,result)&&plainEvidence(text))));
   if(matches.length!==1)return null;
   const row=matches[0],reportedName=String(result.model||""),reportedNumber=String(result.model_number||"");
   const agrees=value=>!known(value)||norm(value)===norm(row.name)||row.codes.some(code=>norm(value)===norm(code));
@@ -160,7 +161,8 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  if(!eligible.length)return null;
  const observed=regularProducts.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code))));
  if(observed.length>1||observed.some(row=>!eligible.includes(row)))return null;
- const printed=eligible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>codeIn(text,code)&&contains(text,row.brand)&&plainEvidence(text))));
+ const printed=eligible.filter(row=>row.codes.some(code=>[...byPhoto.values()].some(text=>modelCodeOnLabel(text,code,result)&&contains(text,row.brand)&&plainEvidence(text))));
+ if(observed.length&&!printed.length)return null;
  const model=String(result.model_number||"");
  const owners=known(model)?codeIndex.get(codeKey(model)):null;
  const reported=owners?.size===1?[...owners][0]:null;
@@ -192,6 +194,7 @@ export function validCatalogueRow(r,brand){
  try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&(u.hostname!=="data.energystar.gov"||(!u.port&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="EPA open data"&&r.codeOrigin==="model number"&&r.aliases.length===0&&!r.features&&r.codes.length===1&&/^[A-Za-z0-9][A-Za-z0-9._/-]{3,59}$/.test(r.codes[0])&&/[a-z]/i.test(r.codes[0])&&/\d/.test(r.codes[0])&&({"monitor":"qbg3-d468","washing machine":"bghd-e2wd","tumble dryer":"t9u7-4d2j","television":"pd96-rr3d","printer":"t2v6-g4nf","fridge freezer":"p5st-her9","dishwasher":"q8py-6w3f","freezer":"8t9c-g3tn","air conditioner":"5xn2-dv4h","air purifier":"gaa3-swy6","dehumidifier":"mgiu-hu4z","ceiling fan":"2te3-nmxp","ventilating fan":"8dv7-nngq","uninterruptible power supply":"ifxy-2uty"})[r.type]===u.pathname.slice(3)&&u.pathname.startsWith("/d/")&&r.id.startsWith("epa-"+u.pathname.slice(3)+"-")&&/^epa-[a-z0-9]{4}-[a-z0-9]{4}-\d{5,12}$/.test(r.id)))&&(r.type!=="car model"||(r.codeOrigin==="vehicle model label"&&r.sourcePolicy==="external-ocr-only"&&r.codes.length===1&&norm(r.codes[0]).length>=4))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
 }
 export async function withCatalogueFromStore(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
+ if(blockedIdentityReason(result)||result?.identity_model_disputed)return withCatalogue(result,ocr);
  const brand=norm(result?.brand);
  if(!known(brand)||brand.length>100||!url||!key)return withCatalogue(result,ocr);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),800);
@@ -232,6 +235,7 @@ export async function catalogueCodeHashes(ocr){
  return Promise.all([...keys].map(async k=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(k))),b=>b.toString(16).padStart(2,"0")).join("")));
 }
 export async function withIndexedCatalogue(result,ocr,{url,key,fetcher=globalThis.fetch}={}){
+ if(blockedIdentityReason(result)||result?.identity_model_disputed)return withCatalogue(result,ocr);
  const brand=norm(result?.brand);
  if(!known(brand)||brand.length>100||!url||!key)return withCatalogue(result,ocr);
  let hashes;

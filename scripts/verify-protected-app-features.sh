@@ -8,7 +8,11 @@ required=(
   'restoreHistoryPhotos(item.id)'
   'async function saveInvestigation(data)'
   'const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format'
-  'JSON.stringify({code,format:lookupFormat})'
+  'const response=await odBarcodeJson({code,format:lookupFormat},20000)'
+  'body:JSON.stringify(body)'
+  'window.onNativeBarcodeVerified=function'
+  'queueHistoryPhotoOperation'
+  'if(!historyContains(id))return;'
 )
 for pattern in "${required[@]}"; do
   if ! grep -Fq "$pattern" "$FILE"; then
@@ -33,7 +37,7 @@ echo "Protected refreshed layout, history-photo restore, photo-resolution guard,
 
 
 FUNCTION="supabase/functions/investigate-object-preview/index.ts"
-grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$FUNCTION"
+grep -Fq 'guardDirectResult(normalized, confirmedOcr, originals)' "$FUNCTION"
 grep -Fq 'rawImages.length > 15' "$FUNCTION"
 ! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$FUNCTION"
 LIVE_URL="https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object"
@@ -51,6 +55,6 @@ else
   fi
 fi
 LIVE_FUNCTION="supabase/functions/investigate-object/index.ts"
-grep -Fq 'guardDirectResult(normalized, confirmedOcr)' "$LIVE_FUNCTION"
+grep -Fq 'guardDirectResult(normalized, confirmedOcr, originals)' "$LIVE_FUNCTION"
 grep -Fq 'rawImages.length > 5' "$LIVE_FUNCTION"
 ! grep -Fq 'result.object = "Wireless earbuds with charging case"' "$LIVE_FUNCTION"

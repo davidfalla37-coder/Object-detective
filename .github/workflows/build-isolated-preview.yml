@@ -15,6 +15,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run complete reviewed Free regression suite
+        run: node --test scripts/*.test.mjs
       - name: Verify protected layout and history features
         run: bash scripts/verify-protected-app-features.sh
       - name: Verify identification reliability safeguards
@@ -213,6 +218,10 @@ jobs:
           new="const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object';"
           assert html.count(old)==1
           html=html.replace(old,new)
+          barcode_old="https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode-preview"
+          barcode_new="https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode"
+          assert html.count(barcode_old)==1
+          html=html.replace(barcode_old,barcode_new)
           badge='<span class="brand-status"><i></i> PREVIEW BUILD</span>'
           assert html.count(badge)==1
           html=html.replace(badge,'')
@@ -220,8 +229,8 @@ jobs:
           p.write_text(html)
           PY
           grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
-          grep -Fq 'versionCode 66' app/build.gradle
-          grep -Fq 'versionName "1.30.20"' app/build.gradle
+          grep -Fq 'versionCode 67' app/build.gradle
+          grep -Fq 'versionName "1.30.21"' app/build.gradle
       - name: Restore upload signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -254,6 +263,9 @@ jobs:
               html=bundle.read("base/assets/index-2.html").decode()
           assert "const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object';" in html
           assert "PREVIEW BUILD" not in html
+          assert "functions/v1/lookup-barcode-preview" not in html
+          assert "https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode" in html
+          assert 'content="1.30.21"' in html
           for marker in ['id="od-bottom-nav"','restoreHistoryPhotos(item.id)','async function saveInvestigation(data)','const mainPhoto=selectedFiles[0];']:
               assert marker in html, marker
           photos,_=json.JSONDecoder().raw_decode(html.split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
@@ -263,7 +275,7 @@ jobs:
       - name: Upload signed Google Play release candidate
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-1.30.20-Play-Update
+          name: Object-Detective-1.30.21-Play-Update
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
