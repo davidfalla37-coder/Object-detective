@@ -16,7 +16,9 @@ export function evaluatePlaySubscription(record,{productId,accountId,now=Date.no
   if(!expiries.length)return DENIED('product_missing_or_expired');
   const ack=record.acknowledgementState;
   if(!['ACKNOWLEDGEMENT_STATE_PENDING','ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'].includes(ack))return DENIED('unknown_acknowledgement_state');
-  return {eligible:true,reason:'verified_play_record',expiry:new Date(Math.max(...expiries)).toISOString(),needsAcknowledgement:ack==='ACKNOWLEDGEMENT_STATE_PENDING'};
+  const linked=record.linkedPurchaseToken;
+  if(linked!==undefined&&(typeof linked!=='string'||!linked.trim()||linked.length>4096))return DENIED('invalid_linked_token');
+  return {eligible:true,reason:'verified_play_record',expiry:new Date(Math.max(...expiries)).toISOString(),needsAcknowledgement:ack==='ACKNOWLEDGEMENT_STATE_PENDING',...(linked===undefined?{}:{linkedPurchaseToken:linked})};
 }
 export async function verifyPlaySubscription({packageName,productId,accountId,purchaseToken,accessToken,allowTest=false,now=Date.now(),fetchImpl=fetch}={}){
   if(!/^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(packageName||'')||typeof purchaseToken!=='string'||!purchaseToken||purchaseToken.length>4096||typeof accessToken!=='string'||!accessToken||!productId||!accountId)return DENIED('invalid_configuration');
@@ -24,6 +26,8 @@ export async function verifyPlaySubscription({packageName,productId,accountId,pu
     const endpoint=BASE+encodeURIComponent(packageName)+'/purchases/subscriptionsv2/tokens/'+encodeURIComponent(purchaseToken);
     const response=await fetchImpl(endpoint,{method:'GET',headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
     if(!response.ok)return DENIED(response.status===404||response.status===410?'purchase_not_found':'verification_unavailable');
-    return evaluatePlaySubscription(await response.json(),{productId,accountId,now,allowTest});
+    const verified=evaluatePlaySubscription(await response.json(),{productId,accountId,now,allowTest});
+    if(verified.linkedPurchaseToken===purchaseToken)return DENIED('invalid_linked_token');
+    return verified;
   }catch{return DENIED('verification_unavailable')}
 }

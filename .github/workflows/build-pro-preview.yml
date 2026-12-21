@@ -16,6 +16,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run complete reviewed Pro regression suite
+        run: node --test scripts/*.test.mjs
       - name: Verify protected layout and history features
         run: bash scripts/verify-protected-app-features.sh
       - name: Verify commercial and specialist research safeguards

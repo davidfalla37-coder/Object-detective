@@ -8,7 +8,7 @@ export async function completeSubscriptionPurchase({accountId,purchaseToken,conf
   const verified=await verifyPlaySubscription({packageName:config.packageName,productId:config.productId,accountId,purchaseToken,accessToken:config.accessToken,allowTest:config.allowTest===true,now,fetchImpl});
   if(!verified.eligible)return denied(verified.reason);
   try{
-    const persisted=await store.bindVerifiedPurchase({accountId,purchaseToken,productId:config.productId,expiry:verified.expiry,acknowledged:!verified.needsAcknowledgement});
+    const persisted=await store.bindVerifiedPurchase({accountId,purchaseToken,productId:config.productId,expiry:verified.expiry,acknowledged:!verified.needsAcknowledgement,...(verified.linkedPurchaseToken===undefined?{}:{linkedPurchaseToken:verified.linkedPurchaseToken})});
     if(persisted!==true)return denied("purchase_not_bound");
     if(verified.needsAcknowledgement){
       const base="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/";

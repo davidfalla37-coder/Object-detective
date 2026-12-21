@@ -43,3 +43,11 @@ test('invalid package and absent access token do not call Google',async()=>{
     assert.equal(result.reason,'invalid_configuration');
   }
 });
+test('authoritative linked token is carried only from the verified Google record',async()=>{
+  const result=await verifyPlaySubscription({...request,fetchImpl:async()=>({ok:true,json:async()=>({...active,linkedPurchaseToken:'old-token'})})});
+  assert.equal(result.eligible,true);assert.equal(result.linkedPurchaseToken,'old-token');
+  for(const linkedPurchaseToken of [null,'','  ',{},'x'.repeat(4097),request.purchaseToken]){
+    const rejected=await verifyPlaySubscription({...request,fetchImpl:async()=>({ok:true,json:async()=>({...active,linkedPurchaseToken})})});
+    assert.equal(rejected.eligible,false);assert.equal(rejected.reason,'invalid_linked_token');
+  }
+});

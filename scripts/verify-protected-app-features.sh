@@ -8,7 +8,11 @@ required=(
   'restoreHistoryPhotos(item.id)'
   'async function saveInvestigation(data)'
   'const lookupFormat=scannerState.format==="UPC_E"?"UPC-E":scannerState.format'
-  'JSON.stringify({code,format:lookupFormat})'
+  'const response=await odBarcodeJson({code,format:lookupFormat},20000)'
+  'body:JSON.stringify(body)'
+  'window.onNativeBarcodeVerified=function'
+  'queueHistoryPhotoOperation'
+  'if(!historyContains(id))return;'
 )
 for pattern in "${required[@]}"; do
   if ! grep -Fq "$pattern" "$FILE"; then

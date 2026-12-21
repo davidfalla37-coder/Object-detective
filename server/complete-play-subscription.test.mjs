@@ -15,3 +15,18 @@ test("pending or mismatched purchase is never granted",async()=>{const {args,ord
 test("acknowledgement outage cannot silently grant access",async()=>{const {args,order}=fixture();const original=args.fetchImpl;args.fetchImpl=async(url,init)=>init.method==="POST"?{ok:false}:original(url,init);assert.equal((await complete(args)).reason,"acknowledgement_pending");assert.deepEqual(order,["verify","persist"])});
 test("already acknowledged purchase restores without another acknowledgement",async()=>{const {args,order}=fixture();args.fetchImpl=async()=>({ok:true,json:async()=>({...record,acknowledgementState:"ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"})});assert.equal((await complete(args)).entitled,true);assert.deepEqual(order,["persist","mark"])});
 test("missing configuration or storage fails closed",async()=>{assert.equal((await complete({})).entitled,false)});
+test("linked replacement must persist atomically before acknowledgement",async()=>{
+ const {args,order}=fixture();
+ const original=args.fetchImpl;
+ args.fetchImpl=async(url,init)=>init.method==="GET"?(order.push("verify"),{ok:true,json:async()=>({...record,linkedPurchaseToken:"verified-old-token"})}):original(url,init);
+ args.linkedPurchaseToken="untrusted-client-input";
+ args.store.bindVerifiedPurchase=async(data)=>{assert.equal(data.linkedPurchaseToken,"verified-old-token");order.push("persist");return true};
+ assert.equal((await complete(args)).entitled,true);assert.deepEqual(order,["verify","persist","ack","mark"]);
+ order.length=0;args.store.bindVerifiedPurchase=async()=>false;
+ assert.equal((await complete(args)).reason,"purchase_not_bound");assert.deepEqual(order,["verify"]);
+});
+test("client-supplied linked token is ignored when Google supplies none",async()=>{
+ const {args}=fixture();args.linkedPurchaseToken="untrusted-client-input";
+ args.store.bindVerifiedPurchase=async(data)=>{assert.equal(data.linkedPurchaseToken,undefined);return true};
+ assert.equal((await complete(args)).entitled,true);
+});

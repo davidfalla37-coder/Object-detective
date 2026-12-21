@@ -33,6 +33,22 @@ begin
   return found;
 end;
 $$;
+-- Only call with the linked token from a verified Google purchase. Atomically
+-- bind the replacement and revoke the linked entitlement (even if the old
+-- token was not yet seen). Keep the previous owner recorded, never transfer it.
+-- A tombstone prevents a delayed request from granting the retired token.
+create or replace function od_billing.bind_purchase_with_linked(
+  p_hash text, p_account text, p_product text, p_expiry timestamptz, p_ack boolean, p_linked_hash text
+) returns boolean language plpgsql security invoker set search_path = '' as $$
+begin
+  if p_linked_hash is null or p_linked_hash !~ '^[a-f0-9]{64}$' or p_linked_hash=p_hash then return false; end if;
+  if not od_billing.bind_purchase(p_hash,p_account,p_product,p_expiry,p_ack) then return false; end if;
+  insert into od_billing.purchases(token_hash,account_id,product_id,expires_at,acknowledged,revoked)
+  values(p_linked_hash,p_account,p_product,now(),false,true)
+  on conflict(token_hash) do update set revoked=true,updated_at=now();
+  return true;
+end;
+$$;
 create or replace function od_billing.mark_acknowledged(p_hash text,p_account text)
 returns boolean language plpgsql security invoker set search_path = '' as $$
 begin
