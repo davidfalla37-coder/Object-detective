@@ -18,6 +18,23 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle :app:assembleDebug -PiphoneTestInstall=true
+      - name: Verify the signed comparison APK uses the official blue launcher icon
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.objectdetective.app.iphonetest'"
+          python3 - <<'PYCODE'
+          import hashlib, zipfile, pathlib
+          expected=hashlib.sha256(pathlib.Path("ic_launcher.webp").read_bytes()).hexdigest()
+          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
+              matches=[n for n in apk.namelist() if n.startswith("res/") and not n.endswith("/") and hashlib.sha256(apk.read(n)).hexdigest()==expected]
+              assert matches, "Official blue launcher artwork is missing from compiled APK"
+              print("Verified official blue launcher artwork:", matches)
+              for n in ("object-detective-icon-192.png","object-detective-icon-512.png","apple-touch-icon.png","manifest.webmanifest"):
+                  assert apk.read("assets/"+n)==pathlib.Path(n).read_bytes(), n
+          PYCODE
       - uses: actions/upload-artifact@v4
         with:
           name: Object-Detective-iPhone-Test
