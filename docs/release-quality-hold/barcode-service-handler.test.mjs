@@ -35,3 +35,27 @@ test('invalid UPC-E cannot be interpreted as a different retail barcode',async()
  const result=await lookup({code:'24210007',format:'UPC_E'});
  assert.equal(result.found,false);assert.match(result.message,/Invalid UPC-E/);assert.equal(calls.length,0);
 });
+
+test('real failed Dioralyte GTIN is now resolved instantly without paid or network lookup',async()=>{
+  for(const code of ['5391513952746','05391513952746']){
+    calls.length=0; const r=await lookup({code,format:'EAN_13'});
+    assert.equal(r.found,true);assert.equal(r.code,code);
+    assert.deepEqual(r.product,{name:'Dioralyte Blackcurrant',brand:'Dioralyte',type:'Oral electrolyte powder',quantity:'6 sachets'});
+    assert.match(r.sourceUrl,/savers/);
+    assert.ok(r.corroboratingSources.some(x=>x.name==='Dermacia Pharmacy'));
+    assert.match(r.disclaimer,/Product identification only/);assert.equal(calls.length,0);
+  }
+  calls.length=0;
+  const bad=await lookup({code:'5391513952747',format:'EAN_13'});
+  assert.equal(bad.found,false);assert.match(bad.message,/Invalid barcode checksum/);assert.equal(calls.length,0);
+});
+test('a valid but different package code cannot borrow the Dioralyte record',async()=>{
+  calls.length=0;mode='missing';const other=await lookup({code:'5391513951749',format:'EAN_13'});
+  assert.equal(other.found,false);assert.ok(calls.length>0);
+});
+test('unavailable provider is not presented as a conclusive no-match',async()=>{
+  const old=globalThis.fetch;
+  globalThis.fetch=async input=>String(input).startsWith('https://myproduct.guru/lookup/')?new Response('{}',{status:503}):new Response('{}',{status:404});
+  try{const r=await lookup({code:'4006381333931',format:'EAN_13'});assert.equal(r.found,false);assert.ok(r.catalogue_unavailable);assert.match(r.message,/catalogues were unavailable/i);}
+  finally{globalThis.fetch=old;}
+});

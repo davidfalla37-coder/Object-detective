@@ -42,6 +42,8 @@ jobs:
             git apply "$HOLD/22-dec-reference-free.patch"
             git apply --check "$HOLD/22-dec-progressive-free.patch"
             git apply "$HOLD/22-dec-progressive-free.patch"
+            git apply --check "$HOLD/22-dec-barcode-free.patch"
+            git apply "$HOLD/22-dec-barcode-free.patch"
             node --test scripts/*.test.mjs
             bash scripts/verify-protected-app-features.sh
             bash scripts/verify-identification-reliability.sh
@@ -56,6 +58,8 @@ jobs:
             git apply "$HOLD/22-dec-reference-pro.patch"
             git apply --check "$HOLD/22-dec-progressive-pro.patch"
             git apply "$HOLD/22-dec-progressive-pro.patch"
+            git apply --check "$HOLD/22-dec-barcode-pro.patch"
+            git apply "$HOLD/22-dec-barcode-pro.patch"
             node --test scripts/*.test.mjs
             bash scripts/verify-protected-app-features.sh
           )
@@ -82,11 +86,13 @@ jobs:
             git apply --check "$HOLD/barcode-service.patch"
             git apply "$HOLD/barcode-service.patch"
             cp "$HOLD/barcode-provider-evidence.mjs" supabase/functions/lookup-barcode-preview/
+            git apply --check "$HOLD/22-dec-dioralyte-service.patch"
+            git apply "$HOLD/22-dec-dioralyte-service.patch"
           )
           IDENTITY="$RUNNER_TEMP/od-free/supabase/functions/investigate-object-free-preview"
           printf '%s\n' "OD_IDENTITY_ENGINE=$IDENTITY/identity-engine.mjs" "OD_IDENTITY_OCR=$IDENTITY/identity-ocr.mjs" "OD_BARCODE_INDEX=$RUNNER_TEMP/od-free/supabase/functions/lookup-barcode-preview/index.ts" >> "$GITHUB_ENV"
       - name: Verify shared capture, history, evidence, and reference safeguards
-        run: node --test docs/release-quality-hold/{cross-platform-parity,history-capture-regression,photo-evidence-boundaries,barcode-provider-evidence,barcode-service-handler,reference-named-model,reference-progressive}.test.mjs
+        run: node --test docs/release-quality-hold/{cross-platform-parity,history-capture-regression,photo-evidence-boundaries,barcode-provider-evidence,barcode-service-handler,reviewed-barcode-records,reference-named-model,reference-progressive}.test.mjs
       - name: Install browser in temporary test directory
         shell: bash
         run: |

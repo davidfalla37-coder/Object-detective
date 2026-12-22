@@ -26,7 +26,12 @@ for(const [tier,key,limit] of tiers)test(tier+' real mobile-size browser: captur
    if(url.pathname.includes('investigate-object')){const body=route.request().postDataJSON();assert.ok(body.images.length>=1);assert.ok(Array.isArray(body.extractedEvidence));assert.ok(!('detailImages' in body),'Unused OCR image crops must never be uploaded');requests.push('identity');return route.fulfill({json:fixture,headers:{'access-control-allow-origin':'*'}})}
    if(url.pathname.includes('lookup-barcode-preview')){
      const body=route.request().postDataJSON();requests.push('barcode-'+(body.mode||'main'));
-     return route.fulfill({json:body.mode==='extras'?{code:body.code,price:null,image:null}:{found:true,code:body.code,product:{name:'19 Crimes Red Wine',brand:'19 Crimes',type:'Wine'},source:'Test fixture',sourceUrl:'https://example.test/test'},headers:{'access-control-allow-origin':'*'}});
+     let product;
+     if(body.mode==='extras')product={code:body.code,price:null,image:null};
+     else if(body.code==='5391513952746')product={found:true,code:body.code,product:{name:'Dioralyte Blackcurrant',brand:'Dioralyte',type:'Oral electrolyte powder',quantity:'6 sachets'},source:'Savers (reviewed exact barcode)',sourceUrl:'https://www.savers.co.uk/test',corroboratingSources:[{name:'Dermacia Pharmacy',url:'https://www.dermaciapharmacy.co.uk/test'}],disclaimer:'Product identification only. Check the packaging and patient leaflet.'};
+     else if(body.code==='4006381333931')product={found:false,code:body.code,message:'No verified product match was returned. Try photographing the packaging and barcode.'};
+     else product={found:true,code:body.code,product:{name:'19 Crimes Red Wine',brand:'19 Crimes',type:'Wine'},source:'Test fixture',sourceUrl:'https://example.test/test'};
+     return route.fulfill({json:product,headers:{'access-control-allow-origin':'*'}});
    }
    if(url.hostname==='upload.wikimedia.org')return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64')});
    if(url.hostname==='commons.wikimedia.org')return route.fulfill({json:{query:{pages:{1:{title:'File:Test Maker cordless drill.png',imageinfo:[{url:'https://upload.wikimedia.org/od-test.png',thumburl:'https://upload.wikimedia.org/od-test.png',extmetadata:{Artist:{value:'Synthetic browser test'},LicenseShortName:{value:'CC BY 4.0'}}}]}}}},headers:{'access-control-allow-origin':'*'}});
@@ -83,6 +88,20 @@ for(const [tier,key,limit] of tiers)test(tier+' real mobile-size browser: captur
  await page.locator('#manual-code-submit').click();
  await page.waitForFunction(()=>document.getElementById('scanner-product-details').textContent.includes('19 Crimes Red Wine'));
  assert.ok(requests.includes('barcode-main'));
+ await page.locator('#manual-code').fill('5391513952746');
+ await page.locator('#manual-code-submit').click();
+ await page.waitForFunction(()=>document.getElementById('scanner-product-details').textContent.includes('Dioralyte Blackcurrant'));
+ const details=page.locator('#scanner-product-details');
+ assert.match(await details.textContent(),/6 sachets/);
+ assert.match(await details.textContent(),/Product identification only/);
+ assert.match(await details.textContent(),/Also verified at: Dermacia Pharmacy/);
+ assert.equal(await page.locator('#scanner-photo-fallback').isVisible(),false);
+ await page.locator('#manual-code').fill('4006381333931');
+ await page.locator('#manual-code-submit').click();
+ await page.waitForFunction(()=>document.getElementById('scanner-product-details').textContent.includes('No verified product match'));
+ assert.equal(await page.locator('#scanner-photo-fallback').isVisible(),true);
+ assert.ok(await page.evaluate(()=>document.getElementById('scanner-photo-fallback').getBoundingClientRect().top<document.getElementById('scanner-product-details').getBoundingClientRect().top));
+ assert.match(await details.getByText('Search this exact barcode online (unverified results)').getAttribute('href'),/4006381333931/);
  await page.locator('#od-bottom-nav button[data-page="history"]').click();
  await page.locator('#clear-history').click();
  await page.waitForFunction(()=>document.getElementById('od-history-status').textContent.includes('photographs cleared'));

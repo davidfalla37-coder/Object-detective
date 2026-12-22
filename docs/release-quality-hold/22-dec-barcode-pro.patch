@@ -1,0 +1,43 @@
+--- a/app/src/main/assets/index-2.html
++++ b/app/src/main/assets/index-2.html
+@@ -3221,10 +3221,10 @@
+       <button class="secondary hidden" id="scanner-open-qr" type="button">Open this QR link</button>
+       <button class="secondary hidden" id="scanner-search-product" type="button">Identify product from barcode</button>
+       <p id="scanner-safety-note" class="match-note"></p>
++      <button class="primary hidden" id="scanner-photo-fallback" type="button" style="width:100%;margin-top:8px">📷 Identify using a photo</button>
+       <div id="scanner-product-details" class="hidden" aria-live="polite"></div>
+     </div>
+     <p id="scanner-status" role="status" aria-live="polite"></p>
+-    <button class="primary hidden" id="scanner-photo-fallback" type="button" style="width:100%;margin-top:12px">📷 Identify using a photo</button>
+   `;
+   screens.tools.appendChild(scannerCard);
+ 
+@@ -3385,8 +3385,11 @@
+         [["Product",p.name],["Brand",p.brand],["Type",p.type],["Quantity",p.quantity]].filter(([,v])=>v).forEach(([label,value])=>{
+           const line=document.createElement("p");line.textContent=label+": "+value;details.appendChild(line);
+         });
+-        const note=document.createElement("p");note.textContent="Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
++        const note=document.createElement("p");note.textContent=typeof data.disclaimer==="string"&&data.disclaimer.trim()?data.disclaimer.slice(0,600):"Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
+         if(data.sourceUrl){try{const url=new URL(data.sourceUrl);if(url.protocol==="https:"){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}}catch{}}
++        if(Array.isArray(data.corroboratingSources))for(const item of data.corroboratingSources.slice(0,3)){
++          try{const url=new URL(item.url);if(url.protocol!=="https:"||url.username||url.password||url.port||typeof item.name!=="string")continue;const line=document.createElement("p"),link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Also verified at: "+item.name.slice(0,100);line.appendChild(link);details.appendChild(line);}catch{}
++        }
+         if(String(p.type||"").toLowerCase().includes("book")&&/^97[89]\d{10}$/.test(code)){
+           const book=document.createElement("a");book.href="https://books.google.com/books?q="+encodeURIComponent("isbn:"+code);
+           book.target="_blank";book.rel="noopener noreferrer";book.textContent="Check this ISBN on Google Books";details.appendChild(book);
+@@ -3394,11 +3397,11 @@
+         status.textContent="Product details retrieved.";
+           void showBarcodeExtras(details,heading,data,code,lookupFormat,generation);
+       }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
+-        const correction=document.createElement("p");correction.textContent="Compare the scanned digits with the number printed under the barcode. If different, correct the number below and use it to search again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);
+-        const fallback=document.createElement("p");fallback.textContent="No confirmed catalogue match? Use the photo button below to photograph the front label and barcode.";details.appendChild(fallback);showBarcodePhotoFallback();
+-        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
++        showBarcodePhotoFallback();
++        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);
++        const correction=document.createElement("p");correction.textContent="If the scanned digits differ from the packaging, correct the number above or scan again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);}
+     }catch(error){if(generation!==barcodeLookupGeneration)return;details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";showBarcodePhotoFallback();}
+-    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)details.scrollIntoView({block:"start",behavior:"smooth"});});}}
++    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)(status.textContent==="Product details retrieved."?details:scannerEl("scanner-result")).scrollIntoView({block:"start",behavior:"smooth"});});}}
+   }
+   scannerEl("scanner-search-product").addEventListener("click",lookupScannedProduct);
+ 

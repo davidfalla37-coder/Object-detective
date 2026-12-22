@@ -1,0 +1,137 @@
+--- a/supabase/functions/lookup-barcode-preview/index.ts
++++ b/supabase/functions/lookup-barcode-preview/index.ts
+@@ -2,6 +2,7 @@
+ import { catalogueMatch, webMatch } from "./fallback.mjs";
+ import { priceRecord, exactImage, recordedPrice } from "./extras.mjs";
+ import { verifiedProductGuru, validIsbn10, expandVerifiedUpcE } from "./barcode-provider-evidence.mjs";
++import { reviewedBarcodeRecord } from "./reviewed-barcode-records.mjs";
+ const corsHeaders = {
+   "Access-Control-Allow-Origin": "*",
+   "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
+@@ -104,9 +105,10 @@
+ }
+ 
+ 
+-async function lookupProductGuru(gtin: string) {
++async function lookupProductGuru(gtin: string, onUnavailable: () => void) {
+   const url = "https://myproduct.guru/lookup/" + encodeURIComponent(gtin) + ".json";
+   const { response, data } = await fetchJson(url, "ObjectDetective/preview (barcode product lookup)");
++  if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) onUnavailable();
+   return response?.ok ? verifiedProductGuru(data,gtin) : null;
+ }
+ 
+@@ -116,8 +118,8 @@
+ // Free trial endpoint only; no account, payment credentials or automatic upgrade.
+ // Limit requests in this worker and respect the provider's rate-limit responses.
+ let extraCatalogueNext=0;
+-async function lookupExtraCatalogue(gtin: string) {
+-  if(Date.now()<extraCatalogueNext)return null;
++async function lookupExtraCatalogue(gtin: string, onUnavailable: () => void) {
++  if(Date.now()<extraCatalogueNext){onUnavailable();return null;}
+   extraCatalogueNext=Date.now()+10000;
+   const url=new URL("https://api.upcitemdb.com/prod/trial/lookup");
+   url.searchParams.set("upc",gtin);
+@@ -126,6 +128,7 @@
+     const retry=Number(response.headers.get("Retry-After"));
+     extraCatalogueNext=Date.now()+Math.max(60000,Number.isFinite(retry)?retry*1000:0);
+   }
++  if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) onUnavailable();
+   return response?.ok?catalogueMatch(data,gtin):null;
+ }
+ // Disabled by default. A separately authorised key and explicit activation
+@@ -162,7 +165,7 @@
+ ]);
+ function verifiedProduct(gtin: string) {
+   if (!validGtin(gtin)) return null;
+-  return verifiedProducts.get(gtin.padStart(14, "0")) || null;
++  return verifiedProducts.get(gtin.padStart(14, "0")) || reviewedBarcodeRecord(gtin);
+ }
+ 
+ function firstMatch<T>(requests: Promise<T | null>[]): Promise<T | null> {
+@@ -235,12 +238,13 @@
+ 
+     const variants = gtinVariants(gtin);
+     let unavailable = false;
++    const markUnavailable=()=>{unavailable=true;};
+     const openLookup = async (code: string) => {
+       const url = new URL("https://world.openfoodfacts.org/api/v3/product/"+encodeURIComponent(code));
+       url.searchParams.set("product_type","all");
+       url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
+       const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
+-      if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
++      if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) markUnavailable();
+       const product=data?.product;
+       const name=String(product?.product_name_en || product?.product_name || "").trim();
+       if (!response?.ok || !name || !product?.code || !variants.includes(String(product.code))) return null;
+@@ -251,7 +255,7 @@
+       const url = new URL("https://" + host + "/api/v2/product/" + encodeURIComponent(code));
+       url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
+       const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
+-      if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
++      if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) markUnavailable();
+       const p=data?.product;
+       const name=String(p?.product_name_en || p?.product_name || "").trim();
+       if (!response?.ok || !name || !p?.code || !variants.includes(String(p.code))) return null;
+@@ -259,7 +263,7 @@
+     };
+     const match = await firstMatch([
+       ...variants.map(openLookup),
+-      ...variants.map(code => lookupProductGuru(code)),
++      ...variants.map(code => lookupProductGuru(code,markUnavailable)),
+     ]);
+     if (match) return json({...match,code:gtin,format});
+     // Try the independent food v2 route as well: the v3 all-products route can miss an existing record.
+@@ -267,7 +271,7 @@
+     const foodCodes = variants.filter(code => code.length === 12 || code.length === 13).slice(0,2);
+     if (!foodCodes.length) foodCodes.push(gtin);
+     const directMatch = await firstMatch([
+-      lookupExtraCatalogue(gtin),
++      lookupExtraCatalogue(gtin,markUnavailable),
+       lookupWebLead(gtin),
+       ...foodCodes.map(code => directLookup("world.openfoodfacts.org",code)),
+       ...["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)),
+--- /dev/null
++++ b/supabase/functions/lookup-barcode-preview/reviewed-barcode-records.mjs
+@@ -0,0 +1,42 @@
++// Manually reviewed factual product identifiers, not copied pictures or medical
++// advice. This extension is designed for bulk-reviewed exact-GTIN records.
++import {validBarcodeGtin} from "./barcode-provider-evidence.mjs";
++const recordRows=[{
++  gtin:"5391513952746",
++  product:{name:"Dioralyte Blackcurrant",brand:"Dioralyte",type:"Oral electrolyte powder",quantity:"6 sachets"},
++  medicine:true,
++  reviewedDate:"2026-12-22",
++  evidence:[
++    {gtin:"5391513952746",quantity:"6 sachets",source:"Savers",group:"A.S. Watson",url:"https://www.savers.co.uk/health-wellbeing/stomach-and-bowel/diarrhoea-treatments/dioralyte-dehydration-diarrhoea-relief-blackcurrant-6s/p/794099"},
++    {gtin:"5391513952746",quantity:"6 sachets",source:"Superdrug",group:"A.S. Watson",url:"https://www.superdrug.com/health/digestive-health/diarrhoea-relief/dioralyte-diarrhoea-relief-rehydration-sachet-blackcurrant-6/p/794099"},
++    {gtin:"5391513952746",quantity:"6 sachets",source:"Dermacia Pharmacy",group:"Dermacia Pharmacy",url:"https://www.dermaciapharmacy.co.uk/dioralyte-diarrhoea-relief-rehydration-sachet-blackcurrant-6"},
++  ],
++}];
++const canonical=code=>typeof code==="string"&&validBarcodeGtin(code)?code.padStart(14,"0"):"";
++const text=v=>typeof v==="string"&&!!v.trim()&&v.length<=180;
++export function buildReviewedBarcodeIndex(rows){
++  const index=new Map();
++  for(const row of rows){
++    const key=canonical(row?.gtin),p=row?.product,e=row?.evidence;
++    if(!key||!p||!["name","brand","type","quantity"].every(k=>text(p[k]))||!/^\d{4}-\d{2}-\d{2}$/.test(row.reviewedDate||"")||!Array.isArray(e)||e.length<2||index.has(key))throw Error("Invalid or duplicate reviewed barcode record");
++    const groups=new Set(),hosts=new Set();
++    for(const hit of e){
++      if(canonical(hit.gtin)!==key||hit.quantity!==p.quantity||!text(hit.source)||!text(hit.group))throw Error("Conflicting barcode or pack evidence");
++      const u=new URL(hit.url);
++      if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname==="/")throw Error("Invalid product evidence URL");
++      groups.add(hit.group);hosts.add(u.hostname.toLowerCase().replace(/^www\./,""));
++    }
++    if(groups.size<2||hosts.size<2)throw Error("Two independent source groups required");
++    index.set(key,{found:true,product:{name:p.name,brand:p.brand,type:p.type,quantity:p.quantity},
++      source:e[0].source+" (reviewed exact barcode)",sourceUrl:e[0].url,
++      corroboratingSources:e.slice(1).map(x=>({name:x.source,url:x.url})),
++      disclaimer:row.medicine?"Product identification only. Check the packaging and patient leaflet; a barcode does not verify authenticity or suitability for use.":"Exact code and pack corroborated by independent sources. Check the actual packaging.",
++      reviewedDate:row.reviewedDate});
++  }
++  return index;
++}
++const index=buildReviewedBarcodeIndex(recordRows);
++export function reviewedBarcodeRecord(code){
++  const key=canonical(code);
++  return key&&index.has(key)?structuredClone(index.get(key)):null;
++}
