@@ -1,0 +1,23 @@
+name: Verify existing Object Detective preview barcode service
+on:
+  push:
+    branches: [release-quality-hold]
+    paths:
+      - '.github/workflows/preview-barcode-verification.yml'
+      - 'docs/release-quality-hold/preview-barcode-acceptance.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-preview-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Confirm six known and invalid barcodes against the test service
+        run: node docs/release-quality-hold/preview-barcode-acceptance.mjs
