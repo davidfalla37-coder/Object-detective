@@ -1,0 +1,249 @@
+--- a/app/src/main/assets/index-2.html
++++ b/app/src/main/assets/index-2.html
+@@ -753,6 +753,7 @@
+ const clearHistory=document.getElementById('clear-history');
+ const HISTORY_KEY='object-detective-history-v1';
+ const HISTORY_PHOTOS_DB='object-detective-history-photos-v1';
++let restoredHistorySelection=null;
+ let historyPhotosDbPromise=null,historyPhotoQueue=Promise.resolve(),historyCleanupFailed=false,historyDeletesPending=0,lastHistoryId=0;
+ const pendingHistoryPhotos=new Map();
+ function historyStatus(message){
+@@ -828,6 +829,7 @@
+   const accepted=files.map((file,index)=>({file,check:checks[index]})).filter(item=>item.check.level!=='invalid');
+   if(!accepted.length)return false;
+   selectedFiles=accepted.map(item=>item.file);photoChecks=accepted.map(item=>item.check);
++  restoredHistorySelection={id,generation,files:selectedFiles};
+   if(accepted.length!==files.length)historyStatus('Some saved photographs could not be opened. The available photographs and result are retained.');
+   showMainPhoto(selectedFiles[0]);updatePhotoGuide();identify.disabled=false;
+   return true;
+@@ -1707,7 +1709,12 @@
+   if(typeof embedded==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(embedded))return embedded;
+   return refMediaUrl(candidate?.imageUrl);
+ }
+-async function searchReferenceCatalogue(data,query){
++// A cached/thumbnail URL and the original Commons file refer to one photo.
++function refComparisonKey(candidate){
++  const title=candidate?.sourceUrl?refCommonsTitle(candidate.sourceUrl):'';
++  return title?title.normalize('NFC'):refMediaUrl(candidate?.imageUrl)||refImageSource(candidate);
++}
++async function searchReferenceCatalogue(data,query,allowEarly=false){
+   const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
+   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+   const packaged=categoryExamples.filter(item=>item.imageDataUrl);
+@@ -1759,15 +1766,32 @@
+     return Object.values(originals?.query?.pages||{}).filter(page=>refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)||refNamedProductCandidate(target,page)).filter(Boolean);
+     }finally{refOpenverseInFlight=false;}
+   })());
+-  const settled=await Promise.allSettled(requests);
+-
+-  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.push(...categoryExamples);candidates.sort((a,b)=>b.score-a.score);
+-  const unique=[...new Map(candidates.reverse().filter(item=>refImageSource(item)).map(item=>[refMediaUrl(item.imageUrl)||refImageSource(item),item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
+-  const incomplete=settled.some(x=>x.status==='rejected');
+-  return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead,incomplete}:{sourceLead,incomplete};
++  const rank=items=>{
++    const sorted=items.filter(item=>refImageSource(item)).sort((a,b)=>b.score-a.score);
++    const unique=new Map();
++    for(const item of sorted){const key=refComparisonKey(item);if(!unique.has(key))unique.set(key,item);}
++    return [...unique.values()].slice(0,4);
++  };
++  const complete=Promise.allSettled(requests).then(settled=>{
++    const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.push(...categoryExamples);
++    const unique=rank(candidates),incomplete=settled.some(x=>x.status==='rejected');
++    return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead,incomplete}:{sourceLead,incomplete};
++  });
++  if(!allowEarly)return complete;
++  // A high-confidence model-code photo is already checked against original
++  // source metadata. Display it without waiting for unrelated slow providers.
++  // Keep the full ranking promise so download failures/rejections can still
++  // fall through to the other validated references. No extra requests.
++  const early=new Promise(resolve=>{
++    for(const request of requests)request.then(items=>{
++      const matches=rank(items).filter(item=>item.score>=100&&!item.familyOnly&&!item.designOnly&&!item.categoryOnly);
++      if(matches.length)resolve({...matches[0],alternatives:matches.slice(1),sourceLead,incomplete:false,pendingAlternatives:complete});
++    },()=>{});
++  });
++  return Promise.race([early,complete]);
+ 
+ }
+-let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null;
++let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null,referenceDisplayedKey='',referenceRejectedKeys=new Set();
+ function clearReferenceImageTimer(){clearTimeout(referenceImageTimer);referenceImageTimer=null;}
+ async function loadVisualReference(data,targetContainer){
+   globalThis.odCloseComparisonZoom?.();
+@@ -1779,7 +1803,9 @@
+   const credit=document.getElementById('visual-reference-credit');
+   const feedback=document.getElementById('visual-reference-feedback');
+   const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
+-  clearReferenceImageTimer();referenceNextCandidate=null;referenceRetryContext={data,targetContainer,generation};
++  clearReferenceImageTimer();referenceNextCandidate=null;referenceDisplayedKey='';
++  if(referenceRetryContext?.generation!==generation||referenceRetryContext?.data!==data)referenceRejectedKeys=new Set();
++  referenceRetryContext={data,targetContainer,generation};
+   if(manualComparisonUrl){URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl='';}
+   referenceImage.onload=null;referenceImage.onerror=null;
+   const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Searching…';
+@@ -1796,14 +1822,15 @@
+   source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+   credit.textContent='';
+   feedback.textContent='A reference photograph is a visual lead, not proof of an exact model. Compare distinctive details before accepting it.';
+-  const original=odHistoryReference(data,selectedFiles,preview.hasAttribute('src')?preview.src:'');
++  const restoredOwner=typeof restoredHistorySelection!=='undefined'&&restoredHistorySelection?.generation===generation&&restoredHistorySelection.files===selectedFiles?restoredHistorySelection.id:'';
++  const original=odHistoryReference(data,selectedFiles,preview.hasAttribute('src')?preview.src:'',restoredOwner);
+   if(original.file){
+     visualUserPhotoUrl=URL.createObjectURL(original.file);
+     userImage.src=visualUserPhotoUrl;
+     userImage.alt='Your original investigation photograph';
+   }else if(original.saved){
+     userImage.src=original.saved;
+-    userImage.alt='Your original investigation photograph';
++    userImage.alt=original.thumbnail?'Saved investigation thumbnail (original unavailable)':'Your original investigation photograph';
+   }else{
+     userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
+   }
+@@ -1818,17 +1845,32 @@
+   search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refVehicleFamily(data)?.query||refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
+   note.textContent='Searching catalogues for a reference photograph…';
+   try{
+-    let payload=await searchReferenceCatalogue(data,query);
++    let payload=await searchReferenceCatalogue(data,query,true);
+     if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+ 
+     if(payload.sourceLead&&refPublicHttps(payload.sourceLead)){openverseSource.href=payload.sourceLead;openverseSource.classList.remove('hidden');}
++    const pending=payload.pendingAlternatives;
+     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
+-    const incomplete=payload.incomplete===true;
+-    while(!refImageSource(payload)&&alternatives.length)payload=alternatives.shift();
+-    if(!refImageSource(payload)){
++    const attempted=new Set();
++    // Older source-only harnesses use a minimal candidate object; always derive
++    // a key from a valid image URL even if no Commons source is available.
++    const keyFor=item=>typeof refComparisonKey==='function'?refComparisonKey(item):refImageSource(item);
++    const allowed=item=>!!refImageSource(item)&&!referenceRejectedKeys.has(keyFor(item))&&!attempted.has(keyFor(item));
++    let incomplete=payload.incomplete===true,waiting=!!pending,waitingForPhoto=false,downloadFailed=false;
++    while(!allowed(payload)&&alternatives.length)payload=alternatives.shift();
++    if(!allowed(payload)&&pending){
++      const completed=await pending;
++      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
++      waiting=false;incomplete=completed.incomplete===true;
++      if(completed.sourceLead&&refPublicHttps(completed.sourceLead)){openverseSource.href=completed.sourceLead;openverseSource.classList.remove('hidden');}
++      alternatives.push(completed,...(completed.alternatives||[]));
++      while(!allowed(payload)&&alternatives.length)payload=alternatives.shift();
++    }
++    if(!allowed(payload)){
+       odReferenceUnavailable(empty,note,official,search,incomplete);
+       return;
+     }
++    attempted.add(keyFor(payload));
+     let triedRemoteFallback=false;
+     const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
+     const startImage=url=>{
+@@ -1839,23 +1881,29 @@
+     const nextCandidate=()=>{
+       if(!active())return false;
+       clearReferenceImageTimer();
+-      let next;while(alternatives.length){const candidate=alternatives.shift();if(refImageSource(candidate)){next=candidate;break;}}if(!next)return false;
+-      payload=next;triedRemoteFallback=false;
++      let next;while(alternatives.length){const candidate=alternatives.shift();if(allowed(candidate)){next=candidate;break;}}
++      if(!next){
++        if(!waiting)return false;
++        waitingForPhoto=true;referenceDisplayedKey='';referenceImage.onload=null;referenceImage.onerror=null;
++        referenceImage.removeAttribute('src');referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');credit.textContent='';
++        panel.querySelector('.feedback-actions').style.display='none';empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Checking the remaining reference sources…';return true;
++      }
++      waitingForPhoto=false;payload=next;attempted.add(keyFor(next));triedRemoteFallback=false;referenceDisplayedKey='';
+       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
+       empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
+-      startImage(refImageSource(payload));return true;
++      referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;startImage(refImageSource(payload));return true;
+     };
+     referenceNextCandidate=nextCandidate;
+-    referenceImage.onload=()=>{
++    const handleLoaded=()=>{
+       if(!active())return;
+-      clearReferenceImageTimer();
++      clearReferenceImageTimer();referenceDisplayedKey=keyFor(payload);
+       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
+       if(source.href!=='#')source.removeAttribute('aria-disabled');
+       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
+       note.textContent=(payload.categoryOnly||payload.designOnly||payload.familyOnly?'No exact matching reference photograph found for this product. ':'')+(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+     };
+-    referenceImage.onerror=()=>{
++    const handleFailed=()=>{
+       if(!active())return;
+       clearReferenceImageTimer();
+       if(!triedRemoteFallback&&refMediaUrl(payload.originalUrl||payload.imageUrl)&&referenceImage.src!==(payload.originalUrl||payload.imageUrl)){
+@@ -1863,11 +1911,28 @@
+         startImage(payload.originalUrl||payload.imageUrl);
+         return;
+       }
++      downloadFailed=true;
+       if(nextCandidate())return;
+       referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
+       referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');odReferenceUnavailable(empty,note,official,search,true);
+     };
++    referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;
+     startImage(refImageSource(payload));
++    if(waiting&&pending)void pending.then(completed=>{
++      if(!active())return;
++      waiting=false;incomplete=completed.incomplete===true;
++      if(completed.sourceLead&&refPublicHttps(completed.sourceLead)){openverseSource.href=completed.sourceLead;openverseSource.classList.remove('hidden');}
++      alternatives.push(completed,...(completed.alternatives||[]));
++      if(waitingForPhoto){
++        if(!nextCandidate()){
++          referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
++          odReferenceUnavailable(empty,note,official,search,incomplete||downloadFailed);
++        }else{referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;}
++      }
++    },()=>{
++      if(active()&&waitingForPhoto){waiting=false;referenceNextCandidate=null;odReferenceUnavailable(empty,note,official,search,true);}
++      else waiting=false;
++    });
+   }catch(error){
+     if(requestId===visualReferenceRequestId&&generation===investigationGeneration){odReferenceUnavailable(empty,note,official,search,true);}
+   }
+@@ -1880,7 +1945,7 @@
+   const note=document.getElementById('visual-reference-note');
+   if(!/^image\//i.test(file.type)||file.size>20*1024*1024){note.textContent='Choose an image under 20 MB.';return}
+   const n=++visualReferenceRequestId,g=investigationGeneration,image=document.getElementById('visual-reference-image');
+-  clearReferenceImageTimer();referenceNextCandidate=null;
++  clearReferenceImageTimer();referenceNextCandidate=null;referenceDisplayedKey='';
+   if(manualComparisonUrl)URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl=URL.createObjectURL(file);
+   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
+   document.getElementById('visual-reference-credit').textContent='Your selected comparison photo · not independently verified.';
+@@ -1890,6 +1955,7 @@
+ };
+ document.getElementById('visual-reference-match').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this reference as looking like the same item. This feedback stays on this device and is not sent automatically.';};
+ document.getElementById('visual-reference-mismatch').onclick=()=>{
++  if(referenceDisplayedKey)referenceRejectedKeys.add(referenceDisplayedKey);referenceDisplayedKey='';
+   if(referenceNextCandidate?.())return;
+   clearReferenceImageTimer();referenceNextCandidate=null;
+   ++visualReferenceRequestId;
+@@ -2045,9 +2111,13 @@
+   const maker=brand&&!/^unknown$/i.test(brand)&&!name.toLowerCase().includes(brand.toLowerCase())?brand:'';
+   return [maker,name].filter(Boolean).join(' ').slice(0,100);
+ }
+-function odHistoryReference(data,files,previewSrc){
+-  // A reopened investigation must never use another investigation's selected photo.
+-  if(data.history_item_id)return {saved:typeof data.history_thumbnail==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(data.history_thumbnail)?data.history_thumbnail:''};
++function odHistoryReference(data,files,previewSrc,restoredOwner=''){
++  // Only an in-memory selection proven to have been restored for this row may
++  // use the full original. Otherwise use the row's thumbnail, never another photo.
++  if(data.history_item_id){
++    if(restoredOwner===data.history_item_id&&files?.[0])return {file:files[0]};
++    return {saved:typeof data.history_thumbnail==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(data.history_thumbnail)?data.history_thumbnail:'',thumbnail:true};
++  }
+   return files?.[0]?{file:files[0]}:{saved:previewSrc||''};
+ }
+ 
+--- a/scripts/android-ui-regression.test.mjs
++++ b/scripts/android-ui-regression.test.mjs
+@@ -89,7 +89,8 @@
+  assert.match(code,/refCommonsTitle\(item.sourceUrl\)/);
+  assert.match(code,/originals\?\.query\?\.pages/);
+  assert.match(between('function refImageSource(', 'async function searchReferenceCatalogue('),/return refMediaUrl\(candidate\?\.imageUrl\)/);
+- assert.match(code,/while\(!refImageSource\(payload\)/);
++ assert.match(code,/while\(!allowed\(payload\)/);
++ assert.match(code,/const allowed=item=>!!refImageSource\(item\)/);
+  assert.match(code,/response.status===429/);
+ });
+ 
