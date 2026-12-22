@@ -6,6 +6,11 @@ on:
       - 'docs/release-quality-hold/**'
       - '.github/workflows/quality-hold-browser.yml'
   workflow_dispatch:
+    inputs:
+      review_catalogue:
+        description: 'Review public catalogue metadata only when Wikimedia is healthy'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -134,6 +139,7 @@ jobs:
           psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-ai-usage.sql
           psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-ai-usage.test.sql
   review-reference-catalogue:
+    if: github.event_name == 'workflow_dispatch' && inputs.review_catalogue
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
