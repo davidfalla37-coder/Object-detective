@@ -1,0 +1,61 @@
+name: Object Detective exact next-release source integration check
+on:
+  push:
+    branches: [release-quality-hold]
+    paths:
+      - 'docs/release-quality-hold/22-dec-release-integration-*.patch'
+      - 'docs/release-quality-hold/22-dec-production-commercial.patch'
+      - 'docs/release-quality-hold/release-integration-check.py'
+      - '.github/workflows/release-integration-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrated-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply the versioned source-only candidate on the exact accepted heads
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOLD="$GITHUB_WORKSPACE/docs/release-quality-hold"
+          git worktree add --detach "$RUNNER_TEMP/od-integrated-free" 3a50ef44c3be2af7e58640a95edb3d2c203e9aa5
+          git worktree add --detach "$RUNNER_TEMP/od-integrated-pro" fca4fc3cc8f3930646ea3beae831d1471a48cc9f
+          git worktree add --detach "$RUNNER_TEMP/od-integrated-ios" 2a91ca31314f358db916a7ad9c3e35d68677ea5c
+          for tier in free pro ios; do
+            (
+              cd "$RUNNER_TEMP/od-integrated-$tier"
+              git apply --check "$HOLD/22-dec-release-integration-$tier.patch"
+              git apply "$HOLD/22-dec-release-integration-$tier.patch"
+            )
+          done
+          printf '%s\n' "OD_INTEGRATED_FREE=$RUNNER_TEMP/od-integrated-free" "OD_INTEGRATED_PRO=$RUNNER_TEMP/od-integrated-pro" "OD_INTEGRATED_IOS=$RUNNER_TEMP/od-integrated-ios" "OD_SYNC_IPHONE=$HOLD/sync-iphone-web.py" >> "$GITHUB_ENV"
+          printf '%s\n' "OD_FREE=$RUNNER_TEMP/od-integrated-free/app/src/main/assets/index-2.html" "OD_PRO=$RUNNER_TEMP/od-integrated-pro/app/src/main/assets/index-2.html" "OD_IOS=$RUNNER_TEMP/od-integrated-ios/app/src/main/assets/index-2.html" >> "$GITHUB_ENV"
+      - name: Verify package identifiers, version, iPhone parity and production routing without building
+        run: python3 docs/release-quality-hold/release-integration-check.py
+      - name: Exercise exact Free and Pro candidate branches
+        run: |
+          set -euo pipefail
+          (cd "$OD_INTEGRATED_FREE"; node --test scripts/*.test.mjs; bash scripts/verify-protected-app-features.sh; bash scripts/verify-identification-reliability.sh)
+          (cd "$OD_INTEGRATED_PRO"; node --test scripts/*.test.mjs; bash scripts/verify-protected-app-features.sh)
+          node --test docs/release-quality-hold/{cross-platform-parity,reference-named-model,reference-progressive}.test.mjs
+      - name: Test isolated production barcode candidate with unchanged optional provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOLD="$GITHUB_WORKSPACE/docs/release-quality-hold"
+          cp -a "$OD_INTEGRATED_FREE/supabase/functions/lookup-barcode-preview" "$RUNNER_TEMP/od-production-barcode"
+          (
+            cd "$RUNNER_TEMP/od-production-barcode"
+            git apply --check "$HOLD/22-dec-production-commercial.patch"
+            git apply "$HOLD/22-dec-production-commercial.patch"
+          )
+          OD_BARCODE_INDEX="$RUNNER_TEMP/od-production-barcode/index.ts" node --test "$HOLD"/{barcode-provider-evidence,barcode-service-handler,reviewed-barcode-records,production-commercial-regression}.test.mjs

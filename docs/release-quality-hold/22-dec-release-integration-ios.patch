@@ -1,0 +1,485 @@
+--- a/app/src/main/assets/index-2.html
++++ b/app/src/main/assets/index-2.html
+@@ -4,7 +4,7 @@
+ <html lang="en">
+ <head>
+   <meta charset="utf-8">
+-<meta name="od-build" content="1.30.21">
++<meta name="od-build" content="1.30.22">
+   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+   <title>Object Detective — iPhone Test</title>
+ <link rel="manifest" href="manifest.webmanifest">
+@@ -762,6 +762,7 @@
+ const clearHistory=document.getElementById('clear-history');
+ const HISTORY_KEY='object-detective-history-v1';
+ const HISTORY_PHOTOS_DB='object-detective-history-photos-v1';
++let restoredHistorySelection=null;
+ let historyPhotosDbPromise=null,historyPhotoQueue=Promise.resolve(),historyCleanupFailed=false,historyDeletesPending=0,lastHistoryId=0;
+ const pendingHistoryPhotos=new Map();
+ function historyStatus(message){
+@@ -837,6 +838,7 @@
+   const accepted=files.map((file,index)=>({file,check:checks[index]})).filter(item=>item.check.level!=='invalid');
+   if(!accepted.length)return false;
+   selectedFiles=accepted.map(item=>item.file);photoChecks=accepted.map(item=>item.check);
++  restoredHistorySelection={id,generation,files:selectedFiles};
+   if(accepted.length!==files.length)historyStatus('Some saved photographs could not be opened. The available photographs and result are retained.');
+   showMainPhoto(selectedFiles[0]);updatePhotoGuide();identify.disabled=false;
+   return true;
+@@ -1235,7 +1237,7 @@
+   if(!thumb||!source)return null;
+   // Reuse the same title/identity/accessory guard. Do not trust search tags as model evidence.
+   const candidatePage={title:'File:'+item.title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/reference-validation-placeholder.jpg',extmetadata:{Artist:{value:item.creator},LicenseShortName:{value:licence==='pdm'?'Public domain':licence==='cc0'?'CC0 1.0':'CC '+licence.toUpperCase()+' '+version}}}]};
+-  const candidate=refCandidate(data,candidatePage)||refFamilyCandidate(data,candidatePage)||refDesignCandidate(data,candidatePage);
++  const candidate=refCandidate(data,candidatePage)||refFamilyCandidate(data,candidatePage)||refDesignCandidate(data,candidatePage)||refNamedProductCandidate(data,candidatePage);
+   if(!candidate)return null;
+   return {...candidate,imageUrl:thumb,originalUrl:'',sourceUrl:source,licenseUrl:expected,title:refClean(item.title),credit:refClean(item.creator)+' — '+licence.toUpperCase()+' '+version+' · Openverse (check original licence)',score:candidate.score-1,openverseId:item.id};
+ }
+@@ -1284,12 +1286,22 @@
+ }
+ function refCandidate(data,page){
+   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
+-  if(!info||!/\.(jpe?g|png|webp)$/i.test(title))return null;
++  if(!info||!/\.(jpe?g|png|webp)$/i.test(title)||refClean(info.extmetadata?.Restrictions?.value)||(info.mime&&!/^image\/(?:jpeg|png|webp)$/.test(info.mime)))return null;
+   if(odUpgradeType(data.object)==='filter'&&/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning kit|induction kit|intake kit|filter kit)\b/i.test(title))return null;
+   const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
+   const text=title+' '+desc,words=refWords(text+' '+categories);
++  if(/\b(?:compatible with|fits|for use with|replacement for|for parts|spare parts)\b/i.test(title)&&!/\b(?:replacement|compatible|spare|parts)\b/i.test(refPrimaryObject(data)))return null;
+   const exact=ids.some(id=>refHasId(title,id)),descriptionMatch=ids.some(id=>refHasId(desc,id));
+   const vehicleFamily=refVehicleFamilyMatch(data,title,desc,categories);
++  // A commercial name containing a digit is not itself a printed technical code.
++  // If the only match is that name, send it through the explicit named-product
++  // validator so variants stay labelled as visual leads, not exact model proof.
++  const named=refNamedProductSpec(data);
++  if(named&&!vehicleFamily){
++    const namedWords=named.bare.join('');
++    const technical=ids.filter(id=>{const words=refNameTokens(id);const bare=words.slice(0,named.brandWords.length).every((w,i)=>w===named.brandWords[i])?words.slice(named.brandWords.length):words;return bare.join('')!==namedWords;});
++    if(!technical.some(id=>refHasId(title,id)||refHasId(desc,id)))return refNamedProductCandidate(data,page);
++  }
+   if(refVehicleFamily(data)&&!vehicleFamily)return null;
+   // A catalogue caption may mention a compatible host without depicting it.
+   // Reject explicit accessory-only titles for a whole object, even with matching IDs.
+@@ -1462,11 +1474,51 @@
+   const words=refWords(primary).filter(w=>!brand.includes(w)&&!/^\d+$/.test(w));
+   return [String(data.brand).trim(),...words.slice(0,5)].join(' ').slice(0,120);
+ }
++// Product names are often better indexed than manufacturing/model codes.
++// Accept a named-model photo as a labelled visual lead, never exact ID proof.
++function refNameTokens(value){
++  return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+|[0-9]+/g)||[];
++}
++function refNamedProductSpec(data){
++  if(data.identity_evidence_blocked||data.identity_model_disputed)return null;
++  const catalogue=odCatalogueCandidate(data),brand=String(catalogue?.brand||data.brand||'').trim();
++  if(!refWords(brand).length||(!catalogue&&!['likely','exact'].includes(data.exact_match_status)))return null;
++  const name=String(catalogue?.name||data.model||'').replace(/\s*\((?:not independently confirmed|not independently verified|not confirmed|unconfirmed|likely|tentative|possible match|not verified)\)\s*$/i,'').trim();
++  if(!name||name.length>100||/[?;]|\b(?:or|possibly|maybe|unknown|unconfirmed|compatible|replacement)\b/i.test(name))return null;
++  const brandWords=refNameTokens(brand),tokens=refNameTokens(name);
++  const bare=tokens.slice(0,brandWords.length).every((w,i)=>w===brandWords[i])?tokens.slice(brandWords.length):tokens;
++  const generic=new Set(['professional','pro','plus','ultra','max','mini','lite','standard','classic','series','model','digital','wireless','portable','manual','electric','universal','original','basic','deluxe','premium','version','generation','smart','new','cordless','controller','drill','battery','watch','earbuds','headphones','phone','camera','cleaner','remote','filter','toy','tool','device','product','object','item','pack','case','computer','television','tv']);
++  const distinctive=bare.filter(w=>/[a-z]/.test(w)&&w.length>=3&&!generic.has(w));
++  // Require a distinctive multi-word trade name or a distinctive word plus number.
++  // A bare technical code (e.g. SM-R630) continues through the exact-code matcher.
++  if(!distinctive.length||!(distinctive.length>=2||bare.some(w=>/^\d+$/.test(w))&&bare.length>=3))return null;
++  const brandInName=tokens.slice(0,brandWords.length).every((w,i)=>w===brandWords[i]);
++  const query=[brandInName?'':brand,name].filter(Boolean).join(' ').slice(0,140);
++  return {brandWords,bare,query};
++}
++function refNamedProductCandidate(data,page){
++  if(refVehicleFamily(data))return null;
++  const spec=refNamedProductSpec(data),title=String(page?.title||'').replace(/^File:/i,'').replace(/\.(?:jpe?g|png|webp)$/i,'');
++  if(!spec||!refVariantCompatible(data,title))return null;
++  const tokens=refNameTokens(title);
++  if(!spec.brandWords.every(w=>tokens.includes(w)))return null;
++  const pos=tokens.findIndex((_,i)=>spec.bare.every((w,j)=>tokens[i+j]===w));
++  if(pos<0||/^\d+$/.test(tokens[pos+spec.bare.length]||''))return null;
++  const target=refNameTokens([data.object,data.model,data.variant,spec.query].join(' '));
++  const variants=['pro','plus','ultra','max','mini','lite','edge','se','fe','neo','premium','classic','sports','sport','limited','edition'];
++  if(variants.some(w=>tokens.includes(w)&&!target.includes(w)))return null;
++  // Do not interpret a cover, accessory, advert or compatibility label as a named product.
++  if(/\b(?:compatible with|replacement|accessor(?:y|ies)|spares?|manual|diagram|logo|screenshot|advert(?:isement)?|poster|packaging|box|replica|miniature|toy|skin|shell|charger|dock|stand|strap|cover|case)\b/i.test(title)&&!(/\b(?:case|strap|cover|charger|dock|stand|replacement|toy)\b/i.test(refPrimaryObject(data))&&/\b(?:case|strap|cover|charger|dock|stand|replacement|toy)\b/i.test(title)))return null;
++  // A title containing the complete brand + distinctive name is meaningful even
++  // when the manufacturer's internal code is absent. Keep the original media guard.
++  const hit=refCandidate({...data,catalogue_match:null,model:'',model_number:'',reported_model_code:'',part_number:'',brand:spec.brandWords.join(' '),object:spec.query},page);
++  return hit?{...hit,title:title+' — named product comparison',score:45,familyOnly:true,designOnly:false}:null;
++}
+ function refQueryPlan(target,query){
+   const ids=refIds(target),vehicle=refVehicleFamily(target),family=refFamilySpec(target),design=refDesignSpec(target),remote=refRemoteSpec(target),lead=odReferenceLead(target);
+-  const precise=refExactQuery(target);
++  const precise=refExactQuery(target),named=refNamedProductSpec(target);
+   if(vehicle)return [vehicle.query,vehicle.third?'Renault Megane III Renaultsport':'Renault Megane Renaultsport'];
+-  return [...new Set([vehicle?.query,precise,ids[0],family?.query,design?.query,remote?.query,refCompactQuery(target),odLikelyFamilyQuery(target),vehicle&&'Renault Megane III Renault Sport',lead&&!ids.length?'TCL TV remote control':query,query,target.object].filter(Boolean))].slice(0,5);
++  return [...new Set([vehicle?.query,precise,ids[0],named?.query,family?.query,design?.query,remote?.query,refCompactQuery(target),odLikelyFamilyQuery(target),vehicle&&'Renault Megane III Renault Sport',lead&&!ids.length?'TCL TV remote control':query,query,target.object].filter(Boolean))].slice(0,5);
+ }
+ // AbortSignal.timeout is not present in all supported mobile browsers.
+ async function refFetch(url,ms,options={}){
+@@ -1532,7 +1584,7 @@
+   const photos=await refFetch('https://commons.wikimedia.org/w/api.php?'+p,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
+   if(!photos.ok||photos.payload?.error)throw Error('Catalogue image metadata unavailable');
+   // P18 is only a lead: identity, variant, original metadata and licence checks still apply.
+-  return Object.values(photos.payload?.query?.pages||{}).filter(page=>/^image\/(?:jpeg|png|webp)$/.test(page.imageinfo?.[0]?.mime||'')&&!refClean(page.imageinfo?.[0]?.extmetadata?.Restrictions?.value)&&refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
++  return Object.values(photos.payload?.query?.pages||{}).filter(page=>/^image\/(?:jpeg|png|webp)$/.test(page.imageinfo?.[0]?.mime||'')&&!refClean(page.imageinfo?.[0]?.extmetadata?.Restrictions?.value)&&refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)||refNamedProductCandidate(target,page)).filter(Boolean);
+ }
+ // Curated factual listing references only; no product photos or catalogue descriptions copied.
+ const OD_UPGRADE_CATALOGUE=[{"brand":"AIRTEC","code":"ATIKFIL4","name":"Replacement foam air filter range","type":"filter","price":50.99,"from":true,"scope":"replacement component","application":"Various AIRTEC kits; confirm filter diameter and variant","source":"https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/","aliases":["AIRTEC-CC-501-70","AIRTEC-CC-175-70","AIRTEC-CC-175-80","AIRTEC-CC-175-90"],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKREN5","name":"Mégane III RS induction kit","type":"intake","price":255.2,"from":true,"scope":"complete kit","application":"Renault Mégane III RS250/265/275 Trophy","source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-renault-megane-3-rs-250/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null,"fitments":[{"make":"Renault","model":"Megane","variant":"RS250","generation":"Mk3"},{"make":"Renault","model":"Megane","variant":"RS265","generation":"Mk3"},{"make":"Renault","model":"Megane","variant":"RS275 Trophy","generation":"Mk3"}]},{"brand":"AIRTEC","code":"ATINTREN3","name":"Stage 1 intercooler kit","type":"intercooler","price":636.87,"from":true,"scope":"complete kit","application":"Renault Mégane III RS250/265; see manufacturer","source":"https://www.airtecmotorsport.com/product/megane-3-rs-250-and-265-60mm-core-intercooler-upgrade-with-air-ram-scoop/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATINTREN4","name":"Stage 2 intercooler kit","type":"intercooler","price":700.68,"from":true,"scope":"complete kit","application":"Renault Mégane III RS250/265/275 Trophy","source":"https://www.airtecmotorsport.com/product/airtec-megane-3-rs-250-and-265-stage-2-facelift/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATMSREN12","name":"Oil cooler kit","type":"oilcooler","price":418.89,"from":false,"scope":"complete kit","application":"Renault Mégane III RS250/265/275 Trophy","source":"https://www.airtecmotorsport.com/product/atmsren12-airtec-motorsport-oil-cooler-for-renault-megane-rs-mk3/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Forge Motorsport","code":"FMDVRMA","name":"Blow-off valve kit","type":"blowoff","price":null,"from":false,"scope":"complete kit","application":"Renault Mégane RS250/265/275","source":"https://www.forgemotorsport.co.uk/Blow_Off_Valve_for_Renault_Megane_RS250265275--product--786.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer page marked discontinued; verify availability"},{"brand":"Forge Motorsport","code":"FMDVRMR","name":"Recirculation valve","type":"recirc","price":null,"from":false,"scope":"component and fittings","application":"Multiple vehicles including Renault Mégane III RS; confirm application","source":"https://www.forgemotorsport.co.uk/Recirculation_Valve_for_Honda_Hyundai_Kia_Renault_Saab_and_Volvo--product--787.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer page marked discontinued; verify availability"},{"brand":"Forge Motorsport","code":"FMACMEG","name":"Adjustable turbo actuator","type":"actuator","price":null,"from":false,"scope":"component","application":"Renault Mégane 225/230 and RS250/265/275; turbo specific","source":"https://www.forgemotorsport.co.uk/Adjustable_Actuator_for_Renault_Megane_225230_and_RS250265275--product--84.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer page marked discontinued; verify availability"},{"brand":"Ramair","code":"JSK-314-BK","name":"Mégane III RS foam induction kit","type":"intake","price":null,"from":false,"scope":"complete kit","application":"Renault Mégane III 2.0 RS","source":"https://ramair-filters.co.uk/intake-kits/car-intake-kits/ramair-air-filter-induction-fit-to-fit-renault-megane-3-2-0-rs/","aliases":["5056185633545"],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null,"fitments":[{"make":"Renault","model":"Megane","variant":"2.0 RS","generation":"Mk3"}]},{"brand":"AIRTEC","code":"ATIKFO7","name":"Stage 3 induction kit","type":"intake","price":376.5,"from":true,"scope":"complete kit","application":"Ford Fiesta Mk7 ST180; Ford Fiesta Mk7 ST200","fitments":[{"make":"Ford","model":"Fiesta","variant":"ST180","generation":"Mk7"},{"make":"Ford","model":"Fiesta","variant":"ST200","generation":"Mk7"}],"source":"https://www.airtecmotorsport.com/product/airtec-stage-3-induction-kit-for-st180-st200/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKFO5","name":"Stage 2 induction kit","type":"intake","price":null,"from":true,"scope":"complete kit","application":"Ford Fiesta Mk7 1.0 EcoBoost","fitments":[{"make":"Ford","model":"Fiesta","variant":"1.0 EcoBoost","generation":"Mk7"}],"source":"https://www.airtecmotorsport.com/product/airtec-stage-2-induction-kit-for-fiesta-mk7-1-0-ecoboost-copy/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKFO17","name":"Induction kit","type":"intake","price":166.47,"from":true,"scope":"complete kit","application":"Ford Fiesta Mk8 1.0 EcoBoost 2016–2020; Ford Fiesta Mk8 ST-Line 2016–2020 Confirm 1.0 engine","fitments":[{"make":"Ford","model":"Fiesta","variant":"1.0 EcoBoost","generation":"Mk8","fromYear":2016,"toYear":2020},{"make":"Ford","model":"Fiesta","variant":"ST-Line","generation":"Mk8","fromYear":2016,"toYear":2020,"restriction":"Confirm 1.0 engine"}],"source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-fiesta-mk8-st-line/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKHYU1","name":"Induction kit","type":"intake","price":334.55,"from":true,"scope":"complete kit","application":"Hyundai i30 N","fitments":[{"make":"Hyundai","model":"i30","variant":"N"}],"source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-hyundai-i30n/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKFK801","name":"Induction kit","type":"intake","price":405.11,"from":true,"scope":"complete kit","application":"Honda Civic FK8 Type R","fitments":[{"make":"Honda","model":"Civic","variant":"Type R","generation":"FK8"}],"source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-honda-civic-fk8-type-r/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKP308","name":"Induction kit","type":"intake","price":205.95,"from":false,"scope":"complete kit","application":"Peugeot 308 GTI","fitments":[{"make":"Peugeot","model":"308","variant":"GTI"}],"source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-peugeot-308-gti/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKYGR01","name":"Induction kit","type":"intake","price":346.13,"from":true,"scope":"complete kit","application":"Toyota Yaris Gen 1 GR; Toyota Yaris Gen 2 GR","fitments":[{"make":"Toyota","model":"Yaris","variant":"GR","generation":"Gen 1"},{"make":"Toyota","model":"Yaris","variant":"GR","generation":"Gen 2"}],"source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-toyota-yaris-gr/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"AIRTEC","code":"ATIKBMW4","name":"Induction kit","type":"intake","price":347.23,"from":true,"scope":"complete kit","application":"BMW M140i B58; BMW M240i B58","fitments":[{"make":"BMW","model":"M140i","variant":"B58"},{"make":"BMW","model":"M240i","variant":"B58"}],"source":"https://www.airtecmotorsport.com/product/airtec-motorsport-induction-kit-for-bmw-m140i-m240i/","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Forge Motorsport","code":"FMINDK28","name":"Induction kit","type":"intake","price":null,"from":false,"scope":"complete kit","application":"Hyundai i30 N; Hyundai Kona N; Hyundai Veloster N","fitments":[{"make":"Hyundai","model":"i30","variant":"N"},{"make":"Hyundai","model":"Kona","variant":"N"},{"make":"Hyundai","model":"Veloster","variant":"N"}],"source":"https://www.forgemotorsport.co.uk/Induction_Kit_for_Hyundai_i30N_Kona_N_and_Veloster_N--product--1714.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Forge Motorsport","code":"FMINDK29","name":"Induction kit","type":"intake","price":null,"from":false,"scope":"complete kit","application":"Suzuki Swift ZC33S Sport 1.4 Turbo RHD Confirm non-hybrid application and availability","fitments":[{"make":"Suzuki","model":"Swift","variant":"Sport 1.4 Turbo","generation":"ZC33S","steering":"RHD","restriction":"Confirm non-hybrid application and availability"}],"source":"https://www.forgemotorsport.co.uk/Induction_Kit_for_Suzuki_Swift_Sport_14_Turbo_ZC33S--product--1765.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":"Manufacturer listing marked discontinued; verify availability"},{"brand":"Forge Motorsport","code":"FMINDK32","name":"Induction kit","type":"intake","price":null,"from":false,"scope":"complete kit","application":"Suzuki Swift ZC33S Sport 1.4 Turbo LHD Not the separate hybrid kit","fitments":[{"make":"Suzuki","model":"Swift","variant":"Sport 1.4 Turbo","generation":"ZC33S","steering":"LHD","restriction":"Not the separate hybrid kit"}],"source":"https://www.forgemotorsport.co.uk/Induction_Kit_for_Suzuki_Swift_Sport_14_Turbo_ZC33S_Left_Hand_Drive--product--1881.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Milltek","code":"SSXTY200","name":"Resonated particulate-filter-back exhaust system","type":"exhaust","price":null,"from":false,"scope":"complete kit","application":"Toyota Yaris Gen 2 GR 1.6T 2024–on OPF/GPF-equipped models only; verify equipment","fitments":[{"make":"Toyota","model":"Yaris","variant":"GR 1.6T","generation":"Gen 2","fromYear":2024,"restriction":"OPF/GPF-equipped models only; verify equipment"}],"source":"https://www.millteksport.com/Toyota_GR_Yaris_Gen_2_Resonated_OPFGPF_Back_with_Polished_Trims_ECE_Approved--product--6716.html","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Eibach","code":"E10-55-019-01-22","name":"Pro-Kit lowering springs","type":"springs","price":null,"from":false,"scope":"complete kit","application":"Mazda MX-5 ND Miata 2016–2026 US catalogue; check UK/market, axle loads and body configuration; Fiat 124 Spider Base 2016–2020 US catalogue; verify local market and axle loads","fitments":[{"make":"Mazda","model":"MX-5","variant":"Miata","generation":"ND","fromYear":2016,"toYear":2026,"restriction":"US catalogue; check UK/market, axle loads and body configuration"},{"make":"Fiat","model":"124 Spider","variant":"Base","fromYear":2016,"toYear":2020,"restriction":"US catalogue; verify local market and axle loads"}],"source":"https://eibach.com/product/E10-55-019-01-22","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null},{"brand":"Turbosmart","code":"TS-0223-1268","name":"Kompact EM plumb-back diverter valve","type":"recirc","price":null,"from":false,"scope":"component","application":"Subaru WRX FA24F","fitments":[{"make":"Subaru","model":"WRX","variant":"FA24F"}],"source":"https://uk.turbosmart.com/products/kompact-em-bov-vr24-plumb-back","aliases":[],"checked":"2026-12-16","currency":"GBP","vat":"included","imageRights":"link-only","availability":null}];
+@@ -1633,10 +1685,22 @@
+ }
+ 
+ 
++// Commons may add/change campaign parameters or escape path punctuation in
++// imageinfo URLs. Compare the original file URL, not marketing query strings.
++// Never treat arbitrary query parameters, a different path or another host as equal.
++function refOriginalFileKey(value){
++ try{
++   const u=new URL(refMediaUrl(value));if(u.username||u.password||u.port||u.hash||/%(?:2f|5c|00|0a|0d)/i.test(u.pathname))return '';
++   const keys=[...u.searchParams.keys()];
++   if(keys.some(k=>!['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].includes(k)))return '';
++   return u.hostname+decodeURIComponent(u.pathname).normalize('NFC');
++ }catch{return '';}
++}
+ async function refStoredCataloguePhoto(data){
+  const c=odCatalogueCandidate(data),x=c?.referenceImage;
+  const title=refCommonsTitle(x?.source);
+- if(!title||x.match!=='exact-model'||!Array.isArray(x.codes)||!x.codes.length||x.codes.length>20||!refMediaUrl(x.url)||!x.codes.some(code=>typeof code==='string'&&refHasId(title,code)))return [];
++ if(!title||x.match!=='exact-model'||!Array.isArray(x.codes)||!x.codes.length||x.codes.length>20||!refOriginalFileKey(x.url))return [];
++ const matchedCode=x.codes.find(code=>typeof code==='string'&&refHasId(title,code));if(!matchedCode)return [];
+  if(!refVariantCompatible(data,title))return [];
+  const expected={'CC0-1.0':'CC0 1.0','CC-BY-4.0':'CC BY 4.0','CC-BY-SA-4.0':'CC BY-SA 4.0','public-domain':'Public domain'}[x.licence];
+  if(!expected)return [];
+@@ -1645,8 +1709,8 @@
+  if(!res.ok||res.payload?.error)throw Error('Reviewed reference metadata unavailable');
+  return Object.values(res.payload?.query?.pages||{}).filter(p=>{
+    const i=p.imageinfo?.[0];
+-   return p.title?.replace(/_/g,' ')===title&&/^image\/(?:jpeg|png|webp)$/.test(i?.mime||'')&&refMediaUrl(i.url)===refMediaUrl(x.url)&&refClean(i.extmetadata?.LicenseShortName?.value)===expected&&!refClean(i.extmetadata?.Restrictions?.value);
+- }).map(p=>refCandidate({...data,brand:c.brand,model_number:x.codes[0],model:'',reported_model_code:'',part_number:''},p)).filter(Boolean).map(p=>({...p,score:500,storedCatalogue:true,licenseUrl:x.licenceEvidence}));
++   return p.title?.replace(/_/g,' ')===title&&/^image\/(?:jpeg|png|webp)$/.test(i?.mime||'')&&refOriginalFileKey(i.url)===refOriginalFileKey(x.url)&&refClean(i.extmetadata?.LicenseShortName?.value)===expected&&!refClean(i.extmetadata?.Restrictions?.value);
++ }).map(p=>refCandidate({...data,brand:c.brand,model_number:matchedCode,model:'',reported_model_code:'',part_number:''},p)).filter(Boolean).map(p=>({...p,score:500,storedCatalogue:true,licenseUrl:x.licenceEvidence}));
+ }
+ 
+ function refImageSource(candidate){
+@@ -1654,12 +1718,17 @@
+   if(typeof embedded==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(embedded))return embedded;
+   return refMediaUrl(candidate?.imageUrl);
+ }
+-async function searchReferenceCatalogue(data,query){
++// A cached/thumbnail URL and the original Commons file refer to one photo.
++function refComparisonKey(candidate){
++  const title=candidate?.sourceUrl?refCommonsTitle(candidate.sourceUrl):'';
++  return title?title.normalize('NFC'):refMediaUrl(candidate?.imageUrl)||refImageSource(candidate);
++}
++async function searchReferenceCatalogue(data,query,allowEarly=false){
+   const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
+   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+   const packaged=categoryExamples.filter(item=>item.imageDataUrl);
+   if(known?.imageDataUrl)return {...known,alternatives:[]};
+-  if(packaged.length&&(offline||data.exact_match_status!=='exact'))
++  if(packaged.length&&(offline||(!refIds(data).length&&data.exact_match_status!=='exact')))
+     return {...packaged[0],alternatives:categoryExamples.filter(item=>item!==packaged[0])};
+ 
+   const ids=refIds(data),lead=odReferenceLead(data);
+@@ -1668,18 +1737,18 @@
+   const vehicle=refVehicleFamily(target);
+   const familyFallback=refDualSenseFamily(target),family=refFamilySpec(target),design=refDesignSpec(target);
+   const remote=refRemoteSpec(target);
+-  if(familyFallback?.imageDataUrl&&(offline||data.exact_match_status!=='exact'))return {...familyFallback,alternatives:[]};
++  if(familyFallback?.imageDataUrl&&(offline||(!ids.length&&data.exact_match_status!=='exact')))return {...familyFallback,alternatives:[]};
+   const queries=refQueryPlan(target,query);
+   const requests=queries.map(async q=>{
+-    const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
++    const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:q,gsrlimit:'20',prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*'});
+     const response=await refFetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),8000,{credentials:'omit',referrerPolicy:'no-referrer'});
+     if(!response.ok||response.payload?.error)throw Error('Reference catalogue unavailable');
+     const payload=response.payload;
+-    return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)).filter(Boolean);
++    return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)||refNamedProductCandidate(target,p)).filter(Boolean);
+   });
+   // Preview-only additional source, one anonymous request per lookup. No photos,
+   // serial numbers or account data sent; only the proposed public product name/code.
+-  const publicQuery=vehicle?.query||refExactQuery(target)||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
++  const publicQuery=vehicle?.query||refExactQuery(target)||refNamedProductSpec(target)?.query||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
+   const catalogueQid=refCatalogueQid(target);if(catalogueQid)requests.push(refSearchCatalogueEntity(target,catalogueQid));
+   if(odCatalogueCandidate(target)?.referenceImage)requests.push(refStoredCataloguePhoto(target));
+   let sourceLead='';
+@@ -1699,22 +1768,39 @@
+     // original Commons file metadata; other providers remain external links.
+     const titles=[...new Set(leads.map(item=>refCommonsTitle(item.sourceUrl)).filter(Boolean))].slice(0,3);
+     if(!titles.length)return [];
+-    const verifyParams=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'});
++    const verifyParams=new URLSearchParams({action:'query',titles:titles.join('|'),prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*'});
+     const verified=await refFetch('https://commons.wikimedia.org/w/api.php?'+verifyParams,4000,{credentials:'omit',referrerPolicy:'no-referrer'});
+     if(!verified.ok||verified.payload?.error)throw Error('Reference source verification unavailable');
+     const originals=verified.payload;
+-    return Object.values(originals?.query?.pages||{}).filter(page=>refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)).filter(Boolean);
++    return Object.values(originals?.query?.pages||{}).filter(page=>refVariantCompatible(target,page.title)).map(page=>refCandidate(target,page)||refFamilyCandidate(target,page)||refDesignCandidate(target,page)||refNamedProductCandidate(target,page)).filter(Boolean);
+     }finally{refOpenverseInFlight=false;}
+   })());
+-  const settled=await Promise.allSettled(requests);
+-
+-  const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.push(...categoryExamples);candidates.sort((a,b)=>b.score-a.score);
+-  const unique=[...new Map(candidates.reverse().filter(item=>refImageSource(item)).map(item=>[refMediaUrl(item.imageUrl)||refImageSource(item),item])).values()].sort((a,b)=>b.score-a.score).slice(0,4);
+-  const incomplete=settled.some(x=>x.status==='rejected');
+-  return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead,incomplete}:{sourceLead,incomplete};
++  const rank=items=>{
++    const sorted=items.filter(item=>refImageSource(item)).sort((a,b)=>b.score-a.score);
++    const unique=new Map();
++    for(const item of sorted){const key=refComparisonKey(item);if(!unique.has(key))unique.set(key,item);}
++    return [...unique.values()].slice(0,4);
++  };
++  const complete=Promise.allSettled(requests).then(settled=>{
++    const candidates=settled.flatMap(x=>x.status==='fulfilled'?x.value:[]);if(familyFallback)candidates.push(familyFallback);if(known)candidates.push(known);candidates.push(...categoryExamples);
++    const unique=rank(candidates),incomplete=settled.some(x=>x.status==='rejected');
++    return unique.length?{...unique[0],alternatives:unique.slice(1),sourceLead,incomplete}:{sourceLead,incomplete};
++  });
++  if(!allowEarly)return complete;
++  // A high-confidence model-code photo is already checked against original
++  // source metadata. Display it without waiting for unrelated slow providers.
++  // Keep the full ranking promise so download failures/rejections can still
++  // fall through to the other validated references. No extra requests.
++  const early=new Promise(resolve=>{
++    for(const request of requests)request.then(items=>{
++      const matches=rank(items).filter(item=>item.score>=100&&!item.familyOnly&&!item.designOnly&&!item.categoryOnly);
++      if(matches.length)resolve({...matches[0],alternatives:matches.slice(1),sourceLead,incomplete:false,pendingAlternatives:complete});
++    },()=>{});
++  });
++  return Promise.race([early,complete]);
+ 
+ }
+-let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null;
++let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null,referenceDisplayedKey='',referenceRejectedKeys=new Set();
+ function clearReferenceImageTimer(){clearTimeout(referenceImageTimer);referenceImageTimer=null;}
+ async function loadVisualReference(data,targetContainer){
+   globalThis.odCloseComparisonZoom?.();
+@@ -1726,7 +1812,9 @@
+   const credit=document.getElementById('visual-reference-credit');
+   const feedback=document.getElementById('visual-reference-feedback');
+   const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
+-  clearReferenceImageTimer();referenceNextCandidate=null;referenceRetryContext={data,targetContainer,generation};
++  clearReferenceImageTimer();referenceNextCandidate=null;referenceDisplayedKey='';
++  if(referenceRetryContext?.generation!==generation||referenceRetryContext?.data!==data)referenceRejectedKeys=new Set();
++  referenceRetryContext={data,targetContainer,generation};
+   if(manualComparisonUrl){URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl='';}
+   referenceImage.onload=null;referenceImage.onerror=null;
+   const empty=document.getElementById('od-reference-empty');empty.classList.remove('hidden');empty.textContent='Searching…';
+@@ -1743,14 +1831,15 @@
+   source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+   credit.textContent='';
+   feedback.textContent='A reference photograph is a visual lead, not proof of an exact model. Compare distinctive details before accepting it.';
+-  const original=odHistoryReference(data,selectedFiles,preview.hasAttribute('src')?preview.src:'');
++  const restoredOwner=typeof restoredHistorySelection!=='undefined'&&restoredHistorySelection?.generation===generation&&restoredHistorySelection.files===selectedFiles?restoredHistorySelection.id:'';
++  const original=odHistoryReference(data,selectedFiles,preview.hasAttribute('src')?preview.src:'',restoredOwner);
+   if(original.file){
+     visualUserPhotoUrl=URL.createObjectURL(original.file);
+     userImage.src=visualUserPhotoUrl;
+     userImage.alt='Your original investigation photograph';
+   }else if(original.saved){
+     userImage.src=original.saved;
+-    userImage.alt='Your original investigation photograph';
++    userImage.alt=original.thumbnail?'Saved investigation thumbnail (original unavailable)':'Your original investigation photograph';
+   }else{
+     userImage.style.display='none';userImage.alt='No original photograph is available to preview.';
+   }
+@@ -1765,17 +1854,32 @@
+   search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refVehicleFamily(data)?.query||refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
+   note.textContent='Searching catalogues for a reference photograph…';
+   try{
+-    let payload=await searchReferenceCatalogue(data,query);
++    let payload=await searchReferenceCatalogue(data,query,true);
+     if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
+ 
+     if(payload.sourceLead&&refPublicHttps(payload.sourceLead)){openverseSource.href=payload.sourceLead;openverseSource.classList.remove('hidden');}
++    const pending=payload.pendingAlternatives;
+     const alternatives=Array.isArray(payload.alternatives)?[...payload.alternatives]:[];
+-    const incomplete=payload.incomplete===true;
+-    while(!refImageSource(payload)&&alternatives.length)payload=alternatives.shift();
+-    if(!refImageSource(payload)){
++    const attempted=new Set();
++    // Older source-only harnesses use a minimal candidate object; always derive
++    // a key from a valid image URL even if no Commons source is available.
++    const keyFor=item=>typeof refComparisonKey==='function'?refComparisonKey(item):refImageSource(item);
++    const allowed=item=>!!refImageSource(item)&&!referenceRejectedKeys.has(keyFor(item))&&!attempted.has(keyFor(item));
++    let incomplete=payload.incomplete===true,waiting=!!pending,waitingForPhoto=false,downloadFailed=false;
++    while(!allowed(payload)&&alternatives.length)payload=alternatives.shift();
++    if(!allowed(payload)&&pending){
++      const completed=await pending;
++      if(requestId!==visualReferenceRequestId||generation!==investigationGeneration)return;
++      waiting=false;incomplete=completed.incomplete===true;
++      if(completed.sourceLead&&refPublicHttps(completed.sourceLead)){openverseSource.href=completed.sourceLead;openverseSource.classList.remove('hidden');}
++      alternatives.push(completed,...(completed.alternatives||[]));
++      while(!allowed(payload)&&alternatives.length)payload=alternatives.shift();
++    }
++    if(!allowed(payload)){
+       odReferenceUnavailable(empty,note,official,search,incomplete);
+       return;
+     }
++    attempted.add(keyFor(payload));
+     let triedRemoteFallback=false;
+     const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
+     const startImage=url=>{
+@@ -1786,23 +1890,29 @@
+     const nextCandidate=()=>{
+       if(!active())return false;
+       clearReferenceImageTimer();
+-      let next;while(alternatives.length){const candidate=alternatives.shift();if(refImageSource(candidate)){next=candidate;break;}}if(!next)return false;
+-      payload=next;triedRemoteFallback=false;
++      let next;while(alternatives.length){const candidate=alternatives.shift();if(allowed(candidate)){next=candidate;break;}}
++      if(!next){
++        if(!waiting)return false;
++        waitingForPhoto=true;referenceDisplayedKey='';referenceImage.onload=null;referenceImage.onerror=null;
++        referenceImage.removeAttribute('src');referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');credit.textContent='';
++        panel.querySelector('.feedback-actions').style.display='none';empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Checking the remaining reference sources…';return true;
++      }
++      waitingForPhoto=false;payload=next;attempted.add(keyFor(next));triedRemoteFallback=false;referenceDisplayedKey='';
+       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
+       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
+       empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
+-      startImage(refImageSource(payload));return true;
++      referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;startImage(refImageSource(payload));return true;
+     };
+     referenceNextCandidate=nextCandidate;
+-    referenceImage.onload=()=>{
++    const handleLoaded=()=>{
+       if(!active())return;
+-      clearReferenceImageTimer();
++      clearReferenceImageTimer();referenceDisplayedKey=keyFor(payload);
+       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
+       if(source.href!=='#')source.removeAttribute('aria-disabled');
+       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
+       note.textContent=(payload.categoryOnly||payload.designOnly||payload.familyOnly?'No exact matching reference photograph found for this product. ':'')+(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+     };
+-    referenceImage.onerror=()=>{
++    const handleFailed=()=>{
+       if(!active())return;
+       clearReferenceImageTimer();
+       if(!triedRemoteFallback&&refMediaUrl(payload.originalUrl||payload.imageUrl)&&referenceImage.src!==(payload.originalUrl||payload.imageUrl)){
+@@ -1810,11 +1920,28 @@
+         startImage(payload.originalUrl||payload.imageUrl);
+         return;
+       }
++      downloadFailed=true;
+       if(nextCandidate())return;
+       referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
+       referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');odReferenceUnavailable(empty,note,official,search,true);
+     };
++    referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;
+     startImage(refImageSource(payload));
++    if(waiting&&pending)void pending.then(completed=>{
++      if(!active())return;
++      waiting=false;incomplete=completed.incomplete===true;
++      if(completed.sourceLead&&refPublicHttps(completed.sourceLead)){openverseSource.href=completed.sourceLead;openverseSource.classList.remove('hidden');}
++      alternatives.push(completed,...(completed.alternatives||[]));
++      if(waitingForPhoto){
++        if(!nextCandidate()){
++          referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
++          odReferenceUnavailable(empty,note,official,search,incomplete||downloadFailed);
++        }else{referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;}
++      }
++    },()=>{
++      if(active()&&waitingForPhoto){waiting=false;referenceNextCandidate=null;odReferenceUnavailable(empty,note,official,search,true);}
++      else waiting=false;
++    });
+   }catch(error){
+     if(requestId===visualReferenceRequestId&&generation===investigationGeneration){odReferenceUnavailable(empty,note,official,search,true);}
+   }
+@@ -1827,7 +1954,7 @@
+   const note=document.getElementById('visual-reference-note');
+   if(!/^image\//i.test(file.type)||file.size>20*1024*1024){note.textContent='Choose an image under 20 MB.';return}
+   const n=++visualReferenceRequestId,g=investigationGeneration,image=document.getElementById('visual-reference-image');
+-  clearReferenceImageTimer();referenceNextCandidate=null;
++  clearReferenceImageTimer();referenceNextCandidate=null;referenceDisplayedKey='';
+   if(manualComparisonUrl)URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl=URL.createObjectURL(file);
+   const source=document.getElementById('visual-reference-source');source.removeAttribute('href');source.style.display='none';
+   document.getElementById('visual-reference-credit').textContent='Your selected comparison photo · not independently verified.';
+@@ -1837,6 +1964,7 @@
+ };
+ document.getElementById('visual-reference-match').onclick=()=>{document.getElementById('visual-reference-feedback').textContent='You marked this reference as looking like the same item. This feedback stays on this device and is not sent automatically.';};
+ document.getElementById('visual-reference-mismatch').onclick=()=>{
++  if(referenceDisplayedKey)referenceRejectedKeys.add(referenceDisplayedKey);referenceDisplayedKey='';
+   if(referenceNextCandidate?.())return;
+   clearReferenceImageTimer();referenceNextCandidate=null;
+   ++visualReferenceRequestId;
+@@ -1992,9 +2120,13 @@
+   const maker=brand&&!/^unknown$/i.test(brand)&&!name.toLowerCase().includes(brand.toLowerCase())?brand:'';
+   return [maker,name].filter(Boolean).join(' ').slice(0,100);
+ }
+-function odHistoryReference(data,files,previewSrc){
+-  // A reopened investigation must never use another investigation's selected photo.
+-  if(data.history_item_id)return {saved:typeof data.history_thumbnail==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(data.history_thumbnail)?data.history_thumbnail:''};
++function odHistoryReference(data,files,previewSrc,restoredOwner=''){
++  // Only an in-memory selection proven to have been restored for this row may
++  // use the full original. Otherwise use the row's thumbnail, never another photo.
++  if(data.history_item_id){
++    if(restoredOwner===data.history_item_id&&files?.[0])return {file:files[0]};
++    return {saved:typeof data.history_thumbnail==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(data.history_thumbnail)?data.history_thumbnail:'',thumbnail:true};
++  }
+   return files?.[0]?{file:files[0]}:{saved:previewSrc||''};
+ }
+ 
+@@ -2501,7 +2633,7 @@
+   render(corrected,false);
+   status.textContent=correctionSaved?`${brand||object} correction applied and saved for these photos on this device.`:'Correction applied to this result. Photo-set saving was unavailable or unsuccessful on this device.';
+ };
+-function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','iPhone test source: Free parity 1.30.21','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
++function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','iPhone test source: Free parity 1.30.22','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
+ async function shareFeedback(text,statusId){const status=document.getElementById(statusId),box=document.getElementById('feedback-export');try{if(navigator.share){await navigator.share({title:'Object Detective feedback',text});status.textContent='Feedback shared using the app you chose.';return}}catch(error){if(error&&error.name==='AbortError'){status.textContent='Sharing cancelled. Nothing was sent.';return}}try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);status.textContent='Feedback copied. Paste it into a message to share.';return}}catch{}box.value=text;box.classList.remove('hidden');box.focus();box.select();status.textContent='Feedback text is ready to copy and share. Nothing was sent automatically.'}
+ document.getElementById('share-confirmed-feedback').onclick=()=>shareFeedback(feedbackText('test result','Tester assessment: '+(currentFeedbackData?.user_confirmed_result?'Confirmed correct':'Not yet confirmed')),'feedback-status');
+ document.getElementById('share-correction').onclick=()=>{const corrected=document.getElementById('correct-object').value.trim(),notes=document.getElementById('correction-notes').value.trim();if(!corrected&&!notes){document.getElementById('feedback-status').textContent='Add the correct object or a clue before sharing.';return}shareFeedback(feedbackText('identification correction','User correction: '+(corrected||'not supplied')+'\nHelpful clue: '+(notes||'not supplied')),'feedback-status')};
+@@ -2784,10 +2916,10 @@
+       <button class="secondary hidden" id="scanner-open-qr" type="button">Open this QR link</button>
+       <button class="secondary hidden" id="scanner-search-product" type="button">Identify product from barcode</button>
+       <p id="scanner-safety-note" class="match-note"></p>
++      <button class="primary hidden" id="scanner-photo-fallback" type="button" style="width:100%;margin-top:8px">📷 Identify using a photo</button>
+       <div id="scanner-product-details" class="hidden" aria-live="polite"></div>
+     </div>
+     <p id="scanner-status" role="status" aria-live="polite"></p>
+-    <button class="primary hidden" id="scanner-photo-fallback" type="button" style="width:100%;margin-top:12px">📷 Identify using a photo</button>
+   `;
+   screens.tools.appendChild(scannerCard);
+ 
+@@ -2985,8 +3117,11 @@
+         [["Product",p.name],["Brand",p.brand],["Type",p.type],["Quantity",p.quantity]].filter(([,v])=>v).forEach(([label,value])=>{
+           const line=document.createElement("p");line.textContent=label+": "+value;details.appendChild(line);
+         });
+-        const note=document.createElement("p");note.textContent="Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
++        const note=document.createElement("p");note.textContent=typeof data.disclaimer==="string"&&data.disclaimer.trim()?data.disclaimer.slice(0,600):"Check the product name and packaging against the item in front of you. A barcode match is not proof of authenticity or exact variant.";details.appendChild(note);
+         if(data.sourceUrl){try{const url=new URL(data.sourceUrl);if(url.protocol==="https:"){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Catalogue source: "+(data.source||"Open Facts database");details.appendChild(link);}}catch{}}
++        if(Array.isArray(data.corroboratingSources))for(const item of data.corroboratingSources.slice(0,3)){
++          try{const url=new URL(item.url);if(url.protocol!=="https:"||url.username||url.password||url.port||typeof item.name!=="string")continue;const line=document.createElement("p"),link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Also verified at: "+item.name.slice(0,100);line.appendChild(link);details.appendChild(line);}catch{}
++        }
+         if(String(p.type||"").toLowerCase().includes("book")&&/^97[89]\d{10}$/.test(code)){
+           const book=document.createElement("a");book.href="https://books.google.com/books?q="+encodeURIComponent("isbn:"+code);
+           book.target="_blank";book.rel="noopener noreferrer";book.textContent="Check this ISBN on Google Books";details.appendChild(book);
+@@ -2994,11 +3129,11 @@
+         status.textContent="Product details retrieved.";
+           void showBarcodeExtras(details,heading,data,code,lookupFormat,generation);
+       }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
+-        const correction=document.createElement("p");correction.textContent="Compare the scanned digits with the number printed under the barcode. If different, correct the number below and use it to search again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);
+-        const fallback=document.createElement("p");fallback.textContent="No confirmed catalogue match? Use the photo button below to photograph the front label and barcode.";details.appendChild(fallback);showBarcodePhotoFallback();
+-        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
++        showBarcodePhotoFallback();
++        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);
++        const correction=document.createElement("p");correction.textContent="If the scanned digits differ from the packaging, correct the number above or scan again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);}
+     }catch(error){if(generation!==barcodeLookupGeneration)return;details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";showBarcodePhotoFallback();}
+-    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)details.scrollIntoView({block:"start",behavior:"smooth"});});}}
++    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)(status.textContent==="Product details retrieved."?details:scannerEl("scanner-result")).scrollIntoView({block:"start",behavior:"smooth"});});}}
+   }
+   scannerEl("scanner-search-product").addEventListener("click",lookupScannedProduct);
+ 
+@@ -3168,4 +3303,4 @@
+ 
+ </script>
+ </body>
+-</html>
++</html>
+\ No newline at end of file
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -17,8 +17,8 @@
+         applicationId "com.objectdetective.app"
+         minSdk 26
+         targetSdk 36
+-        versionCode 68
+-        versionName "1.30.21-iPhone-test.2"
++        versionCode 69
++        versionName "1.30.22-iPhone-test"
+         if (project.hasProperty('iphoneTestInstall') && project.property('iphoneTestInstall') == 'true') {
+             applicationIdSuffix ".iphonetest"
+             manifestPlaceholders = [appLabel: "Object Detective iPhone Test"]
