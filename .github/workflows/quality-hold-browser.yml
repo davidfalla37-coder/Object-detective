@@ -129,3 +129,25 @@ jobs:
           psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql
           psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-ai-usage.sql
           psql -h localhost -U fixture -d fixture -v ON_ERROR_STOP=1 -f server/staged-ai-usage.test.sql
+  review-reference-catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify catalogue review gates
+        run: node scripts/enrich-catalogue-review.mjs --test
+      - name: Review public Wikidata and original Commons image metadata (no database writes)
+        run: |
+          node scripts/enrich-catalogue-review.mjs docs/release-quality-hold/22-dec-catalogue-review-input.json
+          node -e 'const x=require("./catalogue-enrichment-review.json"); if(x.stopped || x.processed!==x.input) {console.error("Incomplete review: "+JSON.stringify({input:x.input,processed:x.processed,stopped:x.stopped}));process.exit(1)}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: object-detective-22-dec-reference-review
+          path: catalogue-enrichment-review.json
+          if-no-files-found: warn

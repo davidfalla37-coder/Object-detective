@@ -13,7 +13,7 @@ for(const edition of editions){
    let core=h.slice(h.indexOf('function refWords('),h.indexOf('let referenceRetryContext'));
    if(!core.includes('function odCatalogueCandidate(')){const a=h.indexOf('function odCatalogueCandidate('),b=h.indexOf('\n}',a)+2;core=h.slice(a,b)+'\n'+core;}
    if(packaged)core=core.replace('/*OD_PACKAGED_REFERENCE_PHOTOS*/{}','{starterBattery:"data:image/jpeg;base64,BA=="}');
-   return vm.runInNewContext(core+'\n({refNamedProductSpec,refNamedProductCandidate,refCandidate,refQueryPlan,searchReferenceCatalogue})',{URL,URLSearchParams,AbortController,setTimeout,clearTimeout,fetch,navigator:{onLine:true},odReferenceLead:()=>'',odLikelyFamilyQuery:()=>''});
+   return vm.runInNewContext(core+'\n({refNamedProductSpec,refNamedProductCandidate,refCandidate,refQueryPlan,searchReferenceCatalogue,refStoredCataloguePhoto,refOriginalFileKey})',{URL,URLSearchParams,AbortController,setTimeout,clearTimeout,fetch,navigator:{onLine:true},odReferenceLead:()=>'',odLikelyFamilyQuery:()=>''});
  }
  test(edition+' — commercial-name search handles missing technical code without upgrading model confidence',()=>{
    const r=context();
@@ -49,6 +49,19 @@ for(const edition of editions){
     });
     const hit=await r.searchReferenceCatalogue(buds,buds.object);assert.ok(hit.imageUrl);
     assert.equal(!!hit.familyOnly,!exact);assert.ok(calls.length<=6);
+   }
+ });
+ test(edition+' — stored reference survives harmless Commons URL tracking and uses the matching catalogue alias',async()=>{
+   const source='https://commons.wikimedia.org/wiki/File:Nikon_D5000_body_(front).jpg';
+   const url='https://upload.wikimedia.org/wikipedia/commons/9/95/Nikon_D5000_body_(front).jpg';
+   const candidate={level:'candidate',brand:'Nikon',name:'Nikon D5000',type:'digital camera',source:'https://www.wikidata.org/wiki/Q1030263',referenceImage:{url,source,credit:'Alessandro Pace',licence:'CC-BY-SA-4.0',licenceEvidence:'https://creativecommons.org/licenses/by-sa/4.0/',match:'exact-model',codes:['D5100','D5000']}};
+   const data={brand:'Nikon',object:'Nikon D5000 digital camera',model_number:'D5000',catalogue_match:candidate,confidence:.9};
+   for(const [media,valid] of [[url+'?utm_source=commons.wikimedia.org&utm_campaign=imageinfo',true],[url.replace('(','%28').replace(')','%29'),true],[url.replace('D5000','D5100'),false],[url+'?variant=other',false]]){
+     const p={title:'File:Nikon D5000 body (front).jpg',imageinfo:[{mime:'image/jpeg',url:media,extmetadata:{Artist:{value:'Alessandro Pace'},LicenseShortName:{value:'CC BY-SA 4.0'}}}]};
+     const r=context(async()=>({status:200,ok:true,json:async()=>({query:{pages:{1:p}}})}));
+     const matches=await r.refStoredCataloguePhoto(data);
+     assert.equal(matches.length,valid?1:0,media);
+     if(valid)assert.ok(matches[0].storedCatalogue);
    }
  });
  test(edition+' — online known-code battery searches the exact model rather than stopping at generic offline example',async()=>{
