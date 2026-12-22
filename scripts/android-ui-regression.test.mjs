@@ -89,7 +89,8 @@ test('unverified Openverse metadata is not displayed as an image',()=>{
  assert.match(code,/refCommonsTitle\(item.sourceUrl\)/);
  assert.match(code,/originals\?\.query\?\.pages/);
  assert.match(between('function refImageSource(', 'async function searchReferenceCatalogue('),/return refMediaUrl\(candidate\?\.imageUrl\)/);
- assert.match(code,/while\(!refImageSource\(payload\)/);
+ assert.match(code,/while\(!allowed\(payload\)/);
+ assert.match(code,/const allowed=item=>!!refImageSource\(item\)/);
  assert.match(code,/response.status===429/);
 });
 

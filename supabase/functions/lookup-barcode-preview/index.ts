@@ -2,6 +2,7 @@ import { validGtin } from "./gtin.ts";
 import { catalogueMatch, webMatch } from "./fallback.mjs";
 import { priceRecord, exactImage, recordedPrice } from "./extras.mjs";
 import { verifiedProductGuru, validIsbn10, expandVerifiedUpcE } from "./barcode-provider-evidence.mjs";
+import { reviewedBarcodeRecord } from "./reviewed-barcode-records.mjs";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
@@ -104,9 +105,10 @@ async function lookupBook(isbn: string) {
 }
 
 
-async function lookupProductGuru(gtin: string) {
+async function lookupProductGuru(gtin: string, onUnavailable: () => void) {
   const url = "https://myproduct.guru/lookup/" + encodeURIComponent(gtin) + ".json";
   const { response, data } = await fetchJson(url, "ObjectDetective/preview (barcode product lookup)");
+  if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) onUnavailable();
   return response?.ok ? verifiedProductGuru(data,gtin) : null;
 }
 
@@ -116,8 +118,8 @@ async function lookupProductGuru(gtin: string) {
 // Free trial endpoint only; no account, payment credentials or automatic upgrade.
 // Limit requests in this worker and respect the provider's rate-limit responses.
 let extraCatalogueNext=0;
-async function lookupExtraCatalogue(gtin: string) {
-  if(Date.now()<extraCatalogueNext)return null;
+async function lookupExtraCatalogue(gtin: string, onUnavailable: () => void) {
+  if(Date.now()<extraCatalogueNext){onUnavailable();return null;}
   extraCatalogueNext=Date.now()+10000;
   const url=new URL("https://api.upcitemdb.com/prod/trial/lookup");
   url.searchParams.set("upc",gtin);
@@ -126,6 +128,7 @@ async function lookupExtraCatalogue(gtin: string) {
     const retry=Number(response.headers.get("Retry-After"));
     extraCatalogueNext=Date.now()+Math.max(60000,Number.isFinite(retry)?retry*1000:0);
   }
+  if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) onUnavailable();
   return response?.ok?catalogueMatch(data,gtin):null;
 }
 // Disabled by default. A separately authorised key and explicit activation
@@ -162,7 +165,7 @@ const verifiedProducts = new Map([
 ]);
 function verifiedProduct(gtin: string) {
   if (!validGtin(gtin)) return null;
-  return verifiedProducts.get(gtin.padStart(14, "0")) || null;
+  return verifiedProducts.get(gtin.padStart(14, "0")) || reviewedBarcodeRecord(gtin);
 }
 
 function firstMatch<T>(requests: Promise<T | null>[]): Promise<T | null> {
@@ -235,12 +238,13 @@ Deno.serve(async (req: Request) => {
 
     const variants = gtinVariants(gtin);
     let unavailable = false;
+    const markUnavailable=()=>{unavailable=true;};
     const openLookup = async (code: string) => {
       const url = new URL("https://world.openfoodfacts.org/api/v3/product/"+encodeURIComponent(code));
       url.searchParams.set("product_type","all");
       url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
       const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
-      if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
+      if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) markUnavailable();
       const product=data?.product;
       const name=String(product?.product_name_en || product?.product_name || "").trim();
       if (!response?.ok || !name || !product?.code || !variants.includes(String(product.code))) return null;
@@ -251,7 +255,7 @@ Deno.serve(async (req: Request) => {
       const url = new URL("https://" + host + "/api/v2/product/" + encodeURIComponent(code));
       url.searchParams.set("fields","code,product_name,product_name_en,brands,product_type,quantity,categories,image_front_url");
       const {response,data}=await fetchJson(url.toString(),"ObjectDetective/preview (barcode lookup)");
-      if (!response || (response.status !== 404 && !response.ok)) unavailable=true;
+      if (!response || (response.status !== 404 && !response.ok) || (response.ok && !data)) markUnavailable();
       const p=data?.product;
       const name=String(p?.product_name_en || p?.product_name || "").trim();
       if (!response?.ok || !name || !p?.code || !variants.includes(String(p.code))) return null;
@@ -259,7 +263,7 @@ Deno.serve(async (req: Request) => {
     };
     const match = await firstMatch([
       ...variants.map(openLookup),
-      ...variants.map(code => lookupProductGuru(code)),
+      ...variants.map(code => lookupProductGuru(code,markUnavailable)),
     ]);
     if (match) return json({...match,code:gtin,format});
     // Try the independent food v2 route as well: the v3 all-products route can miss an existing record.
@@ -267,7 +271,7 @@ Deno.serve(async (req: Request) => {
     const foodCodes = variants.filter(code => code.length === 12 || code.length === 13).slice(0,2);
     if (!foodCodes.length) foodCodes.push(gtin);
     const directMatch = await firstMatch([
-      lookupExtraCatalogue(gtin),
+      lookupExtraCatalogue(gtin,markUnavailable),
       lookupWebLead(gtin),
       ...foodCodes.map(code => directLookup("world.openfoodfacts.org",code)),
       ...["world.openproductsfacts.org","world.openbeautyfacts.org","world.openpetfoodfacts.org"].map(host => directLookup(host,gtin)),
