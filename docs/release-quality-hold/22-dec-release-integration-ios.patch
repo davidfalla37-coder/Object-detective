@@ -463,13 +463,6 @@
    }
    scannerEl("scanner-search-product").addEventListener("click",lookupScannedProduct);
  
-@@ -3168,4 +3303,4 @@
- 
- </script>
- </body>
--</html>
-+</html>
-\ No newline at end of file
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -17,8 +17,8 @@
