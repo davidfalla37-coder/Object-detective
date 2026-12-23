@@ -851,6 +851,13 @@ main{
     <p class="photo-guide">Saved photo corrections stay on this device to improve future matching. You can delete them at any time.</p>
     <button class="secondary" type="button" id="clear-photo-corrections" style="width:100%;margin-top:10px">Delete saved photo corrections</button>
     <button class="secondary" type="button" id="clear-confirmed-results" style="width:100%;margin-top:10px">Delete confirmed result locks</button>
+    <section class="tip" aria-labelledby="od-pro-pricing-title">
+      <h3 id="od-pro-pricing-title">Object Detective Pro subscription</h3>
+      <p id="od-pro-planned-price">Planned UK pricing: £7.99 monthly or £69.99 annually. Actual prices, renewal terms and eligibility will be supplied by Google Play before purchase.</p>
+      <button type="button" class="secondary" id="od-pro-settings-plans" style="width:100%;margin-top:8px">View Pro plans</button>
+      <p class="photo-guide" id="od-pro-plan-status" role="status">Subscriptions are not yet enabled in this test. Founding tester access does not require payment.</p>
+      <p class="photo-guide">Pro includes up to fifteen photos, advanced reports, repair guidance, collections and selling tools.</p>
+    </section>
     <section class="tip" aria-labelledby="founding-title">
       <h3 id="founding-title">Founding tester · Lifetime Pro</h3>
       <p>Our approved original testers receive Pro for life, including future Pro features. No payment or account is required.</p>
@@ -3452,6 +3459,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     button.dataset.page=page;
     button.removeAttribute("data-target");
     button.addEventListener("click",()=>showScreen(page));
+  });
+  document.getElementById("od-pro-settings-plans").addEventListener("click",()=>{
+    if(window.AndroidPlayCatalogue&&typeof window.AndroidPlayCatalogue.showPlans==="function")window.AndroidPlayCatalogue.showPlans();
+    else document.getElementById("od-pro-plan-status").textContent="Google Play plan information is unavailable in this build. No payment has been taken.";
   });
   showScreen("home");
 })();
