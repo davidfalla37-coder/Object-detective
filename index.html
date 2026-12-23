@@ -3153,12 +3153,17 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         }
         status.textContent="Product details retrieved.";
           void showBarcodeExtras(details,heading,data,code,lookupFormat,generation);
-      }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
+      }else{
+        // A checksum/format rejection is not a catalogue search miss. Don't
+        // suggest searching or repeating the same known-invalid code.
+        const invalid=data.invalid_barcode===true||/^Invalid (?:barcode checksum|UPC[-_ ]?E|ISBN(?:-10|-13)? checksum)\b/i.test(String(data.message||""));
+        details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";
+        status.textContent=invalid?"Invalid barcode — check digits or rescan.":data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
         showBarcodePhotoFallback();
-        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);
+        if(!invalid){const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
         const correction=document.createElement("p");correction.textContent="If the scanned digits differ from the packaging, correct the number above or scan again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);}
     }catch(error){if(generation!==barcodeLookupGeneration)return;details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";showBarcodePhotoFallback();}
-    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)(status.textContent==="Product details retrieved."?details:scannerEl("scanner-result")).scrollIntoView({block:"start",behavior:"smooth"});});}}
+    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved."||status.textContent==="Invalid barcode — check digits or rescan.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)(status.textContent==="Product details retrieved."?details:scannerEl("scanner-result")).scrollIntoView({block:"start",behavior:"smooth"});});}}
   }
   scannerEl("scanner-search-product").addEventListener("click",lookupScannedProduct);
 
