@@ -1,0 +1,60 @@
+name: 1.30.23 package and source acceptance (no model calls)
+on:
+  push:
+    branches: [release-quality-hold]
+    paths:
+      - '.github/workflows/reference-package-acceptance-1-30-23.yml'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 2b42098dda21719ba137fa0067c181f30a8e5665
+          path: free
+      - uses: actions/checkout@v4
+        with:
+          ref: 31768242d48c32635d7da9725d1ba47ef325aa9a
+          path: pro
+      - uses: actions/checkout@v4
+        with:
+          ref: 4a96e76e7b691184e77cc3906cf8b5782f783a23
+          path: ios
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run existing suites on each unmodified candidate source
+        run: |
+          set -e
+          for edition in free pro ios; do
+            echo "=== $edition ==="
+            (cd "$edition"; node --test scripts/*.test.mjs scripts/type-example-reference.test.cjs)
+          done
+      - name: Confirm shared build version and iPhone derivation before packaging
+        run: |
+          cmp ios/index.html ios/app/src/main/assets/index-2.html
+          grep -F 'content="1.30.23"' free/app/src/main/assets/index-2.html pro/app/src/main/assets/index-2.html ios/index.html
+      - name: Verify originals and package all three editions and web test
+        run: |
+          (cd free; python3 scripts/package-reviewed-reference-photos.py)
+          cp -r free/.od-reference-cache pro/.od-reference-cache
+          cp -r free/.od-reference-cache ios/.od-reference-cache
+          (cd pro; python3 scripts/package-reviewed-reference-photos.py)
+          (cd ios; python3 scripts/package-reviewed-reference-photos.py --also-web)
+      - name: Install browser test runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-test" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-test/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Decode and render actual verified images on all four surfaces; no live AI
+        run: NODE_PATH="$RUNNER_TEMP/od-test/node_modules" node scripts/reference-package-acceptance-1-30-23.mjs
+      - name: Run actual mobile browser smoke tests with simulated backend; no live AI
+        env:
+          OD_FREE: free/app/src/main/assets/index-2.html
+          OD_PRO: pro/app/src/main/assets/index-2.html
+          OD_IOS: ios/app/src/main/assets/index-2.html
+          OD_REQUIRE_BROWSER: '1'
+        run: NODE_PATH="$RUNNER_TEMP/od-test/node_modules" node --test scripts/mobile-smoke-1-30-23.mjs
