@@ -53,6 +53,15 @@ jobs:
           cmp ios/index.html "$RUNNER_TEMP/od-pricing/ios.html"
           cmp ios/app/src/main/assets/index.html "$RUNNER_TEMP/od-pricing/ios.html"
           OD_PRICING_CANDIDATE="$RUNNER_TEMP/od-pricing" node --test hold/docs/release-quality-hold/shared-source/pricing-source-test.cjs
+      - name: Verify reference variants and existing reference regressions in actual heads
+        run: |
+          set -euo pipefail
+          for edition in free pro ios; do
+            OD_HTML="$GITHUB_WORKSPACE/$edition/app/src/main/assets/index-2.html" node --test hold/docs/release-quality-hold/shared-source/variant-reference.test.cjs
+          done
+          (cd free && node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs)
+          (cd pro && node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs)
+          (cd ios && node --test ../free/scripts/reference-design.test.mjs ../free/scripts/reference-family.test.mjs ../free/scripts/offline-reference-regression.test.mjs)
       - name: Install isolated mobile browser for pricing checks
         run: |
           npm install --prefix "$RUNNER_TEMP/od-price-browser" --no-save --no-audit --no-fund playwright@1.62.1
