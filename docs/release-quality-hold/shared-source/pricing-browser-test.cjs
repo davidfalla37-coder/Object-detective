@@ -2,7 +2,6 @@ const { chromium } = require('playwright');
 const {test} = require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {pathToFileURL}=require('node:url');
 const fs=require('node:fs');
 const directory=process.env.OD_PRICING_CANDIDATE || path.join(__dirname,'candidate');
 const price='Planned UK pricing: £7.99 monthly or £69.99 annually.';
@@ -10,15 +9,22 @@ const phone={width:393,height:852};
 const launch=()=>chromium.launch({headless:true,...(process.env.OD_CHROMIUM ? {executablePath:process.env.OD_CHROMIUM} : {}),args:['--no-sandbox']});
 async function open(browser,tier,hasBridge) {
  const context=await browser.newContext({viewport:phone,isMobile:true,hasTouch:true,deviceScaleFactor:2});
- await context.route('**/*',async route=>{if(route.request().url().startsWith('file:'))await route.continue();else await route.abort();});
+ const source=fs.readFileSync(path.join(directory,tier+'.html'),'utf8');
+ await context.route('**/*',async route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname==='od-pricing.test'&&url.pathname==='/')return route.fulfill({contentType:'text/html',body:source});
+   return route.fulfill({status:200,json:{},headers:{'access-control-allow-origin':'*'}});
+ });
  await context.addInitScript(({hasBridge})=>{
+   localStorage.setItem('object-detective-guide-complete-v1','yes');
    window.odTestPlanCalls=0;
    if(hasBridge) window.AndroidPlayCatalogue={showPlans(){window.odTestPlanCalls++}};
  },{hasBridge});
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(pathToFileURL(path.join(directory,tier+'.html')).href);
+ await page.goto('https://od-pricing.test/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof window.odShowScreen==='function');
  return {context,page,errors};
 }
 async function verifyCommon(page){
