@@ -51,7 +51,7 @@ test('actual result refresh updates badge, valuation, sale draft and persisted h
 test('reference misses offer real external manufacturer/search links, never an image labelled exact without evidence',()=>{
  const empty=node(),note=node(),search=node();search.href='https://www.google.com/search?tbm=isch&q=foam+air+filter';
  r.odReferenceUnavailable(empty,note,{url:'https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/'},search);
- assert.equal(empty.children[0].textContent,'View manufacturer photos');assert.match(note.textContent,/^No matching reference photograph found for this product\./);assert.equal(empty.textContent,'No matching photo');assert.match(note.textContent,/exact variant not verified/);
+ assert.equal(empty.children[0].textContent,'View source listing');assert.equal(empty.children[0].href,'https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/');assert.match(note.textContent,/^No matching reference photograph found for this product\./);assert.equal(empty.textContent,'No matching photo');assert.match(note.textContent,/matching photograph and exact variant are not verified/);
  r.odReferenceUnavailable(empty,note,null,search,true);
  assert.equal(empty.children[0].textContent,'Search for comparison photos');assert.match(note.textContent,/^A matching reference photograph could not be displayed\./);assert.equal(empty.textContent,'Reference photo unavailable');assert.match(note.textContent,/unverified/);
  const noLink=node();r.odReferenceUnavailable(empty,note,null,noLink);assert.equal(empty.children.length,0);assert.match(note.textContent,/^No matching reference photograph found for this product\./);
