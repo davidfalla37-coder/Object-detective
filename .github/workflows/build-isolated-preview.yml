@@ -229,8 +229,8 @@ jobs:
           p.write_text(html)
           PY
           grep -Fq 'applicationId "com.objectdetective.app"' app/build.gradle
-          grep -Fq 'versionCode 69' app/build.gradle
-          grep -Fq 'versionName "1.30.22"' app/build.gradle
+          grep -Fq 'versionCode 70' app/build.gradle
+          grep -Fq 'versionName "1.30.23"' app/build.gradle
       - name: Restore upload signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -265,7 +265,7 @@ jobs:
           assert "PREVIEW BUILD" not in html
           assert "functions/v1/lookup-barcode-preview" not in html
           assert "https://kscnivjkldtssskwhsfk.supabase.co/functions/v1/lookup-barcode" in html
-          assert 'content="1.30.22"' in html
+          assert 'content="1.30.23"' in html
           for marker in ['id="od-bottom-nav"','restoreHistoryPhotos(item.id)','async function saveInvestigation(data)','const mainPhoto=selectedFiles[0];']:
               assert marker in html, marker
           photos,_=json.JSONDecoder().raw_decode(html.split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
@@ -275,7 +275,7 @@ jobs:
       - name: Upload signed Google Play release candidate
         uses: actions/upload-artifact@v4
         with:
-          name: Object-Detective-1.30.22-Play-Update
+          name: Object-Detective-1.30.23-Play-Update
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
