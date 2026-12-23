@@ -39,3 +39,25 @@ jobs:
           OD_PRO: ${{ github.workspace }}/pro/app/src/main/assets/index-2.html
           OD_IOS: ${{ github.workspace }}/ios/app/src/main/assets/index-2.html
         run: python3 hold/docs/release-quality-hold/shared-source/test_sync_shared_editions.py -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check approved price and upgrade flow in actual edition heads
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/od-pricing"
+          cp free/app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/free.html"
+          cp pro/app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/pro.html"
+          cp ios/app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/ios.html"
+          cmp ios/index.html "$RUNNER_TEMP/od-pricing/ios.html"
+          cmp ios/app/src/main/assets/index.html "$RUNNER_TEMP/od-pricing/ios.html"
+          OD_PRICING_CANDIDATE="$RUNNER_TEMP/od-pricing" node --test hold/docs/release-quality-hold/shared-source/pricing-source-test.cjs
+      - name: Install isolated mobile browser for pricing checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-price-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-price-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-price-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Test all three pricing screens without network or spending
+        run: |
+          OD_PRICING_CANDIDATE="$RUNNER_TEMP/od-pricing" node --test hold/docs/release-quality-hold/shared-source/pricing-browser-test.cjs
