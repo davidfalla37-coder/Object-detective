@@ -17,8 +17,8 @@ android {
         applicationId "com.objectdetective.app"
         minSdk 26
         targetSdk 36
-        versionCode 69
-        versionName "1.30.22-iPhone-test"
+        versionCode 70
+        versionName "1.30.23-iPhone-test"
         if (project.hasProperty('iphoneTestInstall') && project.property('iphoneTestInstall') == 'true') {
             applicationIdSuffix ".iphonetest"
             manifestPlaceholders = [appLabel: "Object Detective iPhone Test"]

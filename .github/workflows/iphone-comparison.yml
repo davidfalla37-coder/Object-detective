@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check shared source and package six verified offline photographs
+        run: |
+          cmp index.html app/src/main/assets/index-2.html
+          python3 scripts/package-reviewed-reference-photos.py --also-web
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,6 +39,35 @@ jobs:
               for n in ("object-detective-icon-192.png","object-detective-icon-512.png","apple-touch-icon.png","manifest.webmanifest"):
                   assert apk.read("assets/"+n)==pathlib.Path(n).read_bytes(), n
           PYCODE
+      - name: Verify reference bytes in the Android comparison APK and web test
+        run: |
+          python3 - <<'PYCODE'
+          import base64, hashlib, json, zipfile, pathlib
+          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
+              html=apk.read("assets/index-2.html").decode()
+          photos,_=json.JSONDecoder().raw_decode(html.split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
+          web,_=json.JSONDecoder().raw_decode(pathlib.Path("index.html").read_text().split("const OD_PACKAGED_REFERENCE_PHOTOS=",1)[1])
+          assert len(photos)==len(web)==6
+          for key, path in web.items():
+              decoded=base64.b64decode(photos[key].split(",",1)[1])
+              assert pathlib.Path(path).read_bytes()==decoded
+          assert 'content="1.30.23"' in html
+          print("Six verified photo originals match across the web and Android comparison packages")
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Object-Detective-1.30.23-iPhone-Web-Candidate
+          path: |
+            index.html
+            od-reference-assets/
+            manifest.webmanifest
+            apple-touch-icon.png
+            object-detective-icon-192.png
+            object-detective-icon-512.png
+            object-detective-icon.svg
+            privacy-policy.html
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Object-Detective-iPhone-Test
