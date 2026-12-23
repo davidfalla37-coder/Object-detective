@@ -1,0 +1,59 @@
+name: Bounded actual photo acceptance (23 Dec)
+on:
+  push:
+    branches: [release-quality-hold]
+    paths:
+      - '.github/workflows/real-photo-acceptance-23dec.yml'
+concurrency:
+  group: od-one-shot-real-photo-23dec
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  real-photo:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: b522f5574b3cbcef810cfee5147fc07e2c105862
+          path: free
+          sparse-checkout: |
+            app/src/main/assets
+            scripts
+      - uses: actions/checkout@v4
+        with:
+          ref: 09bfb637bc7a0614a228527e35eb2ac34245d2af
+          path: pro
+          sparse-checkout: |
+            app/src/main/assets
+            scripts
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b47ffb60646302307b1c4898c8e15e750da149a
+          path: ios
+          sparse-checkout: |
+            app/src/main/assets
+      - name: Verify reviewed public photographs and prepare Android references
+        run: |
+          cd free
+          python3 scripts/package-reviewed-reference-photos.py
+          cd ..
+          cp -r free/.od-reference-cache pro/.od-reference-cache
+          cd pro
+          python3 scripts/package-reviewed-reference-photos.py
+      - name: Install browser test runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-real" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-real/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run at most six actual identification requests, no retries
+        run: NODE_PATH="$RUNNER_TEMP/od-real/node_modules" node scripts/real-photo-acceptance-23dec.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-photo-results
+          path: real-photo-results.json
+          if-no-files-found: ignore
+          retention-days: 7
