@@ -14,11 +14,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 2b42098dda21719ba137fa0067c181f30a8e5665
+          ref: e97dad67c9d1111a0c7aa0597b109a6c7bbeb5d2
           path: free
       - uses: actions/checkout@v4
         with:
-          ref: 31768242d48c32635d7da9725d1ba47ef325aa9a
+          ref: a1ae65ad89485ca0a7407fb7784c390ad7c17804
           path: pro
       - uses: actions/checkout@v4
         with:
@@ -29,11 +29,12 @@ jobs:
           node-version: '24'
       - name: Run existing suites on each unmodified candidate source
         run: |
-          set -e
+          failed=0
           for edition in free pro ios; do
             echo "=== $edition ==="
-            (cd "$edition"; node --test scripts/*.test.mjs scripts/type-example-reference.test.cjs)
+            (cd "$edition"; node --test scripts/*.test.mjs scripts/type-example-reference.test.cjs) || failed=1
           done
+          exit "$failed"
       - name: Confirm shared build version and iPhone derivation before packaging
         run: |
           cmp ios/index.html ios/app/src/main/assets/index-2.html
