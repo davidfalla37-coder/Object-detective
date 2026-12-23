@@ -1169,6 +1169,24 @@ function refIds(data){
   const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
   return [...new Set(ids)];
 }
+// Preserve a separately printed part/variant identifier alongside the model.
+// Avoid interpreting colour, size, voltage or a free-text description as a code.
+function refPartQualifiers(data){
+ const norm=v=>String(v||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const codes=[data.part_number,data.variant].map(v=>String(v||'').trim().replace(/\s*\((?:unconfirmed|not verified|not confirmed|likely|tentative)\)\s*$/i,''));
+ const models=[data.model_number,data.reported_model_code,data.model].map(norm);
+ return [...new Map(codes.filter(v=>/^[a-z]{2,8}[- ]?\d{1,12}[a-z0-9]*$/i.test(v)&&v.length>=4&&!models.includes(norm(v))&&!/^(?:TYPE|MODEL|SERIAL|LOT|REV|VOLT|WATT|MAH|AH)\d/i.test(v)).map(v=>[norm(v),v])).values()];
+}
+function refQualifierConflict(data,title){
+ const raw=String(title||'').replace(/\.(?:jpe?g|png|webp)$/i,'');
+ for(const code of refPartQualifiers(data)){
+  const m=code.toUpperCase().match(/^([A-Z]{2,8})[- ]?(\d{1,12}[A-Z0-9]*)$/);
+  if(!m)continue;
+  const candidates=[...raw.matchAll(new RegExp('\\b'+m[1]+'[- ]?(\\d{1,12}[A-Z0-9]*)\\b','gi'))];
+  if(candidates.some(c=>c[1].toUpperCase()!==m[2]))return true;
+ }
+ return false;
+}
 function odJoinSearchTerms(parts){
   const out=[];
   const normal=token=>token.normalize('NFKC').toLowerCase().replace(/[,:;]+$/g,'');
@@ -1186,7 +1204,7 @@ function odJoinSearchTerms(parts){
 function refExactQuery(data){
   const id=refIds(data)[0];if(!id)return '';
   const brand=String(data.brand||'').trim();
-  return odJoinSearchTerms([refWords(brand).length?brand:'',id]);
+  return odJoinSearchTerms([refWords(brand).length?brand:'',id,...refPartQualifiers(data)]);
 }
 function refHasId(text,id){
  const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
@@ -1267,10 +1285,14 @@ function refManufacturerPage(data){
   if(/\bairtec\b/i.test(filterText)&&/\bfoam\b/i.test(String(data.object||''))&&/\b(?:air|intake|induction)\b/i.test(String(data.object||''))&&/\bfilter\b/i.test(String(data.object||''))&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(String(data.object||''))){
     return {url:'https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/',label:'View AIRTEC official foam filter range (size and fitment unconfirmed)'};
   }
-  // Verified external catalogue page: the image is NOT copied or embedded.
+  // Reviewed source records, not permission to copy photographs. The FMB5
+  // listing describes the part but currently has no photograph.
   const remote=refRemoteSpec(data), ids=refIds(data);
-  if(remote&&refWords(data.brand).includes('tcl')&&ids.some(id=>/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&ids.every(id=>!/^RC[- ]?833/i.test(id)||/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&!/\bFMB[2-9]\b/i.test([data.object,data.model,data.variant,data.model_number,data.reported_model_code].join(' '))){
-    return {url:'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television',label:'View RC833A FMB1 reference photo at parts catalogue (possible variant)'};
+  const remoteFields=[data.model_number,data.reported_model_code,data.part_number,data.model,data.variant].filter(Boolean).join(' ');
+  const remoteVariants=[...new Set((remoteFields.match(/\bFMB\s*[- ]?\d+\b/gi)||[]).map(v=>v.replace(/[- ]/g,'').toUpperCase()))];
+  if(remote&&refWords(data.brand).includes('tcl')&&ids.some(id=>/^RC[- ]?833A(?:[- ]?FMB\d+)?$/i.test(id))&&ids.every(id=>!/^RC[- ]?833/i.test(id)||/^RC[- ]?833A(?:[- ]?FMB\d+)?$/i.test(id))&&remoteVariants.length<=1){
+    if(remoteVariants[0]==='FMB5')return {url:'https://fixpart.co.uk/product/tcl-g0401000328-remote-control-television',label:'View RC833A FMB5 parts-catalogue record (no photograph listed)'};
+    if(!remoteVariants.length||remoteVariants[0]==='FMB1')return {url:'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television',label:'View RC833A FMB1 parts-catalogue reference'+(remoteVariants.length?' (verify fit)':' (possible variant)')};
   }
   // Source-backed catalogue leads can provide a direct comparison page even when no licensed inline photograph exists.
   const candidate=odCatalogueCandidate(data);
@@ -1286,6 +1308,7 @@ function refManufacturerPage(data){
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
+  if(refQualifierConflict(data,title))return null;
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title)||refClean(info.extmetadata?.Restrictions?.value)||(info.mime&&!/^image\/(?:jpeg|png|webp)$/.test(info.mime)))return null;
   if(odUpgradeType(data.object)==='filter'&&/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning kit|induction kit|intake kit|filter kit)\b/i.test(title))return null;
   const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
@@ -1332,7 +1355,8 @@ function refCandidate(data,page){
   if(!artist||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   if(!imageUrl)return null;
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
+  const variantUnverified=refPartQualifiers(data).some(code=>!refHasId(title,code));
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(variantUnverified?30:exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily||variantUnverified?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
 function refDualSenseFamily(data){
@@ -1381,6 +1405,7 @@ function refFamilyCandidate(data,page){
 // Reject explicit audience/variant and colour conflicts before ranking references.
 // A title-only search is not a visual similarity measurement.
 function refVariantCompatible(data,title){
+  if(refQualifierConflict(data,title))return false;
   const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
   const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
   if(youth.test(title)&&!youth.test(identity))return false;
@@ -2073,9 +2098,9 @@ function odReferenceUnavailable(empty,note,official,search,temporary=false){
  empty.replaceChildren();empty.classList.remove('hidden');
  empty.textContent=temporary?'Reference photo unavailable':'No matching photo';
  const link=official?.url||search.getAttribute('href');
- if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=official?'View manufacturer photos':'Search for comparison photos';empty.append(a);}
+ if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=official?'View source listing':'Search for comparison photos';empty.append(a);}
  note.textContent=temporary?'A matching reference photograph could not be displayed. Try again. ':'No matching reference photograph found for this product. ';
- note.textContent+=official?'The manufacturer page is available; exact variant not verified.':link?'Use the image search to compare possible references; these are unverified.':'Add a clear model or label photo to improve the search.';
+ note.textContent+=official?'A source listing is available; a matching photograph and exact variant are not verified.':link?'Use the image search to compare possible references; these are unverified.':'Add a clear model or label photo to improve the search.';
 }
 
 function odApplyCompactResult(data){
