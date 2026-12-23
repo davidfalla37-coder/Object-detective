@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           for edition in free pro ios; do
-            OD_HTML="$GITHUB_WORKSPACE/$edition/app/src/main/assets/index-2.html" node --test hold/docs/release-quality-hold/shared-source/variant-reference.test.cjs
+            OD_HTML="$GITHUB_WORKSPACE/$edition/app/src/main/assets/index-2.html" node --test hold/docs/release-quality-hold/shared-source/variant-reference.test.cjs hold/docs/release-quality-hold/shared-source/barcode-state.test.cjs
           done
           (cd free && node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs)
           (cd pro && node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs)
