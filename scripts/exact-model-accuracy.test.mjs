@@ -22,7 +22,7 @@ async function run(data,rows=[],body={}){
  const out=await r.json();assert.equal(calls,1);assert.equal(out.engine_revision,'identity-v3');
  assert.equal(request.model,'gpt-6.2-sol');
  const schema=request.text.format.schema;
- for(const k of ['model_identifier_source','model_identifier_text','model_identifier_uncertain'])assert.ok(schema.required.includes(k));
+ for(const k of ['model_identifier_source','model_identifier_text','model_identifier_uncertain','visual_product_family'])assert.ok(schema.required.includes(k));
  return out;
 }
 function withheld(r){
@@ -82,6 +82,22 @@ try{
   await test(slug+' — G-Shock visual family remains available for comparison, without inventing label code',async()=>{
    const r=await run({...base,object:'Casio G-Shock GA-2000 series wristwatch',category:'Wristwatch',brand:'Casio',manufacturer:'Casio',model:'GA-2000 series',model_number:'GA-2000',exact_match_evidence:'The design suggests the GA-2000 series.',model_identifier_source:'visual_family',model_identifier_text:'Unknown'});
    assert.equal(r.model,'GA-2000 series');assert.equal(r.model_number,'Unknown');assert.equal(r.exact_match_status,'likely');assert.match(r.object,/wristwatch/);
+  });
+  await test(slug+' — real-photo regression: DualSense and Mégane family survives absent or ambiguous code',async()=>{
+   const cases=[
+    {object:'Sony PlayStation 5 DualSense wireless controller',brand:'Sony',manufacturer:'Sony',category:'Video game console controller',model:'DualSense',model_number:'CFI-ZCT1W',visual_product_family:'DualSense'},
+    {object:'Renault Mégane RS three-door hot hatch',brand:'Renault',manufacturer:'Renault',category:'Complete passenger car — performance hatchback',model:'Mégane RS',model_number:'Unknown',visual_product_family:'Mégane RS'}
+   ];
+   for(const c of cases)for(const source of ['visual_family','unknown']){
+    const r=await run({...base,...c,exact_match_status:'likely',exact_match_evidence:'Distinctive visible product design; no readable unique code.',model_identifier_source:source,model_identifier_text:'Unknown',model_identifier_uncertain:true});
+    assert.equal(r.model,c.visual_product_family);assert.ok(r.object.includes(c.visual_product_family));assert.equal(r.model_number,'Unknown');assert.equal(r.exact_match_status,'likely');assert.equal(r.printed_model_confirmed,undefined);assert.equal(r.catalogue_match,null);assert.equal(r.model_label_unverified,true);
+   }
+  });
+  await test(slug+' — family recovery cannot turn disputed readings, captions, secondary marks or bare codes into model claims',async()=>{
+   for(const source of ['main_item_label','photo_caption','secondary_component','serial_or_other','unlinked_packaging']){
+    const r=await run({...samsung,visual_product_family:'Galaxy Buds3 Pro',model_identifier_source:source,model_identifier_uncertain:true,model_identifier_text:'Unknown'});withheld(r);
+   }
+   const bare=await run({...base,model:'1598KGY',model_number:'1598KGY',visual_product_family:'1598KGY',model_identifier_source:'visual_family',model_identifier_uncertain:true,model_identifier_text:'Unknown'});withheld(bare);
   });
   await test(slug+' — strong standalone battery and unbranded antique results are preserved',async()=>{
    const battery=await run({...base,object:'Shark XSBT700EU removable lithium-ion battery pack',category:'Battery pack',brand:'Shark',manufacturer:'Shark',model:'XSBT700EU',model_number:'XSBT700EU',model_identifier_text:'XSBT700EU',confidence:.99},ocr('Shark\nModel:\nXSBT700EU\nS/N: SAMPLE1234\nCharger DK33-288080H'));

@@ -64,6 +64,29 @@ function clearModel(out,original,message,next){
   value_estimate:"Unknown (GBP)",value_reasoning:"Model-specific value is withheld until the identifier is verified.",
   next_photo:next,confidence_booster:next,buyer_seller_check:"Verify the main item label before buying, selling or fitting."};
 }
+// A missing/unreadable unique identifier is not evidence against a clearly
+// recognizable product family. Only keep an independently named, visually
+// supported family; never recover a disputed physical code or a caption.
+function preserveVisualFamily(guarded,original,raw,rows,transcript,source,next){
+ if(!["visual_family","unknown"].includes(source)||known(transcript)||rows.size||guarded.identity_model_disputed||guarded.identity_evidence_blocked||Number(original.confidence)<.85)return null;
+ const declared=known(raw?.visual_product_family)?plain(raw.visual_product_family).trim():"";
+ const inferred=source==="visual_family"&&known(original.model)?plain(original.model).trim():"";
+ const family=(declared||inferred).replace(/^\s*(?:likely|probably|possibly)\s+/i,"").replace(/\s*\((?:likely|probable|possible|unconfirmed)\)\s*$/i,"").trim();
+ if(!known(family)||family.length>80||!/[a-z]/i.test(family)||/\b(?:serial|batch|lot|caption|unknown|unidentified|not confirmed)\b/i.test(family))return null;
+ // Never promote a code-shaped value matching the reported unique code. A
+ // digit-bearing marketed family may still be named (e.g. GA-2000 series).
+ const identifiers=[original.model_number,original.part_number,original.reported_model_code,original.variant].filter(known);
+ if(identifiers.some(v=>same(family,v)))return null;
+ if(codeLike(family)&&!/[a-z]{3,}\s|\b(?:family|series|range)\b/i.test(family))return null;
+ const normalizedTitle=key(original.object),normalizedModel=key(original.model),familyKey=key(family);
+ if(!familyKey||(!normalizedTitle.includes(familyKey)&&!normalizedModel.includes(familyKey))||same(family,original.brand)||same(family,original.category))return null;
+ const message="The visible design supports the "+family+" product family, but no unique printed model or variant code is confirmed.";
+ const out=clearModel(guarded,original,message,next);
+ // No catalogue/price/fitment promotion: original evidence rows remain
+ // disabled for this family-only result. Existing comparison-photo code
+ // receives the named family and broad object, not a fabricated code.
+ return {...out,object:out.object+" — likely "+family+" family",model:family,identity_model_disputed:undefined,model_label_unverified:true,exact_match_status:"likely",exact_match_confidence:Math.min(.74,Math.max(0,Number(guarded.exact_match_confidence)||.65))};
+}
 export function enforceExactModelEvidence(guarded,original,raw,rows=[]){
  // Existing low-confidence/mixed-photo and other hard identity guards win.
  if(blockedIdentityReason(original)||guarded.identity_evidence_blocked)return guarded;
@@ -99,13 +122,13 @@ export function enforceExactModelEvidence(guarded,original,raw,rows=[]){
  }
  if(!hasModel)return guarded;
  if(ambiguous){
-  return clearModel(guarded,original,"One or more characters in the model identifier are ambiguous. No exact model is confirmed.",labelPhoto);
+  return preserveVisualFamily(guarded,original,raw,labels,transcript,source,labelPhoto)||clearModel(guarded,original,"One or more characters in the model identifier are ambiguous. No exact model is confirmed.",labelPhoto);
  }
  if((source==="main_item_label"||source==="matching_packaging")&&claimed&&(!known(transcript)||transcript.length>80||!same(claimed,transcript))){
   return clearModel(guarded,original,"The returned model code does not agree with a complete literal main-item label reading. No exact model is confirmed.",labelPhoto);
  }
  if(source==="unknown"&&claimed){
-  return clearModel(guarded,original,"A model code was returned without an identified evidence source. No exact model is confirmed.",labelPhoto);
+  return preserveVisualFamily(guarded,original,raw,labels,transcript,source,labelPhoto)||clearModel(guarded,original,"A model code was returned without an identified evidence source. No exact model is confirmed.",labelPhoto);
  }
  if(source==="matching_packaging"&&(guarded.exact_match_status==="exact"||guarded.exact_match_status==="likely")){
   return {...guarded,model_label_unverified:true,printed_model_confirmed:undefined,exact_match_status:"likely",exact_match_confidence:Math.min(guarded.exact_match_confidence,.74),
