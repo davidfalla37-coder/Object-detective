@@ -15,8 +15,13 @@ test('the active identification prompt, model, structured result and response pa
    assert.equal(mainAnalysis(engine),mainAnalysis(engines[0]));
    assert.match(engine,/strictOcrIdentity\(normalized, null, ocrEvidence\)/);
    assert.match(engine,/guardDirectResult\(normalized, confirmedOcr, originals\)/);
-   assert.match(engine,/withPreviewCatalogue\(withAutomotiveReference\(result, originals\), originals\)/);
+   assert.match(engine,/enforceExactModelEvidence\(result, normalized, parsed, originals\)/);
+   assert.match(engine,/withPreviewCatalogue\(withAutomotiveReference\(modelChecked, modelEvidenceRows\), modelEvidenceRows\)/);
  }
+});
+test('the literal model-evidence guard stays byte-identical on every route',()=>{
+ const helpers=slugs.map(slug=>fs.readFileSync('supabase/functions/'+slug+'/exact-model-evidence.mjs','utf8').trim());
+ for(const helper of helpers)assert.equal(helper,helpers[0]);
 });
 test('Free and live keep five originals; Pro permits fifteen and maintains reference route',()=>{
  for(const i of [0,2])assert.match(engines[i],/rawImages\.length > 5/);
@@ -32,3 +37,4 @@ test('fifteen raw photo OCR rows stay distinct; three-panel sheets preserve orig
  assert.deepEqual(originalPhotoEvidence(sheets,16,5),[]);
  const mixed=structuredClone(sheets);mixed[0].text='Photo 5: stray mark';assert.deepEqual(originalPhotoEvidence(mixed,15,5),[]);
 });
+

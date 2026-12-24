@@ -2,6 +2,7 @@ import { originalPhotoEvidence } from "./original-photo-evidence.mjs";
 import { withPreviewCatalogue } from "./product-catalogue.mjs";
 import { withAutomotiveReference } from "./automotive-reference.mjs";
 import { guardDirectResult } from "./direct-output-guard.mjs";
+import { enforceExactModelEvidence } from "./exact-model-evidence.mjs";
 import { hasConflictingModelIdentifiers, manufacturersConflict } from "./identity-evidence.ts";
 import { reconcileSecondhandValue } from "./resale-value.ts";
 import { resolveFinalIdentity, strictOcrIdentity } from "./identity-engine.mjs";
@@ -777,6 +778,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "Before returning, check that object, brand, model, evidence, case-file summary, value reasoning and compatibility do not contradict one another or name a different manufacturer without clear evidence. Never describe an item as Samsung when a readable TCL manufacturer-specific mark is the strongest brand evidence.",
                 "Set exact_match_status to exact ONLY when the photographed item itself provides clear manufacturer plus model/reference/part-number evidence that uniquely identifies the model. Set it to likely when visual evidence strongly suggests a specific model but direct identifying text or numbers are missing or incomplete. Otherwise set it to not_confirmed.",
                 "Never invent a brand, model, model number, variant or identifier. Use Unknown when it cannot be supported by the photograph.",
+                "EXACT MODEL CHECK: first locate the identifier on the physical main item, then reread it character by character from every relevant view. Compare easily confused 3/8, 0/O, 1/I/L, 5/S, 2/Z, punctuation and final suffixes. Never silently repair, complete or substitute text from memory. If any character is unclear, mark the reading uncertain and leave the exact code Unknown.",
+                "Return model_identifier_source describing where the model code actually appears. Image captions, watermarks, listing titles, unrelated labels, serial numbers and attached-component model marks are NOT primary model labels. Matching retail packaging is candidate evidence only. Visual resemblance can name a likely marketed series but cannot supply an unreadable model_number or part_number.",
+                "Return model_identifier_text as only the complete literal main-item code (or matching package code), not a sentence, inferred code, or model name; otherwise use Unknown. Return model_identifier_uncertain true for ambiguous characters, conflicting views or incomplete readings. Compare the literal transcription and the model_number/part_number again before returning; never make up a corrected reading.",
                 "Return exact_match_confidence from 0 to 1 for the exact model-level identification, separately from the general object confidence.",
                 "In exact_match_evidence, briefly state the visible evidence that supports the exact or likely match, or explain what extra photo (for example a label, serial plate, underside, rear badge or model number) would be needed to confirm it.",
                 "SMART PHOTO DETECTIVE: choose the single most useful additional photograph that would most improve certainty. Be concrete, for example: 'Photograph the label on the underside so the model number is readable' or 'Take a straight-on close-up of the hallmark'. Put that instruction in next_photo. If the exact model is already confirmed by clear visible identifiers, return 'No additional photo needed.'.",
@@ -836,6 +840,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 variant: { type: "string" },
                 exact_match_confidence: { type: "number", minimum: 0, maximum: 1 },
                 exact_match_evidence: { type: "string" },
+                model_identifier_source: { type: "string", enum: ["main_item_label", "matching_packaging", "photo_caption", "secondary_component", "serial_or_other", "unlinked_packaging", "visual_family", "unknown"] },
+                model_identifier_text: { type: "string" },
+                model_identifier_uncertain: { type: "boolean" },
                 case_file_summary: { type: "string" },
                 next_photo: { type: "string" },
                 condition_evidence: { type: "string" },
@@ -873,6 +880,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "variant",
                 "exact_match_confidence",
                 "exact_match_evidence",
+                "model_identifier_source",
+                "model_identifier_text",
+                "model_identifier_uncertain",
                 "case_file_summary",
                 "next_photo",
                 "condition_evidence",
@@ -924,11 +934,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const normalized = normalizeResult(parsed);
     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
     const result = guardDirectResult(normalized, confirmedOcr, originals);
+    const modelChecked = enforceExactModelEvidence(result, normalized, parsed, originals);
+    const modelEvidenceRows = modelChecked.model_label_unverified || modelChecked.identity_model_disputed ? [] : originals;
     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
-    return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
+    return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(modelChecked, modelEvidenceRows), modelEvidenceRows), engine_revision: "identity-v3" });
 
   } catch (error) {
     console.error("Object investigation failed:", error instanceof Error ? error.message : error);
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
   }
 });
+
