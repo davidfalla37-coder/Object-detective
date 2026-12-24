@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta name="od-build" content="1.30.22">
+<meta name="od-build" content="1.30.24">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Object Detective — iPhone Test</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -680,7 +680,7 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
       <h3 id="od-plan-title">Choose your plan</h3>
       <p><strong>Free · £0</strong> — photo identification (up to five photos), barcode results, reference photos and available prices, with investigation history.</p>
       <p><strong>Pro · planned subscription</strong> — up to fifteen photos, advanced reports, repair guidance, collections and selling tools.</p>
-      <p>Planned UK pricing: £4.99 monthly or £39.99 annually. Actual prices, renewal terms and eligibility must be confirmed before purchase.</p>
+      <p>Planned UK pricing: £7.99 monthly or £69.99 annually. Actual prices, renewal terms and eligibility must be confirmed before purchase.</p>
       <button class="secondary" id="od-view-pro-plans" type="button" style="width:100%;margin-top:8px">View Pro plans</button>
       <p class="photo-guide" id="od-plan-status" role="status">Subscriptions are not yet enabled. You can keep using Free without entering payment details.</p>
       <button class="secondary" id="od-continue-free" type="button" style="width:100%;margin-top:8px">Continue using Free</button>
@@ -1169,6 +1169,24 @@ function refIds(data){
   const ids=[odVerifiedCatalogueModel(data)?.code,data.model_number,data.reported_model_code,data.part_number,data.model].map(normalise).filter(x=>/^[a-z0-9][a-z0-9 ._/-]{2,39}$/i.test(x)&&/[a-z]/i.test(x)&&/\d/.test(x)&&x.replace(/[^a-z0-9]/gi,'').length>=4);
   return [...new Set(ids)];
 }
+// Preserve a separately printed part/variant identifier alongside the model.
+// Avoid interpreting colour, size, voltage or a free-text description as a code.
+function refPartQualifiers(data){
+ const norm=v=>String(v||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const codes=[data.part_number,data.variant].map(v=>String(v||'').trim().replace(/\s*\((?:unconfirmed|not verified|not confirmed|likely|tentative)\)\s*$/i,''));
+ const models=[data.model_number,data.reported_model_code,data.model].map(norm);
+ return [...new Map(codes.filter(v=>/^[a-z]{2,8}[- ]?\d{1,12}[a-z0-9]*$/i.test(v)&&v.length>=4&&!models.includes(norm(v))&&!/^(?:TYPE|MODEL|SERIAL|LOT|REV|VOLT|WATT|MAH|AH)\d/i.test(v)).map(v=>[norm(v),v])).values()];
+}
+function refQualifierConflict(data,title){
+ const raw=String(title||'').replace(/\.(?:jpe?g|png|webp)$/i,'');
+ for(const code of refPartQualifiers(data)){
+  const m=code.toUpperCase().match(/^([A-Z]{2,8})[- ]?(\d{1,12}[A-Z0-9]*)$/);
+  if(!m)continue;
+  const candidates=[...raw.matchAll(new RegExp('\\b'+m[1]+'[- ]?(\\d{1,12}[A-Z0-9]*)\\b','gi'))];
+  if(candidates.some(c=>c[1].toUpperCase()!==m[2]))return true;
+ }
+ return false;
+}
 function odJoinSearchTerms(parts){
   const out=[];
   const normal=token=>token.normalize('NFKC').toLowerCase().replace(/[,:;]+$/g,'');
@@ -1186,7 +1204,7 @@ function odJoinSearchTerms(parts){
 function refExactQuery(data){
   const id=refIds(data)[0];if(!id)return '';
   const brand=String(data.brand||'').trim();
-  return odJoinSearchTerms([refWords(brand).length?brand:'',id]);
+  return odJoinSearchTerms([refWords(brand).length?brand:'',id,...refPartQualifiers(data)]);
 }
 function refHasId(text,id){
  const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
@@ -1267,10 +1285,14 @@ function refManufacturerPage(data){
   if(/\bairtec\b/i.test(filterText)&&/\bfoam\b/i.test(String(data.object||''))&&/\b(?:air|intake|induction)\b/i.test(String(data.object||''))&&/\bfilter\b/i.test(String(data.object||''))&&!/\b(?:sock|panel|cabin|oil filter|fuel filter|cleaning kit|filter cleaner)\b/i.test(String(data.object||''))){
     return {url:'https://www.airtecmotorsport.com/product/airtec-motorsport-replacement-air-filter-foam-filters/',label:'View AIRTEC official foam filter range (size and fitment unconfirmed)'};
   }
-  // Verified external catalogue page: the image is NOT copied or embedded.
+  // Reviewed source records, not permission to copy photographs. The FMB5
+  // listing describes the part but currently has no photograph.
   const remote=refRemoteSpec(data), ids=refIds(data);
-  if(remote&&refWords(data.brand).includes('tcl')&&ids.some(id=>/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&ids.every(id=>!/^RC[- ]?833/i.test(id)||/^RC[- ]?833A(?:[- ]?FMB1)?$/i.test(id))&&!/\bFMB[2-9]\b/i.test([data.object,data.model,data.variant,data.model_number,data.reported_model_code].join(' '))){
-    return {url:'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television',label:'View RC833A FMB1 reference photo at parts catalogue (possible variant)'};
+  const remoteFields=[data.model_number,data.reported_model_code,data.part_number,data.model,data.variant].filter(Boolean).join(' ');
+  const remoteVariants=[...new Set((remoteFields.match(/\bFMB\s*[- ]?\d+\b/gi)||[]).map(v=>v.replace(/[- ]/g,'').toUpperCase()))];
+  if(remote&&refWords(data.brand).includes('tcl')&&ids.some(id=>/^RC[- ]?833A(?:[- ]?FMB\d+)?$/i.test(id))&&ids.every(id=>!/^RC[- ]?833/i.test(id)||/^RC[- ]?833A(?:[- ]?FMB\d+)?$/i.test(id))&&remoteVariants.length<=1){
+    if(remoteVariants[0]==='FMB5')return {url:'https://fixpart.co.uk/product/tcl-g0401000328-remote-control-television',label:'View RC833A FMB5 parts-catalogue record (no photograph listed)'};
+    if(!remoteVariants.length||remoteVariants[0]==='FMB1')return {url:'https://fixpart.co.uk/product/tcl-g0401000263-remote-control-television',label:'View RC833A FMB1 parts-catalogue reference'+(remoteVariants.length?' (verify fit)':' (possible variant)')};
   }
   // Source-backed catalogue leads can provide a direct comparison page even when no licensed inline photograph exists.
   const candidate=odCatalogueCandidate(data);
@@ -1286,6 +1308,7 @@ function refManufacturerPage(data){
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
+  if(refQualifierConflict(data,title))return null;
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title)||refClean(info.extmetadata?.Restrictions?.value)||(info.mime&&!/^image\/(?:jpeg|png|webp)$/.test(info.mime)))return null;
   if(odUpgradeType(data.object)==='filter'&&/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning kit|induction kit|intake kit|filter kit)\b/i.test(title))return null;
   const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
@@ -1332,7 +1355,8 @@ function refCandidate(data,page){
   if(!artist||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   if(!imageUrl)return null;
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
+  const variantUnverified=refPartQualifiers(data).some(code=>!refHasId(title,code));
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(variantUnverified?30:exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily||variantUnverified?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
 function refDualSenseFamily(data){
@@ -1343,9 +1367,14 @@ function refDualSenseFamily(data){
 }
 function refKnownCatalogue(data){
   const ids=refIds(data),object=String(data.object||'');
-  if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object)||!ids.some(id=>/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
-  if(ids.some(id=>/^GA[- ]?\d/i.test(id)&&!/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id)))return null;
-  return {imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.gShockGA2000||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg/500px-G-Shock_GA-2000_Carbon_Core_Guard.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:G-Shock_GA-2000_Carbon_Core_Guard.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Casio G-Shock GA-2000 — yellow/black example',credit:'Maxquijano — CC BY-SA 4.0 · Wikimedia Commons · unmodified photo',score:200};
+  if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object))return null;
+  if(/\b(?:watch strap|watch band|replacement strap|charging dock|charging station|watch case|watch stand)\b/i.test(refPrimaryObject(data)))return null;
+  const direct=ids.some(id=>/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id));
+  const namedSeries=ids.some(id=>/^(?:G[- ]?Shock\s+)?GA[- ]?2000\s+(?:series|family|range)$/i.test(id));
+  if(!direct&&!namedSeries)return null;
+  if(ids.some(id=>/^GA[- ]?\d/i.test(id)&&!/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?|\s+(?:series|family|range))?$/i.test(id)))return null;
+  if(ids.some(id=>[...id.matchAll(/\bGA[- ]?(\d{4})(?!\d)/gi)].some(match=>match[1]!=='2000')))return null;
+  return {imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.gShockGA2000||'',imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg/500px-G-Shock_GA-2000_Carbon_Core_Guard.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:G-Shock_GA-2000_Carbon_Core_Guard.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:direct?'Casio G-Shock GA-2000 — yellow/black example':'Casio G-Shock GA-2000 series — yellow/black example, exact variant not verified',credit:'Maxquijano — CC BY-SA 4.0 · Wikimedia Commons · unmodified photo',score:direct?200:30,...(!direct?{familyOnly:true}:{})};
 }
 // A named product family can provide a useful comparison without claiming a model revision.
 // Require the brand, family and object type in the title itself, not just tags.
@@ -1381,6 +1410,7 @@ function refFamilyCandidate(data,page){
 // Reject explicit audience/variant and colour conflicts before ranking references.
 // A title-only search is not a visual similarity measurement.
 function refVariantCompatible(data,title){
+  if(refQualifierConflict(data,title))return false;
   const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
   const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
   if(youth.test(title)&&!youth.test(identity))return false;
@@ -1421,7 +1451,7 @@ function refStarterBattery(data){
   if(!/\b(?:battery|batteries)\b/i.test(raw)||!/\b(?:car|automotive|vehicle|starter|starting|sli|stop.start|start.stop)\b/i.test(raw))return false;
   return !/\b(?:charger|tester|terminal|clamp|tray|cover|cable|sensor|bracket|isolator|traction|high.voltage|lithium|hybrid battery|motorcycle|toy|diagram)\b/i.test(raw);
 }
-const OD_PACKAGED_REFERENCE_PHOTOS=/*OD_PACKAGED_REFERENCE_PHOTOS*/{};
+const OD_PACKAGED_REFERENCE_PHOTOS={"starterBattery":"od-reference-assets/starterBattery.jpg","renaultBattery":"od-reference-assets/renaultBattery.jpg","meganeFront":"od-reference-assets/meganeFront.jpg","meganeRear":"od-reference-assets/meganeRear.jpg","dualSense":"od-reference-assets/dualSense.png","gShockGA2000":"od-reference-assets/gShockGA2000.jpg"};
 function refCategoryExamples(data){
   if(!refStarterBattery(data)){
     const family=refVehicleFamily(data);if(!family)return [];
@@ -1513,6 +1543,42 @@ function refNamedProductCandidate(data,page){
   // when the manufacturer's internal code is absent. Keep the original media guard.
   const hit=refCandidate({...data,catalogue_match:null,model:'',model_number:'',reported_model_code:'',part_number:'',brand:spec.brandWords.join(' '),object:spec.query},page);
   return hit?{...hit,title:title+' — named product comparison',score:45,familyOnly:true,designOnly:false}:null;
+}
+// Last-resort, explicitly labelled same-type examples. Never infer a model from them.
+// The object type must be unambiguous, confidence high, and the original file
+// title must independently name that specific type. No extra AI request.
+function refTypeExampleSpec(data){
+  if(data.identity_evidence_blocked||data.identity_model_disputed||data.is_vehicle_part===true||!Number.isFinite(Number(data.confidence))||Number(data.confidence)<.85)return null;
+  const primary=refPrimaryObject(data);
+  if(/\b(?:possibly|maybe|either|or|unidentified|unknown|toy|replica|miniature|scale model|replacement|accessor(?:y|ies)|spare|parts?|charger|charging|strap|cover|case|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))return null;
+  const types=[
+    ['cordless drill',/\bcordless\s+(?:hammer\s+)?drill\b/i],
+    ['digital camera',/\b(?:digital camera|digital single[- ]lens reflex camera|dslr camera)\b/i],
+    ['game controller',/\b(?:game(?:s|pad)?\s+controller|video game controller|gamepad|gaming controller)\b/i],
+    ['electric guitar',/\belectric guitar\b/i],
+    ['sewing machine',/\bsewing machine\b/i],
+    ['digital multimeter',/\bdigital multimeter\b/i],
+    ['electric kettle',/\belectric kettle\b/i],
+    ['espresso machine',/\bespresso (?:coffee )?machine\b/i],
+    ['optical microscope',/\b(?:optical|light|compound) microscope\b/i],
+    ['wristwatch',/\b(?:wristwatch|wrist watch)\b/i],
+    ['adjustable wrench',/\b(?:adjustable wrench|adjustable spanner)\b/i],
+    ['electric toothbrush',/\b(?:electric|powered|rechargeable) toothbrush\b/i],
+    ['mountain bike',/\bmountain (?:bike|bicycle)\b/i],
+    ['toaster',/\b(?:bread )?toaster\b/i]
+  ];
+  const hits=types.filter(x=>x[1].test(primary));
+  return hits.length===1?{query:hits[0][0],pattern:hits[0][1]}:null;
+}
+function refTypeExampleCandidate(data,page){
+  const spec=refTypeExampleSpec(data),title=String(page?.title||'').replace(/^File:/i,'').replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/_/g,' ');
+  if(!spec||!spec.pattern.test(title)||/\b(?:toy|replica|miniature|scale model|accessor(?:y|ies)|replacement|compatible|fits|for use with|spares?|parts?|case|cover|strap|charger|charging|battery pack|stand|holder|attachment|mount|opened|disassembled|broken|diagram|illustration|drawing|render|logo|manual|screenshot|poster|advertisement|packaging|box|patent)\b/i.test(title))return null;
+  const info=page?.imageinfo?.[0],licence=refClean(info?.extmetadata?.LicenseShortName?.value),artist=refClean(info?.extmetadata?.Artist?.value).slice(0,200);
+  if(!info||!/^image\/(?:jpeg|png|webp)$/.test(info.mime||'')||!artist||refClean(info.extmetadata?.Restrictions?.value)||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
+  const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
+  const source=refCommonsTitle('https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')));
+  if(!originalUrl||!imageUrl||!source)return null;
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:spec.query+' example — '+title,credit:artist+' — '+licence+' · Wikimedia Commons',score:-30,categoryOnly:true};
 }
 function refQueryPlan(target,query){
   const ids=refIds(target),vehicle=refVehicleFamily(target),family=refFamilySpec(target),design=refDesignSpec(target),remote=refRemoteSpec(target),lead=odReferenceLead(target);
@@ -1716,6 +1782,9 @@ async function refStoredCataloguePhoto(data){
 function refImageSource(candidate){
   const embedded=candidate?.imageDataUrl;
   if(typeof embedded==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(embedded))return embedded;
+  // The web release loads only our own six pinned static assets on demand.
+  // Do not accept a relative path supplied by an external catalogue or AI.
+  if(typeof embedded==='string'&&/^od-reference-assets\/(?:starterBattery|renaultBattery|meganeFront|meganeRear|dualSense|gShockGA2000)\.(?:jpg|png)$/.test(embedded)&&typeof OD_PACKAGED_REFERENCE_PHOTOS!=='undefined'&&Object.values(OD_PACKAGED_REFERENCE_PHOTOS).includes(embedded))return embedded;
   return refMediaUrl(candidate?.imageUrl);
 }
 // A cached/thumbnail URL and the original Commons file refer to one photo.
@@ -1746,6 +1815,15 @@ async function searchReferenceCatalogue(data,query,allowEarly=false){
     const payload=response.payload;
     return Object.values(payload?.query?.pages||{}).filter(p=>refVariantCompatible(target,p.title)).map(p=>refCandidate(target,p)||refFamilyCandidate(target,p)||refDesignCandidate(target,p)||refNamedProductCandidate(target,p)).filter(Boolean);
   });
+  const typeExample=refTypeExampleSpec(target);
+  if(typeExample)requests.push((async()=>{
+    const params=new URLSearchParams({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:typeExample.query,gsrlimit:'12',prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*',maxlag:'5'});
+    const response=await refFetch('https://commons.wikimedia.org/w/api.php?'+params,6000,{credentials:'omit',referrerPolicy:'no-referrer'});
+    // The illustrative fallback must not turn a completed exact no-match
+    // into an outage if its own optional query is unavailable.
+    if(!response.ok||response.payload?.error)return [];
+    return Object.values(response.payload?.query?.pages||{}).map(p=>refTypeExampleCandidate(target,p)).filter(Boolean);
+  })().catch(()=>[]));
   // Preview-only additional source, one anonymous request per lookup. No photos,
   // serial numbers or account data sent; only the proposed public product name/code.
   const publicQuery=vehicle?.query||refExactQuery(target)||refNamedProductSpec(target)?.query||family?.query||design?.query||remote?.query||odLikelyFamilyQuery(target)||refCompactQuery(target)||[target.brand,target.object].filter(x=>refWords(x).length).join(' ').slice(0,160);
@@ -1910,7 +1988,7 @@ async function loadVisualReference(data,targetContainer){
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
-      note.textContent=(payload.categoryOnly||payload.designOnly||payload.familyOnly?'No exact matching reference photograph found for this product. ':'')+(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Do not use this example to determine fitment, specifications or battery technology.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
+      note.textContent=(payload.categoryOnly||payload.designOnly||payload.familyOnly?'No exact matching reference photograph found for this product. ':'')+(payload.categoryOnly?'Same object type only — not a model match: ':payload.designOnly?'Similar design comparison (not exact): ':payload.familyOnly?'Product-family comparison (not exact): ':payload.storedCatalogue?'Reviewed model reference (compare your item): ':'Catalogue comparison: ')+(payload.title||'Possible match')+(payload.categoryOnly?'. Different product; not evidence of model, condition, value, specifications or compatibility.':payload.designOnly?'. Same product type only; visual similarity, model and colour have not been verified.':'. Check model and colour; this is not independent identification.');
     };
     const handleFailed=()=>{
       if(!active())return;
@@ -2073,9 +2151,9 @@ function odReferenceUnavailable(empty,note,official,search,temporary=false){
  empty.replaceChildren();empty.classList.remove('hidden');
  empty.textContent=temporary?'Reference photo unavailable':'No matching photo';
  const link=official?.url||search.getAttribute('href');
- if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=official?'View manufacturer photos':'Search for comparison photos';empty.append(a);}
+ if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=official?'View source listing':'Search for comparison photos';empty.append(a);}
  note.textContent=temporary?'A matching reference photograph could not be displayed. Try again. ':'No matching reference photograph found for this product. ';
- note.textContent+=official?'The manufacturer page is available; exact variant not verified.':link?'Use the image search to compare possible references; these are unverified.':'Add a clear model or label photo to improve the search.';
+ note.textContent+=official?'A source listing is available; a matching photograph and exact variant are not verified.':link?'Use the image search to compare possible references; these are unverified.':'Add a clear model or label photo to improve the search.';
 }
 
 function odApplyCompactResult(data){
@@ -2633,7 +2711,7 @@ document.getElementById('apply-correction').onclick=async()=>{
   render(corrected,false);
   status.textContent=correctionSaved?`${brand||object} correction applied and saved for these photos on this device.`:'Correction applied to this result. Photo-set saving was unavailable or unsuccessful on this device.';
 };
-function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','iPhone test source: Free parity 1.30.22','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
+function feedbackText(kind,details){const d=currentFeedbackData||{},score=Number(d.confidence);return ['Object Detective feedback','iPhone test source: Free parity 1.30.24','Feedback type: '+kind,d.object?'App identification: '+d.object:'',d.exact_match_status?'Exact match status: '+d.exact_match_status:'',Number.isFinite(score)?'Object-type confidence: '+Math.round(score<=1?score*100:score)+'%':'',details||'','No photos are included.'].filter(Boolean).join('\n')}
 async function shareFeedback(text,statusId){const status=document.getElementById(statusId),box=document.getElementById('feedback-export');try{if(navigator.share){await navigator.share({title:'Object Detective feedback',text});status.textContent='Feedback shared using the app you chose.';return}}catch(error){if(error&&error.name==='AbortError'){status.textContent='Sharing cancelled. Nothing was sent.';return}}try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);status.textContent='Feedback copied. Paste it into a message to share.';return}}catch{}box.value=text;box.classList.remove('hidden');box.focus();box.select();status.textContent='Feedback text is ready to copy and share. Nothing was sent automatically.'}
 document.getElementById('share-confirmed-feedback').onclick=()=>shareFeedback(feedbackText('test result','Tester assessment: '+(currentFeedbackData?.user_confirmed_result?'Confirmed correct':'Not yet confirmed')),'feedback-status');
 document.getElementById('share-correction').onclick=()=>{const corrected=document.getElementById('correct-object').value.trim(),notes=document.getElementById('correction-notes').value.trim();if(!corrected&&!notes){document.getElementById('feedback-status').textContent='Add the correct object or a clue before sharing.';return}shareFeedback(feedbackText('identification correction','User correction: '+(corrected||'not supplied')+'\nHelpful clue: '+(notes||'not supplied')),'feedback-status')};
@@ -3128,12 +3206,17 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         }
         status.textContent="Product details retrieved.";
           void showBarcodeExtras(details,heading,data,code,lookupFormat,generation);
-      }else{details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";status.textContent=data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
+      }else{
+        // A checksum/format rejection is not a catalogue search miss. Don't
+        // suggest searching or repeating the same known-invalid code.
+        const invalid=data.invalid_barcode===true||/^Invalid (?:barcode checksum|UPC[-_ ]?E|ISBN(?:-10|-13)? checksum)\b/i.test(String(data.message||""));
+        details.textContent=data.message||"No matching product was found. The barcode was read, but the item is not identified yet.";
+        status.textContent=invalid?"Invalid barcode — check digits or rescan.":data.catalogue_unavailable?"Catalogue temporarily unavailable.":"No catalogue match.";
         showBarcodePhotoFallback();
-        const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);
+        if(!invalid){const search=document.createElement("a");search.href="https://www.google.com/search?q="+encodeURIComponent('"'+code+'"');search.target="_blank";search.rel="noopener noreferrer";search.textContent="Search this exact barcode online (unverified results)";details.appendChild(search);}
         const correction=document.createElement("p");correction.textContent="If the scanned digits differ from the packaging, correct the number above or scan again.";details.appendChild(correction);scannerEl("manual-code").value=code;const rescan=document.createElement("button");rescan.type="button";rescan.textContent="Scan barcode again";rescan.addEventListener("click",()=>{if(window.AndroidScanner&&typeof window.AndroidScanner.verifyScan==="function")window.AndroidScanner.verifyScan();else scannerEl("open-scanner").click();});details.appendChild(rescan);}
     }catch(error){if(generation!==barcodeLookupGeneration)return;details.classList.remove("hidden");details.textContent=error.message||"Product lookup failed. Please try again.";status.textContent="Lookup could not be completed.";showBarcodePhotoFallback();}
-    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)(status.textContent==="Product details retrieved."?details:scannerEl("scanner-result")).scrollIntoView({block:"start",behavior:"smooth"});});}}
+    finally{if(generation===barcodeLookupGeneration){button.disabled=false;button.textContent="Retry product lookup";button.classList.toggle("hidden",status.textContent==="Product details retrieved."||status.textContent==="Invalid barcode — check digits or rescan.");requestAnimationFrame(()=>{if(generation===barcodeLookupGeneration&&details.getClientRects().length)(status.textContent==="Product details retrieved."?details:scannerEl("scanner-result")).scrollIntoView({block:"start",behavior:"smooth"});});}}
   }
   scannerEl("scanner-search-product").addEventListener("click",lookupScannedProduct);
 
@@ -3156,7 +3239,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   if(hero){
     const actions=document.createElement("div");
     actions.className="od-home-actions";
-    actions.innerHTML='<button class="primary" type="button" id="od-start-investigation">Start an investigation</button><button class="secondary" type="button" id="od-home-pro" style="width:100%;margin-top:8px">Explore Object Detective Pro</button><p class="photo-guide">Take a photo, add close-ups of labels or model numbers, then review the evidence.</p>';
+    actions.innerHTML='<button class="primary" type="button" id="od-start-investigation">Start an investigation</button><button class="secondary" type="button" id="od-home-pro" style="width:100%;margin-top:8px">Upgrade to Pro — view plans</button><p class="photo-guide">Take a photo, add close-ups of labels or model numbers, then review the evidence.</p>';
     hero.closest(".brand-hero").appendChild(actions);
     document.getElementById("od-start-investigation").addEventListener("click",()=>{clear.onclick();showScreen("identify");});
     document.getElementById("od-home-pro").addEventListener("click",()=>{showScreen("settings");document.getElementById("od-plan-choice").focus();});
