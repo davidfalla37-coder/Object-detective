@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+dependencies {
+    implementation 'com.google.android.play:app-update:2.1.0'
+    implementation 'com.android.billingclient:billing:8.2.1'
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.mlkit:barcode-scanning:17.3.0'
+}
+
+def playProProductId = (project.findProperty('playProProductId') ?: '').toString()
+if (playProProductId && !(playProProductId ==~ /[a-z0-9][a-z0-9._]{0,99}/)) {
+    throw new GradleException('Invalid Google Play subscription product ID')
+}
+
+android {
+    buildFeatures { buildConfig true }
+    namespace 'com.objectdetective.app'
+    compileSdk 36
+
+    defaultConfig {
+        buildConfigField 'String', 'PLAY_PRO_PRODUCT_ID', '"' + playProProductId + '"'
+        applicationId "com.objectdetective.app"
+        minSdk 26
+        targetSdk 36
+        versionCode 71
+        versionName "1.30.24-PRO-preview"
+        if (project.hasProperty('proInstall') && project.property('proInstall') == 'true') {
+            applicationIdSuffix ".preview2"
+            manifestPlaceholders = [appLabel: "Object Detective PRO", appIcon: "@drawable/ic_launcher_pro"]
+        } else if (project.hasProperty('previewInstall') && project.property('previewInstall') == 'true') {
+            applicationIdSuffix ".preview2"
+            manifestPlaceholders = [appLabel: "Object Detective Preview", appIcon: "@drawable/ic_launcher"]
+        } else if (project.hasProperty('testInstall') && project.property('testInstall') == 'true') {
+            applicationIdSuffix ".test"
+            manifestPlaceholders = [appLabel: "Object Detective Test", appIcon: "@drawable/ic_launcher"]
+        } else {
+            manifestPlaceholders = [appLabel: "Object Detective", appIcon: "@drawable/ic_launcher"]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

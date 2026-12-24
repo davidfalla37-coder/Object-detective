@@ -40,3 +40,20 @@ test("readable label does not confirm a model when photos depict conflicting obj
   assert.equal(d.modelPriceSupported,false);
   assert.match(d.result.next_photo,/main item on its own/);
 });
+
+test("standalone battery explicit label survives component words and unrelated serial/charger codes",()=>{
+ const r={brand:"Shark",object:"Shark XSBT700EU removable lithium-ion battery pack for cordless vacuum",category:"battery",model:"XSBT700EU",model_number:"XSBT700EU",confidence:.99,exact_match_status:"likely",exact_match_confidence:.74,exact_match_evidence:"Battery pack model XSBT700EU printed on label."};
+ const label="Shark\nModel:\nXSBT700EU\nS/N: H25SS320A8H1\nXSBT700EU: 2450mAh 25.2V 61.74Wh\nCharger DK33-288080H";
+ const code=strictOcrIdentity(r,null,ocr(label));
+ assert.equal(code?.code,"XSBT700EU");assert.equal(code?.explicit,true);
+ for(const text of ["Shark\nSerial: XSBT700EU","Shark\nModel: XSBT700EU/XY","Shark\nModel: XSBT700EU\nModel: XSBT701EU","Shark\nModel: XSBT700EU\nXSBT701EU","Shark\nCharger Model: XSBT700EU"]){
+   assert.equal(strictOcrIdentity(r,null,ocr(text)),null,text);
+ }
+ assert.equal(strictOcrIdentity(r,null,JSON.stringify([{photo:1,text:"Shark"},{photo:2,text:"Model: XSBT700EU"}])),null);
+});
+
+test("separate same-brand accessory label does not invalidate an independently read main tool label",()=>{
+ const main={...p,exact_match_evidence:"Drill label reads DCD776; battery model DCB181."};
+ const data=JSON.stringify([{photo:1,text:"DEWALT\nModel: DCD776"},{photo:2,text:"DEWALT\nBattery\nModel: DCB181"}]);
+ assert.equal(strictOcrIdentity(main,null,data)?.code,"DCD776");
+});

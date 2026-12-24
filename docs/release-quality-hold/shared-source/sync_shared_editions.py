@@ -20,6 +20,7 @@ BLOCKS = (
     ("reference validation", "function refWords(s){", "function refRetryDelay(header,now=Date.now()){"),
     ("reference compatibility", "function refVariantCompatible(data,title){", "function refPrimaryObject(data){"),
     ("reference query planning", "function refStarterBattery(data){", "// Commons may add/change campaign parameters"),
+    ("curated catalogue comparisons", "// Curated catalogue data is reference-only:", "// A named product family"),
     ("stored verified reference", "// Commons may add/change campaign parameters", "async function searchReferenceCatalogue(data,query,allowEarly=false){"),
     ("reference presentation/history", "function odShowCatalogueCandidate(data){", "function render(data,saveResult=true){"),
     ("barcode scan dispatch", "window.onNativeBarcodeScanned=function", 'scannerEl("open-scanner").addEventListener'),

@@ -31,7 +31,7 @@ for(const tier of ['free','pro','ios']){
   let parsed=0;
   for(const [,js] of source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){if(js.trim()){new vm.Script(js);parsed++}}
   assert.ok(parsed>0);
-  assert.match(source,/od-build" content="1\.30\.22"/);
+  assert.match(source,/od-build" content="1\.30\.24"/);
   if(tier==='pro')assert.match(source,/Founding tester · Lifetime Pro/);
   else assert.match(source,/Continue using Free/);
  });

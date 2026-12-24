@@ -49,7 +49,8 @@ function referenceUiHarness(lookup){
  const a=h.indexOf('let referenceRetryContext='),b=h.indexOf('let manualComparisonUrl=',a);
  const c=h.indexOf('function odReferenceUnavailable('),d=h.indexOf('\n}',c)+2;
  assert.ok(a>=0&&b>a&&c>=0&&d>c);
- const api=vm.runInNewContext(h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
+ const e=h.indexOf('function refImageSource('),f=h.indexOf('async function searchReferenceCatalogue(',e);
+ const api=vm.runInNewContext(h.slice(h.indexOf('function odJoinSearchTerms('),h.indexOf('function refExactQuery('))+'\n'+h.slice(e,f)+'\n'+h.slice(a,b)+'\n'+h.slice(c,d)+'\n({loadVisualReference})',ctx);
  return {ctx,get,load:data=>api.loadVisualReference(data,makeNode())};
 }
 const testProduct=Object.freeze({object:'Example Drill ABC-123',model_number:'ABC-123'});
@@ -96,4 +97,37 @@ test('a late lookup cannot replace the current product reference or its no-match
  complete({imageUrl,title:'Old product'});await pending;
  assert.match(ui.get('visual-reference-note').textContent,/No matching reference photograph found/i);
  assert.equal(ui.get('visual-reference-image').src,'');
+});
+
+test('invalid reference candidates do not consume the last usable alternative',async()=>{
+ const valid='https://upload.wikimedia.org/second.jpg';
+ const ui=referenceUiHarness(async()=>({imageUrl,title:'First',alternatives:[
+   {imageDataUrl:'data:image/svg+xml;base64,AAAA',imageUrl:'https://untrusted.invalid/file.jpg'},
+   {imageDataUrl:'not an image',imageUrl:valid,title:'Valid alternative'}
+ ]}));
+ await ui.load(testProduct);
+ ui.get('visual-reference-image').onerror();
+ assert.equal(ui.get('visual-reference-image').src,valid);
+ ui.get('visual-reference-image').onload();
+ assert.match(ui.get('visual-reference-note').textContent,/Valid alternative/);
+ assert.equal(ui.get('visual-reference-image').style.display,'block');
+});
+test('unusable first candidate falls through rather than falsely reporting no match',async()=>{
+ const ui=referenceUiHarness(async()=>({imageDataUrl:'javascript:bad',alternatives:[{imageUrl,title:'Valid second'}]}));
+ await ui.load(testProduct);
+ ui.get('visual-reference-image').onload();
+ assert.match(ui.get('visual-reference-note').textContent,/Valid second/);
+});
+test('partial reference-source failure without a candidate is not a confirmed no-match',async()=>{
+ const ui=referenceUiHarness(async()=>({incomplete:true}));
+ await ui.load(testProduct);
+ assert.match(ui.get('od-reference-empty').textContent,/Reference photo unavailable/i);
+});
+test('stored catalogue path is present in both tiers, validates live licence metadata, and surfaces provider errors',()=>{
+ assert.match(h,/async function refStoredCataloguePhoto\(data\)/);
+ assert.match(h,/requests\.push\(refStoredCataloguePhoto\(target\)\)/);
+ assert.match(h,/refClean\(i\.extmetadata\?\.LicenseShortName\?\.value\)===expected/);
+ assert.match(h,/response\.status===429[^\n]+throw Error\('Openverse rate limited'\)/);
+ assert.match(h,/response\.payload\?\.error\)throw Error\('Reference catalogue unavailable'\)/);
+ assert.match(h,/settled\.some\(x=>x\.status==='rejected'\)/);
 });

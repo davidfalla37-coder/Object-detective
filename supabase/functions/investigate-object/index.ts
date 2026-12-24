@@ -1,11 +1,12 @@
-import { originalPhotoEvidence } from "../investigate-object-free-preview/original-photo-evidence.mjs";
-import { withPreviewCatalogue } from "../_shared/product-catalogue.mjs";
-import { withAutomotiveReference } from "../_shared/automotive-reference.mjs";
-import { guardDirectResult } from "../investigate-object-free-preview/direct-output-guard.mjs";
-import { hasConflictingModelIdentifiers, manufacturersConflict } from "../investigate-object-free-preview/identity-evidence.ts";
-import { reconcileSecondhandValue } from "../investigate-object-free-preview/resale-value.ts";
-import { resolveFinalIdentity, strictOcrIdentity } from "../investigate-object-free-preview/identity-engine.mjs";
-import { formatExtractedEvidence, normalizeManufacturerMarkEvidence } from "../investigate-object-free-preview/identity-ocr.mjs";
+import { legacyReferenceCandidate } from "./legacy-reference-photo.mjs";
+import { originalPhotoEvidence } from "./original-photo-evidence.mjs";
+import { withPreviewCatalogue } from "./product-catalogue.mjs";
+import { withAutomotiveReference } from "./automotive-reference.mjs";
+import { guardDirectResult } from "./direct-output-guard.mjs";
+import { hasConflictingModelIdentifiers, manufacturersConflict } from "./identity-evidence.ts";
+import { reconcileSecondhandValue } from "./resale-value.ts";
+import { resolveFinalIdentity, strictOcrIdentity } from "./identity-engine.mjs";
+import { formatExtractedEvidence, normalizeManufacturerMarkEvidence } from "./identity-ocr.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -582,21 +583,14 @@ async function fetchReferencePhoto(query: string): Promise<Record<string, string
     const tokens = query.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || [];
     const identifiers = tokens.filter(t => /[a-z]/.test(t) && /[0-9]/.test(t) && t.length >= 4);
     if (!identifiers.length) return {};
-    const normalize = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const params = new URLSearchParams({action:"query",generator:"search",gsrnamespace:"6",gsrsearch:query.slice(0,180),gsrlimit:"8",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"640",format:"json",origin:"*"});
+    const params = new URLSearchParams({action:"query",generator:"search",gsrnamespace:"6",gsrsearch:query.slice(0,180),gsrlimit:"8",prop:"imageinfo",iiprop:"url|extmetadata|mime",iiurlwidth:"640",format:"json",origin:"*"});
     const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params, {headers:{"User-Agent":"ObjectDetective/1.0 (reference image lookup)"},signal:AbortSignal.timeout(6500)});
     if (!response.ok) return {};
     const data = await response.json();
-    for (const page of Object.values(data?.query?.pages || {}) as any[]) {
-      const info = page.imageinfo?.[0];
-      const title = String(page.title || "");
-      if (!identifiers.some(id => normalize(title).includes(normalize(id)))) continue;
-      const url = new URL(String(info?.thumburl || ""));
-      if (url.protocol !== "https:" || url.hostname !== "upload.wikimedia.org") continue;
-      const license = String(info?.extmetadata?.LicenseShortName?.value || "");
-      const artist = String(info?.extmetadata?.Artist?.value || "").replace(/<[^>]*>/g,"").slice(0,200);
-      if (!license || !artist) continue;
-      return {imageUrl:url.href,sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(title.replace(/ /g,"_")),title,credit:artist+" — "+license+" (Wikimedia Commons)"};
+    if(data?.error)return {};
+    for (const page of Object.values(data?.query?.pages || {})) {
+      const candidate=legacyReferenceCandidate(query,page);
+      if(candidate)return candidate;
     }
   } catch { console.warn("REFERENCE_LOOKUP_UNAVAILABLE"); }
   return {};
@@ -786,6 +780,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "ANTIQUES AND COLLECTABLES: A modern brand/model label is not required to recognize a historical object. Inspect construction, decoration, material, maker or assay marks, date letters, signatures, inscriptions, mint marks, edition or pattern numbers and both faces. Separate visible evidence from inferred style or period. A hallmark, patent date, serial or copyright date does not by itself establish manufacture date, authenticity, rarity or value. Give the most specific supported object type even when maker and model are unknown.",
                 "MECHANICAL AND INDUSTRIAL COMPONENTS: Distinguish standalone components from complete assemblies. Examine mounting points, shaft or bore shape, connectors, ports, threads, geometry and maker/reference markings. Distinguish casting, batch, serial and patent numbers from confirmed replacement part references. Do not infer dimensions, thread standard, pressure, voltage, load rating or guaranteed compatibility from appearance. Request a scale photo, marking close-up or mounting-face view where useful.",
                 "SPECIALIST UNCERTAINTY: Request the one most discriminating next view, such as underside or hallmark, reverse or edge, mounting face or scale beside the object. Do not equate object confidence with authenticity, rarity, provenance, working order or valuation. If value depends materially on unverified authenticity, edition, material or condition, do not invent a premium; use Unknown (GBP) when no defensible range exists.",
+                ...(grouped ? ["The first supplied image sheets contain numbered panels showing up to three separate photos of the same item. Use the individual Photo numbers to associate OCR with the correct view; ignore blank panels."] : []),
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
                 "If a supplied photo shows only the background, is blank, or does not contain the main item, ignore it completely. Do not count it as a different object, evidence against the other views, or a reason to lower confidence; combine the remaining views that clearly show the same item.",
                 "Before combining evidence across photos, check that they show the same physical item. Do not use a logo, label, model code, or serial from a different object in the frame or from an unrelated photo. If the set contains different items, do not merge their identity or value; identify the primary item cautiously and state that the photos are mixed.",
@@ -955,7 +950,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     const normalized = normalizeResult(parsed);
     const confirmedOcr = strictOcrIdentity(normalized, null, ocrEvidence);
-    const result = guardDirectResult(normalized, confirmedOcr);
+    const result = guardDirectResult(normalized, confirmedOcr, originals);
     console.info("PREVIEW_DIRECT_AI_TIMINGS", JSON.stringify({totalMs: Math.round(performance.now() - startedAt), photoCount, model: responseBody.model, usage: responseBody.usage}));
     return jsonResponse({ ...await withPreviewCatalogue(withAutomotiveReference(result, originals), originals), engine_revision: "identity-v3" });
 
@@ -964,3 +959,4 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("Unable to investigate the object right now. Please try again.", 500, "internal_error");
   }
 });
+

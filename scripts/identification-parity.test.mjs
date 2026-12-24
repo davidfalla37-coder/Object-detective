@@ -14,7 +14,7 @@ test('the active identification prompt, model, structured result and response pa
  for(const engine of engines){
    assert.equal(mainAnalysis(engine),mainAnalysis(engines[0]));
    assert.match(engine,/strictOcrIdentity\(normalized, null, ocrEvidence\)/);
-   assert.match(engine,/guardDirectResult\(normalized, confirmedOcr\)/);
+   assert.match(engine,/guardDirectResult\(normalized, confirmedOcr, originals\)/);
    assert.match(engine,/withPreviewCatalogue\(withAutomotiveReference\(result, originals\), originals\)/);
  }
 });

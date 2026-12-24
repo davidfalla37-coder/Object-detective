@@ -1,0 +1,173 @@
+name: Coordinated 1.30.24 Christmas release candidate
+on:
+  push:
+    branches: [release/christmas-1.30.24]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify shared source, three matching versions, and complete iPhone entrypoints
+        run: |
+          set -euo pipefail
+          FREE="$GITHUB_WORKSPACE/app/src/main/assets/index-2.html"
+          PRO="$GITHUB_WORKSPACE/editions/pro/app/src/main/assets/index-2.html"
+          IOS="$GITHUB_WORKSPACE/editions/ios/app/src/main/assets/index-2.html"
+          cmp "$IOS" editions/ios/index.html
+          cmp "$IOS" editions/ios/app/src/main/assets/index.html
+          python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free "$FREE" --pro "$PRO" --ios "$IOS"
+          OD_FREE="$FREE" OD_PRO="$PRO" OD_IOS="$IOS" python docs/release-quality-hold/shared-source/test_sync_shared_editions.py -v
+          for html in "$FREE" "$PRO" "$IOS"; do
+            OD_HTML="$html" node --test release-gate/series-reference.test.cjs docs/release-quality-hold/shared-source/variant-reference.test.cjs docs/release-quality-hold/shared-source/barcode-state.test.cjs
+          done
+          mkdir -p /tmp/pricing
+          cp "$FREE" /tmp/pricing/free.html; cp "$PRO" /tmp/pricing/pro.html; cp "$IOS" /tmp/pricing/ios.html
+          OD_PRICING_CANDIDATE=/tmp/pricing node --test docs/release-quality-hold/shared-source/pricing-source-test.cjs
+      - name: Verify real production handler and barcode guards, no network or paid model calls
+        run: |
+          set -euo pipefail
+          export OD_IDENTITY_INDEX="$PWD/supabase/functions/investigate-object/index.ts"
+          export OD_BARCODE_INDEX="$PWD/supabase/functions/lookup-barcode/index.ts"
+          mkdir -p /tmp/od-service
+          ln -s "$PWD/supabase/functions/investigate-object" /tmp/od-service/service-0
+          OD_IDENTITY_SERVICES=/tmp/od-service node --test release-gate/production-route.test.mjs docs/release-quality-hold/legacy-reference-photo.test.mjs docs/release-quality-hold/barcode-service-handler.test.mjs docs/release-quality-hold/production-commercial-regression.test.mjs
+          node release-gate/production-identity-guard.test.mjs supabase/functions/investigate-object
+      - name: Complete regression suites
+        run: |
+          set -euo pipefail
+          node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/android-ui-regression.test.mjs
+          (cd editions/pro; node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/pro-toolkit-regression.test.mjs)
+          (cd editions/ios; node --test ../../scripts/reference-design.test.mjs ../../scripts/reference-family.test.mjs ../../scripts/offline-reference-regression.test.mjs ../../scripts/condition-result-regression.test.mjs ../../scripts/consolidated-result.test.mjs ../../scripts/supplier-result-regression.test.mjs ../../scripts/type-example-reference.test.cjs)
+      - uses: actions/cache@v4
+        with:
+          path: .od-reference-cache
+          key: od-reference-originals-multi-family-v2
+      - name: Verify actual reference photos in all build inputs
+        run: |
+          set -euo pipefail
+          mkdir -p free/app/src/main/assets play/app/src/main/assets
+          cp app/src/main/assets/index-2.html free/app/src/main/assets/
+          cp app/src/main/assets/index-2.html play/app/src/main/assets/
+          ln -s editions/pro pro
+          ln -s editions/ios ios
+          mkdir -p .od-reference-cache
+          cp -r .od-reference-cache free/
+          (cd free; python ../scripts/package-reviewed-reference-photos.py; python ../release-gate/prepare-route.py free)
+          cp -r free/.od-reference-cache play/
+          cp -r free/.od-reference-cache pro/
+          cp -r free/.od-reference-cache ios/
+          cp -r free/.od-reference-cache/. .od-reference-cache/
+          (cd play; python ../scripts/package-reviewed-reference-photos.py; python ../release-gate/prepare-route.py production)
+          (cd pro; python scripts/package-reviewed-reference-photos.py)
+          (cd ios; python scripts/package-reviewed-reference-photos.py --also-web; cmp app/src/main/assets/index.html app/src/main/assets/index-2.html)
+      - name: Install isolated browser (no paid AI)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Decode and display actual reference photographs and exercise mobile workflows
+        run: |
+          node release-gate/reference-browser.mjs
+          OD_REQUIRE_BROWSER=1 OD_FREE="$PWD/free/app/src/main/assets/index-2.html" OD_PRO="$PWD/pro/app/src/main/assets/index-2.html" OD_IOS="$PWD/ios/index.html" node --test scripts/mobile-smoke-1-30-23.mjs
+
+  build:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tier: free, dir: '.', task: 'assembleRelease -PtestInstall=true', appid: 'com.objectdetective.app.test', output: 'Object-Detective-Free-1.30.24.apk' }
+          - { tier: production, dir: '.', task: 'bundleRelease', appid: 'com.objectdetective.app', output: 'Object-Detective-Play-Update-1.30.24.aab' }
+          - { tier: pro, dir: 'editions/pro', task: 'assembleRelease -PproInstall=true', appid: 'com.objectdetective.app.preview2', output: 'Object-Detective-Pro-1.30.24.apk' }
+          - { tier: ios, dir: 'editions/ios', task: ':app:assembleDebug -PiphoneTestInstall=true', appid: 'com.objectdetective.app.iphonetest', output: 'Object-Detective-iPhone-Comparison-1.30.24.apk' }
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ matrix.dir }}/.od-reference-cache
+          key: od-reference-originals-multi-family-v2
+      - name: Verify version, routes and package actual reviewed photographs
+        env:
+          TIER: ${{ matrix.tier }}
+        run: |
+          set -euo pipefail
+          grep -Fq 'versionCode 71' app/build.gradle
+          grep -Fq 'versionName "1.30.24' app/build.gradle
+          if [ "$TIER" = ios ]; then
+            python scripts/package-reviewed-reference-photos.py --also-web
+            cmp app/src/main/assets/index.html app/src/main/assets/index-2.html
+          else
+            python scripts/package-reviewed-reference-photos.py
+            python "$GITHUB_WORKSPACE/release-gate/prepare-route.py" "$TIER"
+            mkdir -p app/src/main/res/drawable-nodpi
+            cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
+          fi
+      - name: Compile exactly one coordinated candidate per edition
+        env:
+          BUILD_TASK: ${{ matrix.task }}
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon $BUILD_TASK 2>&1 | tee /tmp/od-gradle.log; then exit 0; fi
+            if ! grep -Eq 'Received status code 429|Too Many Requests' /tmp/od-gradle.log || [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
+      - name: Sign and verify artifacts, never upload to Play
+        env:
+          TIER: ${{ matrix.tier }}
+          OUTPUT: ${{ matrix.output }}
+          APP_ID: ${{ matrix.appid }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          DIST="$GITHUB_WORKSPACE/dist/$OUTPUT"
+          if [ "$TIER" != ios ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > signing-key.jks
+          fi
+          if [ "$TIER" = production ]; then
+            cp app/build/outputs/bundle/release/app-release.aab "$DIST"
+            jarsigner -keystore signing-key.jks -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" "$DIST" "$KEY_ALIAS"
+            jarsigner -verify "$DIST" | tee /tmp/od-signature
+            grep -q 'jar verified' /tmp/od-signature
+          else
+            if [ "$TIER" = ios ]; then
+              cp app/build/outputs/apk/debug/app-debug.apk "$DIST"
+            else
+              "$BUILD_TOOLS/apksigner" sign --ks signing-key.jks --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYSTORE_PASSWORD" --out "$DIST" app/build/outputs/apk/release/app-release-unsigned.apk
+            fi
+            "$BUILD_TOOLS/apksigner" verify --verbose "$DIST"
+            "$BUILD_TOOLS/aapt" dump badging "$DIST" | grep -F "package: name='$APP_ID' versionCode='71'"
+          fi
+          python "$GITHUB_WORKSPACE/release-gate/verify-package.py" "$DIST" "$TIER"
+          if [ "$TIER" = ios ]; then
+            zip -q -r "$GITHUB_WORKSPACE/dist/Object-Detective-iPhone-Web-1.30.24.zip" index.html od-reference-assets manifest.webmanifest apple-touch-icon.png object-detective-icon-192.png object-detective-icon-512.png object-detective-icon.svg privacy-policy.html
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Object-Detective-1.30.24-${{ matrix.tier }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
