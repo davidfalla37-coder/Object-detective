@@ -133,6 +133,16 @@ try{
     const r=await run(input,rows);assert.equal(r.model_number,'Unknown',JSON.stringify([input.exact_match_evidence,rows]));assert.equal(r.exact_match_status,'not_confirmed');assert.equal(r.printed_model_confirmed,undefined);
    }
   });
+  await test(slug+' — real-photo replay: independent batteries in one frame cannot produce a single model, valuation or fitment',async()=>{
+   const battery={...base,object:'FIAMM Titanium Pro L1 50P 12 V car starter battery, shown beside a separate FIAMM-made Renault Nissan starter battery',category:'Automotive lead-acid starter batteries',brand:'FIAMM; the separate black battery also carries Renault Nissan branding',manufacturer:'FIAMM',model:'Titanium Pro L1 50P',model_number:'L1 50P',variant:'12 V, 50 Ah, 460 A (EN); separate Renault Nissan battery: 12 V, L1, 50 Ah, 420 A (EN), MF',confidence:.99,exact_match_status:'likely',exact_match_evidence:'Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.',value_estimate:'£10–£25 for both as shown, untested',is_vehicle_part:true,model_identifier_source:'unknown',model_identifier_text:'Unknown'};
+   const r=await run(battery);
+   withheld(r);assert.equal(r.identity_evidence_blocked,'conflicting_identity');assert.match(r.object,/identify one item/i);assert.match(r.next_photo,/one item on its own/i);assert.match(r.value_estimate,/Unknown/);assert.equal(r.is_vehicle_part,false);assert.equal(r.brand,'Unknown');
+   // A compatible accessory beside its main item is NOT a second candidate.
+   const accessory=await run({...samsung,object:'Samsung Galaxy Buds3 Pro wireless earbuds shown beside a separate charging case'},ocr('Samsung\nModel: SM-R630'));
+   assert.equal(accessory.identity_evidence_blocked,undefined);assert.equal(accessory.model_number,'SM-R630');
+   const standalone=await run({...battery,object:'FIAMM Titanium Pro L1 50P car starter battery shown beside a separate charger',brand:'FIAMM',model_identifier_source:'main_item_label',model_identifier_uncertain:false,model_identifier_text:'L1 50P'},ocr('FIAMM\nModel: L1 50P'));
+   assert.equal(standalone.identity_evidence_blocked,undefined);assert.equal(standalone.model_number,'L1 50P');
+  });
   await test(slug+' — strong standalone battery and unbranded antique results are preserved',async()=>{
    const battery=await run({...base,object:'Shark XSBT700EU removable lithium-ion battery pack',category:'Battery pack',brand:'Shark',manufacturer:'Shark',model:'XSBT700EU',model_number:'XSBT700EU',model_identifier_text:'XSBT700EU',confidence:.99},ocr('Shark\nModel:\nXSBT700EU\nS/N: SAMPLE1234\nCharger DK33-288080H'));
    assert.equal(battery.model_number,'XSBT700EU');assert.equal(battery.printed_model_confirmed,true);

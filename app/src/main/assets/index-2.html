@@ -1369,7 +1369,7 @@ function refDualSenseFamily(data){
   return {imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.dualSense||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playstation_DualSense_Controller.png/330px-Playstation_DualSense_Controller.png',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/3/3c/Playstation_DualSense_Controller.png',sourceUrl:'https://commons.wikimedia.org/wiki/File:Playstation_DualSense_Controller.png',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'DualSense white launch-generation example — revision and colour not verified',credit:'Alex Cochrane — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph (2021)',score:10,familyOnly:true};
 }
 function refKnownCatalogue(data){
-  const ids=refIds(data),object=String(data.object||'');
+  const ids=refIds(data).map(id=>id.replace(/^(?:likely|possible|probable)\s+/i,'')),object=String(data.object||'');
   if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object))return null;
   if(/\b(?:watch strap|watch band|replacement strap|charging dock|charging station|watch case|watch stand)\b/i.test(refPrimaryObject(data)))return null;
   const direct=ids.some(id=>/^GA[- ]?2000(?:[- ]?1A9(?:ER|JF)?)?$/i.test(id));

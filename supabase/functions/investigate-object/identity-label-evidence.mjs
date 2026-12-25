@@ -2,9 +2,21 @@
 // Positive evidence must bind an exact, non-incidental code to the main item.
 const plain=value=>String(value??'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-');
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// A single photograph can contain two independent candidate objects. Do not
+// confuse these with a main item pictured with its own accessories or packaging.
+function describesSeparateSameKind(object){
+ const text=plain(object);
+ const boundary=/\b(?:shown|pictured|photographed)\s+(?:beside|next to|alongside|with)\s+(?:(?:a|an|the)\s+)?(?:separate|another|second|different)\b/i.exec(text);
+ if(!boundary)return false;
+ const kinds=/\b(?:batter(?:y|ies)|chargers?|drills?|watches|watch|controllers?|remotes?|scales?|phones?|laptops?|monitors?|cameras?|printers?|speakers?|motorcycles?|cars?|vehicles?)\b/gi;
+ const nouns=t=>new Set([...t.matchAll(kinds)].map(m=>m[0].toLowerCase().replace(/batteries$/,'battery').replace(/watches$/,'watch').replace(/s$/,'')));
+ const left=nouns(text.slice(0,boundary.index)),right=nouns(text.slice(boundary.index+boundary[0].length));
+ return [...left].some(kind=>right.has(kind));
+}
 export function blockedIdentityReason(result){
  if(!result)return 'missing_result';
  if(result.identity_evidence_blocked)return result.identity_evidence_blocked;
+ if(describesSeparateSameKind(result.object))return 'conflicting_identity';
  const text=[result.warning,result.exact_match_evidence,result.identifying_clues,result.case_file_summary].join(' ');
  if(/\b(?:mixed (?:photos|photographs|images|items)|different (?:objects|items|products)|conflicting (?:model|manufacturer|brand|item|object|identity|label)|(?:model|brand|manufacturer|identity) (?:conflict|mismatch|disagreement)|photos (?:do not|don't) (?:show|depict) the same)\b/i.test(text))return 'conflicting_identity';
  if(result.confidence!==undefined&&result.confidence!==null&&result.confidence!==''&&Number.isFinite(Number(result.confidence))&&Number(result.confidence)<.55)return 'uncertain_object';
