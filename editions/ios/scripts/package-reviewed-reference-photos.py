@@ -17,6 +17,7 @@ FILES = {
     'meganeFront': ('https://upload.wikimedia.org/wikipedia/commons/8/82/Renault_M%C3%A9gane_III_RS_facelift_01_China_2016-04-17.jpg', '30a0b469bf961c4e3d1ec971ed8ccf2a63bbb859', 397625),
     'meganeRear': ('https://upload.wikimedia.org/wikipedia/commons/6/6d/2014_Renault_Megane_Renaultsport_2.0_Rear.jpg', '4c4c584f5715602b3691a8a249c497f2e494616e', 4554229),
     'dualSense': ('https://upload.wikimedia.org/wikipedia/commons/3/3c/Playstation_DualSense_Controller.png', '86754d1bb768315b9fb7cefdabfea2e90e38c002', 3411742),
+    'bodyScale': ('https://upload.wikimedia.org/wikipedia/commons/8/8d/Koerperfettwaage_1.jpg', 'd633cafe2a02b630419553a7dca2d54a81c9e552', 888362),
     'gShockGA2000': ('https://upload.wikimedia.org/wikipedia/commons/9/9d/G-Shock_GA-2000_Carbon_Core_Guard.jpg', '23f8cfab7b77ffb3a2cb8e26f207b7f18818895d', 1514884),
 }
 
@@ -75,7 +76,7 @@ def main():
             destination.write_bytes(blob)
             paths[key] = destination.as_posix()
         web.write_text(web_text.replace(marker, json.dumps(paths, separators=(",", ":"))), encoding="utf-8")
-        print("Web: six verified same-origin photographs are loaded on demand.")
+        print("Web: seven verified same-origin photographs are loaded on demand.")
 
 if __name__ == "__main__":
     main()

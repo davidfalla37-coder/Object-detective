@@ -1,6 +1,6 @@
 // Evidence-origin and literal-transcription check shared by every identity route.
 // One model call per investigation; this module never fetches or stores data.
-import {blockedIdentityReason,modelCodeOnLabel} from "./identity-label-evidence.mjs";
+import {blockedIdentityReason,modelCodeOnLabel,disputedModelEvidence} from "./identity-label-evidence.mjs";
 const known=v=>typeof v==="string"&&!!v.trim()&&!/^(?:unknown|unidentified|unconfirmed|not confirmed|n\/a|none)(?:\s*\([^)]*\))?$/i.test(v.trim());
 const key=v=>String(v??"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g,"");
 const plain=v=>String(v??"").normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g,"-");
@@ -87,6 +87,51 @@ function preserveVisualFamily(guarded,original,raw,rows,transcript,source,next){
  // receives the named family and broad object, not a fabricated code.
  return {...out,object:out.object+" — likely "+family+" family",model:family,identity_model_disputed:undefined,model_label_unverified:true,exact_match_status:"likely",exact_match_confidence:Math.min(.74,Math.max(0,Number(guarded.exact_match_confidence)||.65))};
 }
+// Recover a candidate when the model field was omitted, not when a competing
+// model/serial was asserted. The exact status still requires the existing
+// independent verification path. The visual transcript is useful on iPhone
+// even when the platform supplies no native OCR.
+function recoverMissingModel(guarded,original,raw,rows,labels,transcript,source,labelPhoto){
+ if(guarded.identity_model_disputed||guarded.identity_evidence_blocked||Number(original.confidence)<.85||
+    !known(original.brand)||raw?.model_identifier_uncertain===true||
+    !["main_item_label","unknown"].includes(source)||
+    relevantFields.some(k=>known(original[k]))||labels.size>1)return null;
+ const narrative=[original.warning,original.exact_match_evidence,original.identifying_clues,original.case_file_summary].join(" ");
+ // A missing structured field must not let external captions, packages,
+ // serials, compatibility labels, or secondary components bypass the guard.
+ if(caption.test(narrative)||/\b(?:packaging|carton|box label|listing|serial|batch|module|calibre|caliber|accessory|secondary component|replacement for|compatible with|unreadable|ambiguous)\b/i.test(narrative))return null;
+ const explicit=labels.size===1?[...labels.values()][0]:"";
+ const isCode=v=>codeLike(v)&&/[a-z]/i.test(v)&&! /^(?:type|model|serial|lot|rev|volt|watt|mah|ah|fcc|ce)\d/i.test(key(v));
+ // OCR alone needs an explicit Model/Part/Ref label. A bare code on a
+ // faceplate can be used only when the visual reading identifies its role.
+ // No cross-photo joining, no guessed characters, no code completion.
+ const visual=source==="main_item_label"&&isCode(transcript)?transcript:"";
+ if(explicit&&visual&&!same(explicit,visual))return null;
+ if(known(transcript)&&!visual)return null;
+ const candidate=visual||explicit;
+ if(!isCode(candidate))return null;
+ // If the only local label carrying the code is clearly a package, caption,
+ // or compatibility/secondary label, do not use it as direct evidence.
+ if(rows.some(row=>makerPresent(row.text,original.brand)&&modelCodeOnLabel(row.text,candidate,original)&&
+   /\b(?:retail box|packaging|carton|photo caption|watermark|compatible with|replacement for|secondary component)\b/i.test(row.text)))return null;
+ // When same-brand OCR provides competing codes or shows this string only
+ // in a serial/secondary role, retain uncertainty rather than recovering.
+ if(disputedModelEvidence({...original,model_number:candidate},rows))return null;
+ const samePhoto=rows.some(row=>makerPresent(row.text,original.brand)&&modelCodeOnLabel(row.text,candidate,original));
+ const message=samePhoto
+   ?"A candidate main-item model code "+candidate+" was recovered from the label evidence. Maker and code appear in the same original photo; independent model verification is pending."
+   :"The visual analysis read "+candidate+" on the main item. Independent model verification is pending.";
+ const out=clearModel(guarded,original,message,labelPhoto);
+ const title=out.object;
+ return {...out,object:key(title).includes(key(candidate))?title:title+" — likely "+candidate,
+  model:candidate,model_number:candidate,identity_model_disputed:undefined,model_label_unverified:true,
+  exact_match_status:"likely",exact_match_confidence:samePhoto?.74:.65,
+  // The original model-free estimate was not specific to a claimed model.
+  // Retain it as broad and explicitly unverified, never a catalogue price.
+  value_estimate:guarded.value_estimate,
+  value_reasoning:"Approximate used-object estimate only; candidate model and completed-sale prices are not verified.",
+  next_photo:labelPhoto,confidence_booster:labelPhoto};
+}
 export function enforceExactModelEvidence(guarded,original,raw,rows=[]){
  // Existing low-confidence/mixed-photo and other hard identity guards win.
  if(blockedIdentityReason(original)||guarded.identity_evidence_blocked)return guarded;
@@ -106,9 +151,13 @@ export function enforceExactModelEvidence(guarded,original,raw,rows=[]){
  if(hasModel&&(nonPrimary.has(source)||legacyCaption)){
   return clearModel(guarded,original,"The identifier is from a caption, secondary item or non-model marking, not a verified main-item model.",labelPhoto);
  }
+ if(!hasModel){
+  const recovered=recoverMissingModel(guarded,original,raw,rows,labels,transcript,source,labelPhoto);
+  if(recovered)return recovered;
+ }
  // Disagreement between explicit maker-marked original labels (including
  // digit-first codes) is held, regardless of the model's declared confidence.
- if(labels.size>1||(labels.size===1&&claimed&&!labels.has(key(claimed)))||(!claimed&&source==="main_item_label"&&codeLike(transcript)&&labels.size===1)){
+ if(labels.size>1||(labels.size===1&&claimed&&!labels.has(key(claimed)))||(!claimed&&hasModel&&source==="main_item_label"&&codeLike(transcript)&&labels.size===1)){
   const observed=labels.size===1?[...labels.values()][0]:"";
   // A literal main-label transcription independently agreeing with the sole
   // explicit on-device OCR can recover a wrong structured model reading.

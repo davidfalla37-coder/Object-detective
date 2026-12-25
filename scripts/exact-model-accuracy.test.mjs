@@ -99,6 +99,40 @@ try{
    }
    const bare=await run({...base,model:'1598KGY',model_number:'1598KGY',visual_product_family:'1598KGY',model_identifier_source:'visual_family',model_identifier_uncertain:true,model_identifier_text:'Unknown'});withheld(bare);
   });
+  const omron={...base,object:'Omron digital body-composition bathroom scale',category:'Body composition scale',brand:'Omron',manufacturer:'Omron',model:'Unknown',model_number:'Unknown',part_number:'Unknown',variant:'Unknown',confidence:.99,exact_match_status:'not_confirmed',exact_match_confidence:0,exact_match_evidence:'Four metal foot electrodes and Omron logo.',model_identifier_source:'main_item_label',model_identifier_text:'BF212',model_identifier_uncertain:false,value_estimate:'Unknown (GBP)'};
+  await test(slug+' — Christmas morning BF212: missing structured model recovered from visual faceplate reading',async()=>{
+   for(const rows of [[],ocr('OMRON\nBF212')]){
+    const r=await run(omron,rows);
+    assert.equal(r.model_number,'BF212');assert.equal(r.model,'BF212');assert.match(r.object,/Omron.*scale.*BF212/i);
+    assert.equal(r.exact_match_status,'likely');assert.equal(r.printed_model_confirmed,undefined);assert.equal(r.model_label_unverified,true);assert.equal(r.confidence,.99);assert.equal(r.catalogue_match,null);
+    assert.equal(r.value_estimate,'Unknown (GBP)');
+   }
+  });
+  await test(slug+' — missing model can recover a unique explicit same-photo maker and label, not a naked OCR token',async()=>{
+   const missing={...omron,model_identifier_source:'unknown',model_identifier_text:'Unknown'};
+   const r=await run(missing,ocr('OMRON\nModel: HBF-212-EW'));
+   assert.equal(r.model_number,'HBF-212-EW');assert.equal(r.exact_match_status,'likely');assert.equal(r.printed_model_confirmed,undefined);
+   for(const rows of [ocr('OMRON\nBF212'),ocr('OMRON','Model: HBF-212-EW'),ocr('OMRON\nSerial: BF212'),ocr('OMRON\nCharging case\nModel: BF212'),ocr('OMRON\nRetail box\nModel: BF212'),ocr('OMRON\nModel: BF212','OMRON\nModel: BF214')]){
+    const bad=await run(missing,rows);assert.equal(bad.model_number,'Unknown');assert.equal(bad.exact_match_status,'not_confirmed');
+   }
+  });
+  await test(slug+' — omitted model recovery rejects contradictory, ambiguous, accessory, serial and caption text',async()=>{
+   const cases=[
+    [{...omron,model_identifier_uncertain:true},ocr('OMRON\nModel: BF212')],
+    [{...omron,model_identifier_source:'photo_caption'},ocr('OMRON\nModel: BF212')],
+    [{...omron,model_identifier_source:'secondary_component'},ocr('OMRON\nModel: BF212')],
+    [{...omron,exact_match_evidence:'The image caption reads BF212.'},[]],
+    [{...omron,exact_match_evidence:'The serial label contains BF212.'},ocr('OMRON\nSerial: BF212')],
+    [omron,ocr('OMRON\nModel: BF214')],
+    [omron,ocr('OMRON\nBF214')],
+    [omron,ocr('OMRON\nSerial: BF212')],
+    [{...omron,confidence:.6},[]],
+    [{...omron,warning:'Mixed photos of different objects'},[]]
+   ];
+   for(const [input,rows] of cases){
+    const r=await run(input,rows);assert.equal(r.model_number,'Unknown',JSON.stringify([input.exact_match_evidence,rows]));assert.equal(r.exact_match_status,'not_confirmed');assert.equal(r.printed_model_confirmed,undefined);
+   }
+  });
   await test(slug+' — strong standalone battery and unbranded antique results are preserved',async()=>{
    const battery=await run({...base,object:'Shark XSBT700EU removable lithium-ion battery pack',category:'Battery pack',brand:'Shark',manufacturer:'Shark',model:'XSBT700EU',model_number:'XSBT700EU',model_identifier_text:'XSBT700EU',confidence:.99},ocr('Shark\nModel:\nXSBT700EU\nS/N: SAMPLE1234\nCharger DK33-288080H'));
    assert.equal(battery.model_number,'XSBT700EU');assert.equal(battery.printed_model_confirmed,true);

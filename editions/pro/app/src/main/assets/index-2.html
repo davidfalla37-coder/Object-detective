@@ -1511,7 +1511,7 @@ function refManufacturerPage(data){
   if(/\bosram\b/i.test(named)&&/\bledriving\s+hl\s+easy\s+gen\s*2\b/i.test(named)&&/\bh7\s*\/\s*h18\b/i.test(named)&&/\b(?:headlight|headlamp|bulbs?)\b/i.test(named)&&! /\b(?:hlm|h4|h19|h15|h11|adapter|adaptor|replacement cap)\b/i.test(named))return {url:'https://www.osram.com/ecat/LEDriving%20HL%20EASY%20GEN%202%20H7-H18-LEDriving%20HL%20EASY-LED%20high%20and%20low%20beam%20lamps-Car%20lighting-Automotive/com/en/GPS01_32311385/ZMP_4069390/',label:'View OSRAM manufacturer photographs (possible match)'};
   const words=refWords([data.brand,data.object,data.model,data.model_number,data.reported_model_code].join(' ')), raw=[data.model,data.model_number,data.reported_model_code,data.object].join(' ');
   if(words.includes('dualsense')&&words.includes('controller')&&refHasId(raw,'CFI-ZCT2W'))return {url:'https://www.playstation.com/en-gb/accessories/dualsense-wireless-controller/buy-now/',label:'View official PlayStation controller range'};
-  if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
+  if(words.includes('omron')&&words.some(w=>/^scales?$/.test(w))&&(refHasId(raw,'BF-212')||refHasId(raw,'HBF-212-EW')))return {url:'https://www.omron-healthcare.co.uk/products/bf212',label:'View Omron BF212 manufacturer photographs'};
   if(words.includes('vax')&&words.includes('spotwash')&&(refHasId(raw,'CDSW-MPXA')||words.includes('pet')&&words.includes('design')))return {url:'https://www.vax.co.uk/spotwash-home-pet-design',label:'View Vax SpotWash manufacturer photographs'};
   if(words.includes('vitrex')&&words.includes('trowel')&&words.includes('xtreme'))return {url:'https://www.vitrex.co.uk/products/professional-adhesive-trowels/',label:'View Vitrex manufacturer photographs (range)'};
   return null;
@@ -1674,6 +1674,11 @@ function refStarterBattery(data){
 }
 const OD_PACKAGED_REFERENCE_PHOTOS=/*OD_PACKAGED_REFERENCE_PHOTOS*/{};
 function refCategoryExamples(data){
+  // A reviewed, commercially reusable example of this object TYPE only.
+  // It must never be treated as an Omron BF212 photograph or model proof.
+  if(refTypeExampleSpec(data)?.query==='body composition scale'){
+    return [{imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.bodyScale||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/8/8d/Koerperfettwaage_1.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/8/8d/Koerperfettwaage_1.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Koerperfettwaage_1.jpg',licenseUrl:'https://creativecommons.org/licenses/by/3.0/ch/',title:'SilverCrest body-fat scale — different make and model',credit:'Netpilots — CC BY 3.0 CH · Wikimedia Commons · unmodified photograph',score:-30,categoryOnly:true}];
+  }
   if(!refStarterBattery(data)){
     const family=refVehicleFamily(data);if(!family)return [];
     const rear={imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.meganeRear||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/6/6d/2014_Renault_Megane_Renaultsport_2.0_Rear.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/6/6d/2014_Renault_Megane_Renaultsport_2.0_Rear.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:2014_Renault_Megane_Renaultsport_2.0_Rear.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'2014 Mégane III R.S., rear view — yellow example, trim and generation of your car not verified',credit:'Vauxford — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph',score:25,familyOnly:true};
@@ -1786,7 +1791,8 @@ function refTypeExampleSpec(data){
     ['adjustable wrench',/\b(?:adjustable wrench|adjustable spanner)\b/i],
     ['electric toothbrush',/\b(?:electric|powered|rechargeable) toothbrush\b/i],
     ['mountain bike',/\bmountain (?:bike|bicycle)\b/i],
-    ['toaster',/\b(?:bread )?toaster\b/i]
+    ['toaster',/\b(?:bread )?toaster\b/i],
+    ['body composition scale',/\b(?:body[- ]composition (?:bathroom |digital )?(?:scale|monitor)|body[- ]fat (?:bathroom |digital )?scale)\b/i]
   ];
   const hits=types.filter(x=>x[1].test(primary));
   return hits.length===1?{query:hits[0][0],pattern:hits[0][1]}:null;
@@ -2002,9 +2008,9 @@ async function refStoredCataloguePhoto(data){
 function refImageSource(candidate){
   const embedded=candidate?.imageDataUrl;
   if(typeof embedded==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(embedded))return embedded;
-  // The web release loads only our own six pinned static assets on demand.
+  // The web release loads only our own pinned static assets on demand.
   // Do not accept a relative path supplied by an external catalogue or AI.
-  if(typeof embedded==='string'&&/^od-reference-assets\/(?:starterBattery|renaultBattery|meganeFront|meganeRear|dualSense|gShockGA2000)\.(?:jpg|png)$/.test(embedded)&&typeof OD_PACKAGED_REFERENCE_PHOTOS!=='undefined'&&Object.values(OD_PACKAGED_REFERENCE_PHOTOS).includes(embedded))return embedded;
+  if(typeof embedded==='string'&&/^od-reference-assets\/(?:starterBattery|renaultBattery|meganeFront|meganeRear|dualSense|gShockGA2000|bodyScale)\.(?:jpg|png)$/.test(embedded)&&typeof OD_PACKAGED_REFERENCE_PHOTOS!=='undefined'&&Object.values(OD_PACKAGED_REFERENCE_PHOTOS).includes(embedded))return embedded;
   return refMediaUrl(candidate?.imageUrl);
 }
 // A cached/thumbnail URL and the original Commons file refer to one photo.
@@ -2017,7 +2023,7 @@ async function searchReferenceCatalogue(data,query,allowEarly=false){
   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
   const packaged=categoryExamples.filter(item=>item.imageDataUrl);
   if(known?.imageDataUrl)return {...known,alternatives:[]};
-  if(packaged.length&&(offline||(!refIds(data).length&&data.exact_match_status!=='exact')))
+  if(packaged.length&&(offline||(!refIds(data).length&&data.exact_match_status!=='exact'&&refTypeExampleSpec(data)?.query!=='body composition scale')))
     return {...packaged[0],alternatives:categoryExamples.filter(item=>item!==packaged[0])};
 
   const ids=refIds(data),lead=odReferenceLead(data);
