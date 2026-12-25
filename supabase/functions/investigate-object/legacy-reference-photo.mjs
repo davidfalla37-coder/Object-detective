@@ -3,7 +3,7 @@
 const clean=v=>String(v||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 const words=v=>String(v||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
 function completeCode(text,id){
- const chunks=words(id);if(!chunks.length)return false;
+ const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z]+|[0-9]+/g)||[];if(!chunks.length)return false;
  const raw=String(text||'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\.(?:jpe?g|png|webp)$/i,'');
  for(const m of raw.matchAll(new RegExp(chunks.join('[ ._/-]*'),'gi'))){
   const before=raw.slice(0,m.index),after=raw.slice(m.index+m[0].length);

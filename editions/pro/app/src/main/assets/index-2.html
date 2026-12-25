@@ -1394,6 +1394,17 @@ function refPartQualifiers(data){
  const models=[data.model_number,data.reported_model_code,data.model].map(norm);
  return [...new Map(codes.filter(v=>/^[a-z]{2,8}[- ]?\d{1,12}[a-z0-9]*$/i.test(v)&&v.length>=4&&!models.includes(norm(v))&&!/^(?:TYPE|MODEL|SERIAL|LOT|REV|VOLT|WATT|MAH|AH)\d/i.test(v)).map(v=>[norm(v),v])).values()];
 }
+// Reject a different primary model number stated in the actual file title.
+// Captions may mention another model for comparison; that does not make its
+// photograph a match. Restrict this check to explicit code-shaped identifiers.
+function refPrimaryModelConflict(data,title){
+ const code=[data.model_number,data.reported_model_code,data.model].map(v=>String(v||'').normalize('NFKC').trim().replace(/\s*\((?:not independently confirmed|not independently verified|not confirmed|unconfirmed|likely|tentative|possible match|not verified)\)\s*$/i,'')).map(v=>v.replace(/[\u2010-\u2015\u2212]/g,'-')).map(v=>v.match(/^([a-z]{1,8}(?:[- ]+[a-z]{1,8})?)[- ]*(\d{2,12})(?:[a-z0-9]*|[-._/][a-z0-9._/-]+)$/i)).find(Boolean);
+ if(!code)return false;
+ const stem=code[1].match(/[a-z]+/gi).join('[ ._/-]*');
+ const raw=String(title||'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\.(?:jpe?g|png|webp)$/i,'');
+ const matches=raw.matchAll(new RegExp('(?:^|[^a-z0-9])'+stem+'[ ._/-]*(\\d{2,12})(?!\\d)','gi'));
+ return [...matches].some(m=>m[1]!==code[2]);
+}
 function refQualifierConflict(data,title){
  const raw=String(title||'').replace(/\.(?:jpe?g|png|webp)$/i,'');
  for(const code of refPartQualifiers(data)){
@@ -1424,7 +1435,7 @@ function refExactQuery(data){
   return odJoinSearchTerms([refWords(brand).length?brand:'',id,...refPartQualifiers(data)]);
 }
 function refHasId(text,id){
- const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g)||[];
+ const chunks=String(id||'').normalize('NFKC').toLowerCase().match(/[a-z]+|[0-9]+/g)||[];
  const raw=String(text||'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\.(?:jpe?g|png|webp)$/i,'');
  if(!chunks.length)return false;
  for(const hit of raw.matchAll(new RegExp(chunks.join('[ ._/-]*'),'gi'))){
@@ -1518,7 +1529,7 @@ function refManufacturerPage(data){
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
-  if(refQualifierConflict(data,title))return null;
+  if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title))return null;
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title)||refClean(info.extmetadata?.Restrictions?.value)||(info.mime&&!/^image\/(?:jpeg|png|webp)$/.test(info.mime)))return null;
   if(odUpgradeType(data.object)==='filter'&&/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning kit|induction kit|intake kit|filter kit)\b/i.test(title))return null;
   const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
@@ -1592,7 +1603,7 @@ function refFamilySpec(data){
   const raw=[data.brand,data.object,data.model,data.model_number,data.reported_model_code].filter(Boolean).join(' ');
   const title=String(data.object||'');
   if(/\b(?:sony|playstation|ps5)\b/i.test(raw)&&/\bdualsense\b/i.test(raw)&&/\bcontroller\b/i.test(title)&&!/\b(?:edge|limited edition|anniversary|grand theft|astro bot|dock|station|replacement|shell|case|skin)\b/i.test(title))return {brand:/\b(?:sony|playstation|ps5)\b/i,family:/\bdualsense\b/i,type:/\bcontroller\b/i,query:'Sony DualSense controller',label:'DualSense controller family'};
-  if(/\bomron\b/i.test(raw)&&/\b(?:BF212|HBF[- ]?212[- ]?EW)\b/i.test(raw)&&/\bscales?\b/i.test(title))return {brand:/\bomron\b/i,family:/\b(?:BF[- ]?212|HBF[- ]?212(?:[- ]?EW)?)\b/i,type:/\b(?:scales?|body composition|body fat)\b/i,query:'Omron BF212 scale',label:'Omron BF212 range'};
+  if(/\bomron\b/i.test(raw)&&/\b(?:BF[- ]?212|HBF[- ]?212[- ]?EW)\b/i.test(raw)&&/\bscales?\b/i.test(title))return {brand:/\bomron\b/i,family:/\b(?:BF[- ]?212|HBF[- ]?212(?:[- ]?EW)?)\b/i,type:/\b(?:scales?|body composition|body fat)\b/i,query:'Omron BF212 scale',label:'Omron BF212 range'};
   if(/\bvax\b/i.test(raw)&&/\bspotwash\b/i.test(raw)&&/\bcleaner\b/i.test(title))return {brand:/\bvax\b/i,family:/\bspotwash\b/i,type:/\b(?:cleaner|carpet|upholstery)\b/i,query:'Vax SpotWash cleaner',label:'Vax SpotWash range'};
   if(/\bvitrex\b/i.test(raw)&&/\bxtreme\b/i.test(raw)&&/\btrowel\b/i.test(title)&&/\b8\s*mm\b/i.test(raw))return {brand:/\bvitrex\b/i,family:/\bxtreme\b/i,type:/\btrowel\b/i,required:/\b8\s*mm\b/i,query:'Vitrex Xtreme 8mm trowel',label:'Vitrex Xtreme 8 mm range'};
   // Generic fallback only for a distinct named product line, never a bare code or generic noun.
@@ -1608,7 +1619,7 @@ function refFamilySpec(data){
 function refFamilyCandidate(data,page){
   if(refVehicleFamily(data))return null;
   const spec=refFamilySpec(data),title=String(page?.title||'').replace(/^File:/i,'');
-  if(!spec||!spec.brand.test(title)||!spec.family.test(title)||!spec.type.test(title)||spec.required&&!spec.required.test(title))return null;
+  if(!spec||!refVariantCompatible(data,title)||!spec.brand.test(title)||!spec.family.test(title)||!spec.type.test(title)||spec.required&&!spec.required.test(title))return null;
   if(/\b(?:accessory|accessories|replacement|compatible|spare|charger|charging|dock|station|hose|filter|nozzle|strap|shell|skin|case|box|packaging|manual|diagram|logo|poster|screenshot|edge|limited edition|anniversary|grand theft|astro bot|replica|toy|miniature)\b/i.test(title))return null;
   // Check the ordinary source/credit/URL guard on the clearly identified family.
   const hit=refCandidate({...data,model:'',model_number:'',reported_model_code:'',part_number:'',object:spec.query},page);
@@ -1632,7 +1643,7 @@ function refProvisionalVehicleCandidate(data,page){
 // A title-only search is not a visual similarity measurement.
 
 function refVariantCompatible(data,title){
-  if(refQualifierConflict(data,title))return false;
+  if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title))return false;
   const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
   const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
   if(youth.test(title)&&!youth.test(identity))return false;

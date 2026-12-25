@@ -17,6 +17,7 @@ jobs:
       - name: Shared service, model and platform parity
         run: |
           bash scripts/verify-exact-model-accuracy.sh
+          node --test scripts/reference-model-conflict.test.mjs
           python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/app/src/main/assets/index-2.html
           cmp editions/ios/app/src/main/assets/index-2.html editions/ios/index.html
           cmp editions/ios/app/src/main/assets/index-2.html editions/ios/app/src/main/assets/index.html

@@ -1,3 +1,4 @@
+import { legacyReferenceCandidate } from "./legacy-reference-photo.mjs";
 import { originalPhotoEvidence } from "./original-photo-evidence.mjs";
 import { withPreviewCatalogue } from "./product-catalogue.mjs";
 import { withAutomotiveReference } from "./automotive-reference.mjs";
@@ -583,21 +584,14 @@ async function fetchReferencePhoto(query: string): Promise<Record<string, string
     const tokens = query.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || [];
     const identifiers = tokens.filter(t => /[a-z]/.test(t) && /[0-9]/.test(t) && t.length >= 4);
     if (!identifiers.length) return {};
-    const normalize = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const params = new URLSearchParams({action:"query",generator:"search",gsrnamespace:"6",gsrsearch:query.slice(0,180),gsrlimit:"8",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"640",format:"json",origin:"*"});
+    const params = new URLSearchParams({action:"query",generator:"search",gsrnamespace:"6",gsrsearch:query.slice(0,180),gsrlimit:"8",prop:"imageinfo",iiprop:"url|extmetadata|mime",iiurlwidth:"640",format:"json",origin:"*"});
     const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params, {headers:{"User-Agent":"ObjectDetective/1.0 (reference image lookup)"},signal:AbortSignal.timeout(6500)});
     if (!response.ok) return {};
     const data = await response.json();
-    for (const page of Object.values(data?.query?.pages || {}) as any[]) {
-      const info = page.imageinfo?.[0];
-      const title = String(page.title || "");
-      if (!identifiers.some(id => normalize(title).includes(normalize(id)))) continue;
-      const url = new URL(String(info?.thumburl || ""));
-      if (url.protocol !== "https:" || url.hostname !== "upload.wikimedia.org") continue;
-      const license = String(info?.extmetadata?.LicenseShortName?.value || "");
-      const artist = String(info?.extmetadata?.Artist?.value || "").replace(/<[^>]*>/g,"").slice(0,200);
-      if (!license || !artist) continue;
-      return {imageUrl:url.href,sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(title.replace(/ /g,"_")),title,credit:artist+" — "+license+" (Wikimedia Commons)"};
+    if(data?.error)return {};
+    for (const page of Object.values(data?.query?.pages || {})) {
+      const candidate=legacyReferenceCandidate(query,page);
+      if(candidate)return candidate;
     }
   } catch { console.warn("REFERENCE_LOOKUP_UNAVAILABLE"); }
   return {};
