@@ -27,6 +27,10 @@ try{
   for(const img of await page.locator("img").all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
   assert.equal(await page.locator("img").evaluateAll(images=>images.every(i=>i.complete&&i.naturalWidth>0)),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  assert.ok(await page.locator(".case").evaluateAll(cards=>cards.every(card=>{
+   const image=card.querySelector(".case-photo img").getBoundingClientRect(),photo=card.querySelector(".case-photo").getBoundingClientRect(),buttons=card.querySelector(".answers").getBoundingClientRect();
+   return image.bottom<=photo.bottom+1&&photo.bottom<=buttons.top;
+  })));
   for(const link of await page.locator("[data-play-source]").evaluateAll(xs=>xs.map(x=>x.href))){
    const u=new URL(link);assert.equal(u.hostname,"play.google.com");assert.equal(u.searchParams.get("id"),"com.objectdetective.app");assert.match(u.searchParams.get("referrer"),/utm_campaign=mystery_challenge/);
   }
