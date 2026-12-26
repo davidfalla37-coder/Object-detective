@@ -1,0 +1,31 @@
+name: Production recognition hotfix verification (source only)
+on:
+  push:
+    branches: [quality/production-hotfix-20261226]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  production-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: All three service regressions and exact production handler
+        run: |
+          bash scripts/verify-exact-model-accuracy.sh
+          node release-gate/production-hotfix-comparison.mjs
+          node --test scripts/reference-model-conflict.test.mjs release-gate/expanded-reference.test.cjs
+      - name: Preserve existing edition source parity
+        run: |
+          python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/app/src/main/assets/index-2.html
+          cmp editions/ios/app/src/main/assets/index-2.html editions/ios/index.html
+          cmp editions/ios/app/src/main/assets/index-2.html editions/ios/app/src/main/assets/index.html
+          node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/android-ui-regression.test.mjs
+          (cd editions/pro; node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/pro-toolkit-regression.test.mjs)
+          (cd editions/ios; node --test ../../scripts/reference-design.test.mjs ../../scripts/reference-family.test.mjs ../../scripts/offline-reference-regression.test.mjs ../../scripts/condition-result-regression.test.mjs ../../scripts/consolidated-result.test.mjs ../../scripts/supplier-result-regression.test.mjs ../../scripts/type-example-reference.test.cjs)
+      - name: Billing guard remains unchanged and disabled
+        run: node --test server/*.test.mjs
