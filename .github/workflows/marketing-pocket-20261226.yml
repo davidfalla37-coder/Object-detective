@@ -1,0 +1,54 @@
+name: Pocket photo-grid marketing acceptance (no publishing)
+on:
+  push:
+    branches: [marketing/pocket-grid-20261226]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Static homepage, indexing and asset checks
+        run: |
+          node --check marketing/site-pocket-20261226.js
+          python - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          import xml.etree.ElementTree as ET
+          t=Path('index.html').read_text()
+          assert 'google-site-verification' in t
+          assert 'rel="canonical" href="https://davidfalla37-coder.github.io/Object-detective/"' in t
+          assert t.count('data-case=')==3 and t.count('<dialog class="case"')==3
+          assert t.count('data-guess=')==9 and t.count('aria-haspopup="dialog"')==3
+          assert 'marketing/site-pocket-20261226.css' in t and 'marketing/site-pocket-20261226.js' in t
+          assert len(ET.parse('sitemap.xml').getroot())==4
+          for p in ['identify-unknown-tool','identify-replacement-part','research-secondhand-value']:
+              assert f'marketing/{p}.html' in t and Path(f'marketing/{p}.html').is_file()
+          for p in ['derailleur','multimeter','sewing-machine']:
+              assert f'marketing/assets/{p}.jpg' in t and Path(f'marketing/assets/{p}.jpg').is_file()
+          for s in ['Alex P. Kok','shampoorobot','Panjigally','CC BY-SA 4.0','CC BY-SA 3.0']:
+              assert s in t
+          print('PASS: SEO, four tiles, three dialogs, original licensed images, guides and attribution')
+          PY
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Real browser private staging only
+        run: |
+          mkdir -p "$RUNNER_TEMP/pocket-shots"
+          export OD_SCREENSHOTS="$RUNNER_TEMP/pocket-shots"
+          unset OD_CHROMIUM
+          set -o pipefail
+          node marketing/tests/pocket.test.mjs 2>&1 | tee "$RUNNER_TEMP/pocket.log" || { grep -E 'POCKET_DIMENSIONS|AssertionError|Error:' "$RUNNER_TEMP/pocket.log" | tail -5 | while IFS= read -r line; do echo "::error title=Pocket layout::$line"; done; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-grid-screen-checks
+          path: ${{ runner.temp }}/pocket-shots

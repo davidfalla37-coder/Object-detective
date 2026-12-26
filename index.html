@@ -4,7 +4,8 @@
   <meta name="google-site-verification" content="4vTZLcqiMHyuejnDz5OWWKsGf-R7jOPLp74oQP7aYQE" />
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123d81">
+  <meta name="theme-color" content="#0c172b">
+  <meta name="color-scheme" content="dark">
   <title>Object Detective – AI Object Identifier &amp; Barcode Scanner</title>
   <meta name="description" content="What is this object? Identify unfamiliar items from a photo, scan barcodes and investigate possible values with Object Detective for Android.">
   <link rel="canonical" href="https://davidfalla37-coder.github.io/Object-detective/">
@@ -16,90 +17,96 @@
   <meta property="og:image" content="https://davidfalla37-coder.github.io/Object-detective/marketing/assets/multimeter.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Object Detective: Identifier","operatingSystem":"Android","applicationCategory":"UtilitiesApplication","description":"AI-assisted photo object identification, barcode and QR scanning, and item value research.","url":"https://davidfalla37-coder.github.io/Object-detective/","downloadUrl":"https://play.google.com/store/apps/details?id=com.objectdetective.app","offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"}}</script>
-  <link rel="stylesheet" href="marketing/site-four-tile-20261226.css">
-  <script src="marketing/site.js" defer></script>
+  <link rel="stylesheet" href="marketing/site-pocket-20261226.css">
+  <script src="marketing/site-pocket-20261226.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header"><div class="wrap nav">
-    <a class="brand" href="./" aria-label="Object Detective home"><img src="ic_launcher.webp" alt="" width="34" height="34"><span>Object Detective</span></a>
-    <a class="button small" data-play-source="header" href="https://play.google.com/store/apps/details?id=com.objectdetective.app">Get the app</a>
+    <a class="brand" href="./" aria-label="Object Detective home"><img src="ic_launcher.webp" alt="" width="34" height="34"><span>Object Detective<small>AI object identifier</small></span></a>
   </div></header>
   <main id="main" class="wrap">
     <section id="challenge" class="challenge">
-      <div class="section-head">
-        <h1>What is that thing?</h1>
-        <p>Can you name all three mystery objects? Take the free challenge.</p>
-      </div>
+      <div class="section-head"><h1>What is that thing?</h1><p>Tap a photo to guess. Can you name all three?</p></div>
       <div class="challenge-grid">
-        <article class="app-card">
-          <img class="app-icon" src="ic_launcher.webp" alt="Object Detective app icon" width="72" height="72">
-          <h2>Be the detective.</h2>
-          <p>Identify unfamiliar objects with AI-assisted photo investigations. Scan barcodes and QR codes, and research possible item values.</p>
-          <a class="button primary" data-play-source="hero" href="https://play.google.com/store/apps/details?id=com.objectdetective.app">Get it on Google Play</a>
-          <p class="app-note">Free to download · UK Android<br>Results are estimates, not proof.</p>
-        </article>
-        <article class="case" data-answer="multimeter">
-          <div class="case-photo"><img src="marketing/assets/multimeter.jpg" alt="Mystery handheld device with a display, dial and sockets" width="494" height="900" loading="lazy"><span class="case-number">01</span></div>
-          <div class="case-body"><h3>Mystery object 1</h3>
-            <div class="answers" role="group" aria-label="Choose an answer for mystery object 1">
+        <a class="tile app-card" data-play-source="hero" href="https://play.google.com/store/apps/details?id=com.objectdetective.app" aria-label="Download Object Detective on Google Play">
+          <span class="app-visual"><img src="ic_launcher.webp" alt="" width="72" height="72"><span class="app-description">Identify objects with AI</span></span>
+          <span class="tile-caption"><strong>Get the app</strong><span class="tile-state">Google Play ›</span></span>
+        </a>
+        <button class="tile case-tile" type="button" data-case="1" aria-haspopup="dialog" aria-label="Guess mystery object 1">
+          <span class="tile-photo"><img src="marketing/assets/multimeter.jpg" alt="Mystery handheld device with a display, dial and sockets" width="494" height="900"></span>
+          <span class="tile-caption"><strong>Object 1</strong><span class="tile-state">Guess ›</span></span>
+        </button>
+        <button class="tile case-tile" type="button" data-case="2" aria-haspopup="dialog" aria-label="Guess mystery object 2">
+          <span class="tile-photo"><img src="marketing/assets/derailleur.jpg" alt="Mystery metal mechanical component with two small pulley wheels" width="900" height="675"></span>
+          <span class="tile-caption"><strong>Object 2</strong><span class="tile-state">Guess ›</span></span>
+        </button>
+        <button class="tile case-tile" type="button" data-case="3" aria-haspopup="dialog" aria-label="Guess mystery object 3">
+          <span class="tile-photo"><img src="marketing/assets/sewing-machine.jpg" alt="Mystery vintage black metal machine with ornate gold markings" width="900" height="675"></span>
+          <span class="tile-caption"><strong>Object 3</strong><span class="tile-state">Guess ›</span></span>
+        </button>
+      </div>
+      <div class="challenge-end">
+        <p id="progress" class="progress" aria-live="polite">0 of 3 answered</p>
+        <button id="share" class="button share" type="button">Share challenge</button>
+      </div>
+      <button id="reset" class="button text-button" type="button" hidden>Play again</button>
+      <p id="share-status" class="micro" role="status" aria-live="polite"></p>
+      <p class="micro app-note">Free Android download · UK · Quiz examples, not live AI results.</p>
+      <noscript><p>Enable JavaScript to play, or open the app directly from Google Play.</p></noscript>
+    </section>
+    <section class="info">
+      <details>
+        <summary>About Object Detective &amp; identification guides</summary>
+        <p>Photograph objects, scan QR codes and barcodes, and research possible values. Results are estimates, not proof. Confirm exact models, fitment and prices independently.</p>
+        <nav aria-label="Identification guides" class="guides">
+          <a href="marketing/identify-unknown-tool.html">Identify an unknown tool</a>
+          <a href="marketing/identify-replacement-part.html">Find a replacement part</a>
+          <a href="marketing/research-secondhand-value.html">Research second-hand finds</a>
+        </nav>
+      </details>
+      <details class="photo-credits"><summary>Photo credits</summary><ul><li>Object 1 — Photo: <a href="https://commons.wikimedia.org/wiki/File:Fluke_87_multimeter_front.jpg">Alex P. Kok</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · resized</li><li>Object 2 — Photo: <a href="https://commons.wikimedia.org/wiki/File:SHIMANO_RD-M310.jpg">shampoorobot</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · resized</li><li>Object 3 — Photo: <a href="https://commons.wikimedia.org/wiki/File:Singer222k.jpg">Panjigally</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · resized</li></ul></details>
+    </section>
+  </main>
+  <footer><div class="wrap footer-grid"><a href="privacy-policy.html">Privacy policy</a><a data-play-source="footer-link" href="https://play.google.com/store/apps/details?id=com.objectdetective.app">Google Play listing</a></div></footer>
+  <dialog class="case" id="case-1" data-answer="multimeter" aria-labelledby="case-title-1">
+    <div class="dialog-head"><h2 id="case-title-1">Mystery object 1</h2><button class="close-dialog" type="button" aria-label="Close question">×</button></div>
+    <div class="dialog-photo"><img src="marketing/assets/multimeter.jpg" alt="Mystery handheld device with a display, dial and sockets" width="494" height="900"></div>
+    <p class="dialog-prompt">What is this object?</p>
+    <div class="answers" role="group" aria-label="Choose an answer for mystery object 1">
               <button type="button" data-guess="radio">Handheld radio</button>
               <button type="button" data-guess="multimeter">Digital multimeter</button>
               <button type="button" data-guess="scale">Portable scale</button>
             </div>
-            <p class="feedback" aria-live="polite" hidden></p><p class="answer" hidden>It’s a Fluke 87 digital multimeter, used for electrical measurements. A close-up of the model label helps establish which version it is.</p>
-            <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Fluke_87_multimeter_front.jpg">Alex P. Kok</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · resized</p>
-          </div>
-        </article>
-        <article class="case" data-answer="derailleur">
-          <div class="case-photo"><img src="marketing/assets/derailleur.jpg" alt="Mystery metal mechanical component with two small pulley wheels" width="900" height="675" loading="lazy"><span class="case-number">02</span></div>
-          <div class="case-body"><h3>Mystery object 2</h3>
-            <div class="answers" role="group" aria-label="Choose an answer for mystery object 2">
+    <p class="feedback" aria-live="polite" hidden></p><p class="answer" hidden>It’s a Fluke 87 digital multimeter, used for electrical measurements. A close-up of the model label helps establish which version it is.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Fluke_87_multimeter_front.jpg">Alex P. Kok</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · resized</p>
+    <button type="button" class="button done" hidden>Back to challenge</button>
+  </dialog>
+  <dialog class="case" id="case-2" data-answer="derailleur" aria-labelledby="case-title-2">
+    <div class="dialog-head"><h2 id="case-title-2">Mystery object 2</h2><button class="close-dialog" type="button" aria-label="Close question">×</button></div>
+    <div class="dialog-photo"><img src="marketing/assets/derailleur.jpg" alt="Mystery metal mechanical component with two small pulley wheels" width="900" height="675"></div>
+    <p class="dialog-prompt">What is this object?</p>
+    <div class="answers" role="group" aria-label="Choose an answer for mystery object 2">
               <button type="button" data-guess="clamp">Workshop clamp</button>
               <button type="button" data-guess="bracket">Engine mount</button>
               <button type="button" data-guess="derailleur">Bicycle rear derailleur</button>
             </div>
-            <p class="feedback" aria-live="polite" hidden></p><p class="answer" hidden>It’s a Shimano Altus RD-M310 bicycle derailleur. An exact part number and drivetrain details matter when buying a replacement.</p>
-            <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:SHIMANO_RD-M310.jpg">shampoorobot</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · resized</p>
-          </div>
-        </article>
-        <article class="case" data-answer="sewing">
-          <div class="case-photo"><img src="marketing/assets/sewing-machine.jpg" alt="Mystery vintage black metal machine with ornate gold markings" width="900" height="675" loading="lazy"><span class="case-number">03</span></div>
-          <div class="case-body"><h3>Mystery object 3</h3>
-            <div class="answers" role="group" aria-label="Choose an answer for mystery object 3">
+    <p class="feedback" aria-live="polite" hidden></p><p class="answer" hidden>It’s a Shimano Altus RD-M310 bicycle derailleur. An exact part number and drivetrain details matter when buying a replacement.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:SHIMANO_RD-M310.jpg">shampoorobot</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · resized</p>
+    <button type="button" class="button done" hidden>Back to challenge</button>
+  </dialog>
+  <dialog class="case" id="case-3" data-answer="sewing" aria-labelledby="case-title-3">
+    <div class="dialog-head"><h2 id="case-title-3">Mystery object 3</h2><button class="close-dialog" type="button" aria-label="Close question">×</button></div>
+    <div class="dialog-photo"><img src="marketing/assets/sewing-machine.jpg" alt="Mystery vintage black metal machine with ornate gold markings" width="900" height="675"></div>
+    <p class="dialog-prompt">What is this object?</p>
+    <div class="answers" role="group" aria-label="Choose an answer for mystery object 3">
               <button type="button" data-guess="sewing">Vintage sewing machine</button>
               <button type="button" data-guess="projector">Film projector</button>
               <button type="button" data-guess="typewriter">Mechanical typewriter</button>
             </div>
-            <p class="feedback" aria-live="polite" hidden></p><p class="answer" hidden>It’s a Singer Featherweight 222K sewing machine. A serial or model label can help distinguish closely related machines.</p>
-            <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Singer222k.jpg">Panjigally</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · resized</p>
-          </div>
-        </article>
-
-      </div>
-      <div class="challenge-end">
-        <div>
-          <p id="progress" class="progress" aria-live="polite">0 of 3 answered</p>
-          <p class="micro">Known quiz examples, not live AI results.</p>
-        </div>
-        <div class="actions"><button id="share" class="button share" type="button">Challenge your friends</button><button id="reset" class="button text-button" type="button" hidden>Play again</button></div>
-      </div>
-      <p id="share-status" class="micro" role="status" aria-live="polite"></p>
-      <noscript><p>Enable JavaScript to play, or open the app directly on Google Play.</p></noscript>
-    </section>
-    <section id="how-it-works" class="info">
-      <details>
-        <summary>How Object Detective works</summary>
-        <p>Photograph the whole object, add a clear label or another useful angle, and investigate likely names, identifying marks and possible values. Confirm exact models, part compatibility and prices independently before buying, fitting or using an item.</p>
-      </details>
-      <nav aria-label="Identification guides" class="guides"><strong>Identification guides:</strong>
-        <a href="marketing/identify-unknown-tool.html">Unknown tools</a>
-        <a href="marketing/identify-replacement-part.html">Replacement parts</a>
-        <a href="marketing/research-secondhand-value.html">Second-hand finds</a>
-      </nav>
-    </section>
-    <div class="bottom-download"><a class="button primary" data-play-source="footer" href="https://play.google.com/store/apps/details?id=com.objectdetective.app">Download Object Detective</a></div>
-  </main>
-  <footer><div class="wrap footer-grid"><span>Object Detective · Independent AI-assisted identifier</span><a href="privacy-policy.html">Privacy policy</a><a data-play-source="footer-link" href="https://play.google.com/store/apps/details?id=com.objectdetective.app">Google Play listing</a></div></footer>
+    <p class="feedback" aria-live="polite" hidden></p><p class="answer" hidden>It’s a Singer Featherweight 222K sewing machine. A serial or model label can help distinguish closely related machines.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Singer222k.jpg">Panjigally</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · resized</p>
+    <button type="button" class="button done" hidden>Back to challenge</button>
+  </dialog>
 </body>
 </html>
