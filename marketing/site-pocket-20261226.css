@@ -1,0 +1,86 @@
+:root{color-scheme:dark;--bg:#0b1321;--panel:#142238;--ink:#f3f7fd;--muted:#acb9ce;--line:#32445d;--blue:#2568d6;--blue-hi:#4b91ff;--ok:#62dfa3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:default}
+[hidden]{display:none!important}
+img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid #f7c65b;outline-offset:3px}
+.wrap{width:min(850px,calc(100% - 28px));margin:0 auto}
+.skip-link{position:absolute;top:-100px;left:8px;padding:10px;background:#192c45;z-index:4}
+.skip-link:focus{top:5px}
+.site-header{border-bottom:1px solid #26364e}
+.nav{height:51px;display:flex;align-items:center}
+.brand{display:flex;gap:9px;align-items:center;font-weight:780;font-size:17px;line-height:1.1;text-decoration:none}
+.brand img{width:33px;height:33px;border-radius:8px}
+.brand small{display:block;font-size:10px;color:var(--muted);font-weight:500;line-height:1.3;margin-top:2px}
+.challenge{padding:15px 0 9px}
+.section-head{margin:0 0 12px}
+h1{font-size:clamp(24px,3.5vw,34px);letter-spacing:-.045em;line-height:1.1;margin:0 0 5px}
+.section-head p{font-size:13px;color:var(--muted);margin:0}
+.challenge-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;position:relative;min-width:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;color:var(--ink);text-decoration:none;background:var(--panel);text-align:left;transition:border-color .15s,transform .15s;min-height:44px}
+.tile:hover{border-color:var(--blue-hi)}
+.tile:active{transform:scale(.985)}
+.tile-photo{height:122px;background:#223247;display:grid;place-items:center;overflow:hidden;flex:1}
+.tile-photo img{width:100%;height:100%;object-fit:contain;max-height:132px}
+.tile-caption{display:flex;justify-content:space-between;gap:4px;align-items:center;min-height:44px;padding:8px 9px;line-height:1.2;background:#17263c}
+.tile-caption strong{font-size:13px;white-space:nowrap;font-weight:750}
+.tile-state{color:#b3c8e8;font-size:11px;white-space:nowrap}
+.app-card{background:radial-gradient(ellipse at 50% 23%,#224e9b,#12294f 65%,#12213a);border-color:#416baf}
+.app-visual{flex:1;min-height:122px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:7px;text-align:center}
+.app-visual img{width:65px;height:65px;border-radius:15px;box-shadow:0 3px 15px #0005}
+.app-description{font-size:11px;color:#c3dcff;line-height:1.25;font-weight:550}
+.app-card .tile-caption{background:#2057b0;border-top:1px solid #396dc3}
+.app-card .tile-state{color:#e0edff}
+.case-tile.is-correct .tile-state{color:var(--ok)}
+.case-tile.is-incorrect .tile-state{color:#ffca8f}
+.challenge-end{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:11px}
+.progress{font-size:13px;font-weight:760;margin:0;color:#dbe6f6}
+.button{background:var(--blue);color:#fff;border:1px solid transparent;border-radius:8px;min-height:44px;padding:8px 13px;display:inline-flex;align-items:center;justify-content:center;font-weight:730;font-size:13px;text-decoration:none}
+.button:hover{background:#3179e5}
+.text-button{background:transparent;border-color:var(--line);margin-top:6px}
+.micro{font-size:11px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+#share-status:empty{display:none}
+.info{border-top:1px solid #26364e;margin-top:5px;padding:3px 0;color:var(--muted);font-size:12px}
+.info details{margin:0}
+.info summary{cursor:pointer;min-height:37px;display:list-item;padding:10px 0;line-height:1.35;color:#c4d2e5;font-weight:600}
+.info p{margin:0 0 6px}
+.guides{display:grid;gap:4px}
+.guides a{padding:6px 0;color:#b7d4ff}
+.photo-credits ul{padding-left:16px;margin-top:0}
+.photo-credits li{margin:5px 0}
+footer{color:#a9b9cf;font-size:11px;padding:2px 0 12px}
+.footer-grid{display:flex;gap:14px}
+.footer-grid a{padding:6px 0}
+.case{width:min(400px,calc(100% - 24px));padding:16px;border:1px solid #456080;border-radius:16px;background:#16253b;color:var(--ink);max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 20px 60px #0008}
+.case::backdrop{background:#060b14ca;backdrop-filter:blur(3px)}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.dialog-head h2{font-size:19px;line-height:1.2;margin:0}
+.close-dialog{display:grid;place-items:center;width:44px;height:44px;background:#243851;border:1px solid #405573;border-radius:50%;color:white;font-size:26px;line-height:1;padding:0}
+.dialog-photo{display:grid;place-items:center;background:#26344a;border-radius:9px;overflow:hidden;height:min(190px,28dvh)}
+.dialog-photo img{width:100%;height:100%;object-fit:contain;max-height:min(190px,28dvh)}
+.dialog-prompt{font-size:13px;margin:10px 0 6px;color:#c6d4e7}
+.answers{display:grid;gap:6px}
+.answers button{text-align:left;min-height:44px;padding:9px 12px;border:1px solid #425a78;border-radius:8px;background:#233651;color:var(--ink);font-size:14px;font-weight:650}
+.answers button:hover:not(:disabled){background:#2c4d78;border-color:#74a5ec}
+.answers button.correct{background:#173d31;color:#b8f6d3;border-color:#55bf8a}
+.answers button.incorrect{background:#4a2d29;color:#ffd3bd;border-color:#ce866b}
+.answers button:disabled:not(.correct):not(.incorrect){opacity:.55}
+.feedback{font-weight:780;color:#b5d5ff;margin:9px 0 2px}
+.answer{font-size:13px;color:#d8e3f3;margin:0 0 4px}
+.credit{font-size:10px;line-height:1.4;color:#a9b9cf;margin:8px 0 0;overflow-wrap:anywhere}
+.done{width:100%;margin-top:9px}
+@media(max-width:620px){
+ .challenge-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .wrap{width:calc(100% - 24px)}
+ .challenge{padding-top:12px}
+ .section-head{margin-bottom:10px}
+ .tile-photo{height:clamp(96px,28vw,122px);flex:none}
+ .tile-photo img{max-height:100%}
+ .app-visual{min-height:clamp(96px,28vw,122px);height:clamp(96px,28vw,122px);flex:none}
+ .app-visual img{width:57px;height:57px}
+}
+@media(max-width:345px){.wrap{width:calc(100% - 20px)}.tile-caption{padding-inline:7px;gap:2px;flex-wrap:wrap;align-content:center;justify-content:space-between}.tile-caption strong{font-size:12px}.tile-state{font-size:10px}.section-head p{font-size:12px}.app-visual img{width:52px;height:52px}.app-description{font-size:10px}.challenge-end .button{padding-inline:9px}.progress{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
