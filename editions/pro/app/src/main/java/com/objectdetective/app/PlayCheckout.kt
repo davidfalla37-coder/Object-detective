@@ -18,15 +18,19 @@ import java.util.concurrent.Executors
 internal class PlayCheckout(
     private val activity: Activity,
     private val endpoint: URL,
-    private val sessionToken: String,
+    private val session: NativeCheckoutSession,
+    private val ticket: NativeCheckoutSession.Ticket,
+    private val trustedHost: String,
+    private val productId: String,
     private val enabled: Boolean = false,
-    private val onStatus: (String) -> Unit,
-    private val onVerifiedExpiry: (Instant) -> Unit
+    private val onStatus: (String) -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var closed = false
     private var busy = false
+    private var attempt = 0L
+    private var verifying = false
     private var client: BillingClient? = null
     private var config: Config? = null
     private data class Config(val product: String, val account: String)
@@ -44,44 +48,47 @@ internal class PlayCheckout(
         if (closed || busy) return
         if (!enabled || activity.packageName != "com.objectdetective.app" ||
             endpoint.protocol != "https" || endpoint.userInfo != null ||
-            endpoint.ref != null || sessionToken.isBlank()) {
+            endpoint.ref != null || endpoint.query != null ||
+            endpoint.host != trustedHost || endpoint.port !in listOf(-1,443) ||
+            !productId.matches(Regex("[a-z0-9][a-z0-9._]{0,99}")) || !session.isCurrent(ticket)) {
             report("Secure checkout is not enabled. No payment has been taken.")
             return
         }
         busy = true
+        val generation = ++attempt
         report("Checking secure subscription configuration…")
         worker.execute {
             val reply = request(JSONObject().put("action", "configuration"))
             val product = reply?.optString("productId").orEmpty()
             val account = reply?.optString("accountId").orEmpty()
             handler.post {
-                if (!alive()) return@post
-                if (!product.matches(Regex("[a-z0-9][a-z0-9._]{0,99}")) ||
+                if (!alive() || attempt != generation) return@post
+                if ((!restoreOnly && reply?.optBoolean("checkoutReady", false) != true) || product != productId || account != ticket.accountId || !product.matches(Regex("[a-z0-9][a-z0-9._]{0,99}")) ||
                     !account.matches(Regex("[a-f0-9]{64}"))) {
                     busy = false
                     report("Secure verification unavailable. No payment has been taken.")
                 } else {
                     config = Config(product, account)
-                    connect(restoreOnly)
+                    connect(restoreOnly, generation)
                 }
             }
         }
     }
 
-    private fun connect(restoreOnly: Boolean) {
+    private fun connect(restoreOnly: Boolean, generation: Long) {
         try {
             val connection = BillingClient.newBuilder(activity)
                 .setListener { result, purchases ->
                     handler.post {
-                        if (!alive()) return@post
+                        if (!alive() || attempt != generation || client == null || verifying) return@post
                         when (result.responseCode) {
                             BillingClient.BillingResponseCode.OK -> verify(purchases.orEmpty())
                             BillingClient.BillingResponseCode.USER_CANCELED -> {
-                                busy = false
+                                disconnect()
                                 report("Purchase cancelled.")
                             }
                             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> restoreExisting()
-                            else -> { busy = false; report("Google Play could not complete the purchase. Use Restore purchases to check its status.") }
+                            else -> { disconnect(); report("Google Play could not complete the purchase. Use Restore purchases to check its status.") }
                         }
                     }
                 }
@@ -151,8 +158,8 @@ internal class PlayCheckout(
                             else { disconnect(); report("Checkout could not start. No purchase confirmed.") }
                         }
                     }
-                    .setNegativeButton("Keep Free") { _, _ -> disconnect(); report("You can continue using Free.") }
-                    .setOnCancelListener { disconnect() }.show()
+                    .setNegativeButton("Keep Free") { _, _ -> if (client === connection) { disconnect(); report("You can continue using Free.") } }
+                    .setOnCancelListener { if (client === connection) disconnect() }.show()
             }
         }
     }
@@ -166,38 +173,47 @@ internal class PlayCheckout(
             handler.post {
                 if (!alive() || client !== connection) return@post
                 handler.removeCallbacks(timeout)
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) verify(purchases)
+                if (result.responseCode == BillingClient.BillingResponseCode.OK) verify(purchases, authoritativeRestore = true)
                 else { disconnect(); report("Could not restore purchases. Please try again.") }
             }
         }
     }
 
-    private fun verify(purchases: List<Purchase>) {
+    private fun verify(purchases: List<Purchase>, authoritativeRestore: Boolean = false) {
         val cfg = config ?: return
+        if (verifying || !alive()) return
+        val generation = attempt
         val matching = purchases.filter { cfg.product in it.products }
         val paid = matching.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
         if (paid.isEmpty()) {
+            if (authoritativeRestore) session.clearVerifiedPurchase(ticket)
             disconnect()
             report(if (matching.any { it.purchaseState == Purchase.PurchaseState.PENDING }) "Payment pending. Pro is not unlocked yet." else "No completed Pro purchase found.")
             return
         }
         busy = true
+        verifying = true
         report("Verifying purchase securely…")
         worker.execute {
             // Only the trusted backend can bind and acknowledge purchases. Never log tokens.
-            val expiry = paid.mapNotNull { purchase ->
+            val verified = paid.take(5).mapNotNull { purchase ->
+                if (!session.isCurrent(ticket)) return@mapNotNull null
                 val reply = request(JSONObject().put("action", "verify").put("purchaseToken", purchase.purchaseToken))
-                if (reply?.optBoolean("entitled", false) == true)
-                    runCatching { Instant.parse(reply.optString("expiry")) }.getOrNull()?.takeIf { it.isAfter(Instant.now()) }
-                else null
-            }.maxOrNull()
+                if (reply?.optBoolean("entitled", false) == true) {
+                    val expiry = runCatching { Instant.parse(reply.optString("expiry")) }.getOrNull()
+                    expiry?.takeIf { it.isAfter(Instant.now()) }?.let { purchase.purchaseToken to it }
+                } else null
+            }.maxByOrNull { it.second }
             handler.post {
-                if (!alive()) return@post
+                if (!alive() || attempt != generation) return@post
+                val accepted = verified != null && session.acceptVerifiedPurchase(ticket, cfg.account, verified.first, verified.second)
                 disconnect()
-                if (expiry != null) {
-                    onVerifiedExpiry(expiry)
-                    report("Pro purchase verified.")
-                } else report("Purchase verification is not complete. Restore purchases to try again; do not buy again.")
+                if (accepted) report("Pro purchase verified. Access is checked securely for each investigation.")
+                else {
+                    // A temporary provider failure must not destroy an earlier candidate.
+                    // Every paid server call revalidates it; restore can replace it.
+                    report("Purchase verification is not complete. Restore purchases to try again; do not buy again.")
+                }
             }
         }
     }
@@ -205,28 +221,36 @@ internal class PlayCheckout(
     private fun request(body: JSONObject): JSONObject? {
         var connection: HttpsURLConnection? = null
         return try {
+            if (!session.isCurrent(ticket)) return null
             connection = endpoint.openConnection() as HttpsURLConnection
             connection.instanceFollowRedirects = false
             connection.requestMethod = "POST"
             connection.connectTimeout = 8000
             connection.readTimeout = 20000
             connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Bearer " + sessionToken)
+            connection.setRequestProperty("Authorization", "Bearer " + ticket.bearer)
             connection.setRequestProperty("Content-Type", "application/json")
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             if (connection.responseCode != 200) null
             else connection.inputStream.bufferedReader().use { reader ->
                 val chars = CharArray(16384)
-                val count = reader.read(chars)
-                if (count <= 0) null else JSONObject(String(chars, 0, count))
+                var total = 0
+                while (total < chars.size) {
+                    val count = reader.read(chars, total, chars.size - total)
+                    if (count < 0) break
+                    total += count
+                }
+                if (total <= 0 || total == chars.size) null else JSONObject(String(chars, 0, total))
             }
         } catch (_: Exception) { null } finally { connection?.disconnect() }
     }
 
-    private fun alive() = !closed && !activity.isFinishing && !activity.isDestroyed
+    private fun alive() = !closed && !activity.isFinishing && !activity.isDestroyed && session.isCurrent(ticket)
     private fun report(message: String) { if (alive()) onStatus(message) }
     private fun disconnect() {
         handler.removeCallbacks(timeout)
+        attempt++
+        verifying = false
         val old = client
         client = null
         config = null

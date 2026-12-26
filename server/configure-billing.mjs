@@ -10,6 +10,7 @@ export function configureBilling({env,db,fetchImpl=fetch}={}){
  return createBillingHandler({
   authenticate:createSupabaseAuthenticator({projectUrl:env.OD_AUTH_URL,publishableKey:env.OD_AUTH_PUBLISHABLE_KEY,fetchImpl}),
   getConfig:createGooglePlayConfigProvider({serviceAccount:account,productId:env.OD_PLAY_PRODUCT_ID,fetchImpl}),
-  store:createPurchaseStore(db),fetchImpl
+  store:createPurchaseStore(db),fetchImpl,
+  checkoutReady:env.OD_CHECKOUT_READY==="true"&&env.OD_AI_GATE_ENABLED==="true"&&env.OD_AI_LIMITS_APPROVED==="true"
  });
 }

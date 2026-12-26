@@ -9,8 +9,17 @@ function fixture(overrides={}){
  const request=(body,token="valid")=>handler(new Request("https://example.invalid/billing",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)}));
  return {request,calls};
 }
-test("configuration derives opaque ID from verified account and never reveals credentials",async()=>{const {request}=fixture();const r=await request({action:"configuration",accountId:"forged",productId:"other"});assert.equal(r.status,200);assert.deepEqual(await r.json(),{accountId:playAccountId(user.id),productId:config.productId})});
+test("configuration derives opaque ID from verified account and never reveals credentials",async()=>{const {request}=fixture();const r=await request({action:"configuration",accountId:"forged",productId:"other"});assert.equal(r.status,200);assert.deepEqual(await r.json(),{accountId:playAccountId(user.id),productId:config.productId,checkoutReady:false})});
 test("unauthenticated requests cannot reach configuration or storage",async()=>{const {request,calls}=fixture({getConfig:async()=>{throw Error("must not call")}});assert.equal((await request({action:"verify",purchaseToken:"token"},"invalid")).status,401);assert.equal(calls.length,0)});
 test("verified purchase uses server identity and product rather than client claims",async()=>{const {request,calls}=fixture();const r=await request({action:"verify",purchaseToken:"token",accountId:"forged",productId:"other",allowTest:true});assert.equal(r.status,200);assert.equal((await r.json()).entitled,true);assert.equal(calls[0].accountId,playAccountId(user.id));assert.equal(calls[0].productId,config.productId)});
 test("oversized request is refused before payment verification",async()=>{const {request,calls}=fixture();assert.equal((await request({action:"verify",purchaseToken:"x".repeat(9000)})).status,413);assert.equal(calls.length,0)});
 test("missing Play configuration prevents use",async()=>{const {request}=fixture({getConfig:async()=>({})});assert.equal((await request({action:"configuration"})).status,503)});
+
+test("checkout readiness cannot be asserted by the client; only the trusted configuration enables new purchase",async()=>{
+ const paused=fixture(),active=fixture({checkoutReady:true});
+ assert.equal((await (await paused.request({action:"configuration",checkoutReady:true})).json()).checkoutReady,false);
+ assert.equal((await (await active.request({action:"configuration",checkoutReady:false})).json()).checkoutReady,true);
+ // Existing purchases must still be restorable when new purchasing is paused.
+ const result=await paused.request({action:"verify",purchaseToken:"existing"});
+ assert.equal(result.status,200);assert.equal((await result.json()).entitled,true);
+});

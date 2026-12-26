@@ -4,7 +4,7 @@ const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:
 export const playAccountId=id=>createHash("sha256").update("object-detective-play:"+id,"utf8").digest("hex");
 // The trusted authenticate adapter must verify the bearer with the identity provider,
 // not decode a client-supplied JWT or accept account identifiers from the request body.
-export function createBillingHandler({authenticate,getConfig,store,fetchImpl=fetch}={}){
+export function createBillingHandler({authenticate,getConfig,store,fetchImpl=fetch,checkoutReady=false}={}){
  if(typeof authenticate!=="function"||typeof getConfig!=="function"||!store?.bindVerifiedPurchase||!store?.markAcknowledged)throw new Error("Billing server is not configured");
  return async request=>{
   if(request.method!=="POST")return json({error:"method_not_allowed"},405);
@@ -23,7 +23,7 @@ export function createBillingHandler({authenticate,getConfig,store,fetchImpl=fet
   let config;try{config=await getConfig()}catch{return json({error:"billing_unavailable"},503)}
   if(config?.packageName!=="com.objectdetective.app"||!config.productId||!config.accessToken)return json({error:"billing_unavailable"},503);
   const accountId=playAccountId(user.id);
-  if(body.action==="configuration")return json({accountId,productId:config.productId});
+  if(body.action==="configuration")return json({accountId,productId:config.productId,checkoutReady:checkoutReady===true});
   if(body.action!=="verify"||typeof body.purchaseToken!=="string"||!body.purchaseToken||body.purchaseToken.length>4096)return json({error:"invalid_request"},400);
   const result=await completeSubscriptionPurchase({accountId,purchaseToken:body.purchaseToken,config,store,fetchImpl});
   return json(result,result.entitled?200:result.reason?.includes("pending")||result.reason==="verification_unavailable"?503:403);
