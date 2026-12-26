@@ -1,0 +1,14 @@
+# Private AI gateway and staged entitlement acceptance — 26 December 2026
+
+Tested commit: 4a9b0fee58c16f3dda213589559379627ba4d161; [workflow 52005485094](https://github.com/davidfalla37-coder/Object-detective/actions/runs/52005485094) — all three jobs succeeded.
+
+- Server: 80 local passing checks; remote server suite succeeded. Read-only, authenticated entitlement status requires an acknowledged, locally bound, provider-verified Google Play purchase (or approved founding grant), and provides a short lease without reserving an AI investigation.
+- Android Free and Pro: shared native implementation; each compiled and passed 28 JVM-only tests (56 total). Fixed private routes, account/purchase-generation and expiry checks, limits, HTTPS and no exposed session credential or fallback.
+- Disposable PostgreSQL 16: isolated purchase, lifetime, usage and global-capacity lifecycle tests passed. Forty concurrent mixed Free/Pro requests yielded 12 reservations and 28 denials, with matching monthly and global totals. An earlier SQL assertion was separated into write and subsequent read; rerun succeeded.
+- Not ready for production subscription activation: native gateway is not wired to the actual WebView or deployed to private functions. Real device purchase, restore, cancellation, refund, expiry and recovery are untested. Billing merchant/profile and provider configuration not verified; iPhone is still web, not native StoreKit. No live paid activation, APK, AAB, production SQL or new AI provider spend in this stage.
+
+## Marketing website
+- Tested four-card website candidate 392dd3b75c31721659b490dbd3c1cca9fd893647; [acceptance 52005201850](https://github.com/davidfalla37-coder/Object-detective/actions/runs/52005201850) succeeded after tablet height correction; mobile/tablet and desktop quiz and guide checks all passed.
+- Public website-only deployment 17aa822d1b0d422bdf30cabbee017d8cdc22f8d4, [Pages workflow 52005505639](https://github.com/davidfalla37-coder/Object-detective/actions/runs/52005505639) succeeded. Public page confirmed new stylesheet, four cards, four loaded images, no desktop overflow, three guide links, actual guide and sitemap publicly retrievable.
+- Google Search Console: verified ownership, requested homepage indexing, submitted updated four-URL sitemap successfully (earlier fetch status still not cleared), requested priority crawling for each of three new guides. These are submissions, not proof of indexing or Google rankings.
+- App Play release/countries unchanged; UK-only remains, production release 71 last observed in review. No social campaign posted, no paid promotion. Next: measure actual impressions/search queries, click-throughs, installs and subscription conversion; improve Play listing after review; evaluate international expansion and commercial/test readiness.
