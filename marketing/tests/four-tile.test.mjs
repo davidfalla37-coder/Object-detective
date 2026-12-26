@@ -36,7 +36,7 @@ try{
   const rects=await page.locator(".challenge-grid>article").evaluateAll(xs=>xs.map(x=>{const r=x.getBoundingClientRect();return {x:r.x,top:r.top+scrollY,bottom:r.bottom+scrollY,right:r.right}}));
   if(width<=850){assert.ok(Math.abs(rects[0].top-rects[1].top)<1&&rects[2].top>rects[0].bottom&&Math.abs(rects[2].top-rects[3].top)<1,"two-by-two layout")}
   else{assert.ok(rects.every(r=>Math.abs(r.top-rects[0].top)<1),"one compact row")}
-  assert.ok(Math.max(...rects.map(r=>r.bottom))<=844,"all four unplayed tiles fit an 844px tall viewport");
+  assert.ok(Math.max(...rects.map(r=>r.bottom))<=844,"all four unplayed tiles fit an 844px tall viewport: width "+width+" bottom "+Math.max(...rects.map(r=>r.bottom)));
   assert.ok(rects.every((r,i)=>rects.every((s,j)=>i===j||r.right<=s.x+1||s.right<=r.x+1||r.bottom<=s.top+1||s.bottom<=r.top+1)),"no overlapping tiles");
   const matches=await page.locator(".case").evaluateAll(cards=>cards.every(card=>{
    const photo=card.querySelector(".case-photo").getBoundingClientRect(),img=card.querySelector(".case-photo img").getBoundingClientRect(),buttons=card.querySelector(".answers").getBoundingClientRect();
@@ -71,4 +71,7 @@ try{
   console.log("FOUR_TILE_PASS",width,"grid bottom",Math.round(Math.max(...rects.map(r=>r.bottom))),"all four tiles, real photos, quiz, tagged links and three guides");
   await context.close();
  }
+}catch(error){
+ process.stderr.write("::error title=Four tile acceptance::"+String(error?.stack||error).replaceAll("%","%25").replaceAll("\n","%0A").replaceAll("\r","%0D")+"\n");
+ throw error;
 }finally{await browser.close();}
