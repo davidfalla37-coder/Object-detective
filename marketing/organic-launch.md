@@ -41,3 +41,19 @@ Example genuine post:
 Website links include URL-encoded referrer parameters for source=object_detective_website, medium=organic, campaign=mystery_challenge and CTA placement for later Play reporting (availability of campaign breakdown is subject to the console reporting and privacy thresholds; verify actual attribution). Direct campaign links use the same package and organic source. Check store listing visitors, acquisitions, conversion rate, active devices, search/explore traffic and later paid conversion weekly. Do not infer impressions from social views; separate the measurements.
 
 **Targets, not promises:** first measurable milestone 100 genuine store visits, then 1,000, then 10,000 through repeatable organic content. Millions are a long-term aspiration, not an expected or guaranteed result. Prioritise quality, conversions, and net revenue after AI operating costs over raw impressions.
+
+## Additional verified distribution blocker — 26 December, 19:57 GMT
+Production > Countries / regions showed **Targeted (1): United Kingdom**. Production summary showed release 71 still in review, one country/region, eight installs (track-level metric, not the public rounded download badge). No country selection or rollout was changed.
+
+International reach cannot be pursued sustainably while legacy unauthenticated AI routes can create unbounded cost. After coordinated production approval, verify the global daily/request budget guard, server-side identity and entitlement enforcement, localised terms/payment support, and owner trader status where applicable. Phase the rollout into compatible English-speaking markets where the app is ready; then measure actual retention and spend before broadening. Country targeting and storefront visibility are not guaranteed installs. Do not reopen the pending version review or silently activate worldwide availability.
+
+## Verified website acceptance
+Commit 9ddb5e11d1e74ad2d1f1c8ba58010c7cc3cc713f passed GitHub Actions run https://github.com/davidfalla37-coder/Object-detective/actions/runs/52000249994 . Both mobile width 390 and desktop width 1440 passed decoded actual photo display, no horizontal overflow, non-overlapping taps, correct/incorrect choices, scores, reset, share payload and Google Play links. Initial CI identified and the corrected commit fixed portrait-image overflow. Static assets, licence hashes, metadata and no AI/upload route checks passed. No live external calls were made by the test. The branch is staged only; the current public demo has not been changed. Publishing is a separate marketing-only action.
+
+### Direct Google Play campaign links
+- [Resellers](https://play.google.com/store/apps/details?id=com.objectdetective.app&referrer=utm_source%3Dresellers%26utm_medium%3Dorganic%26utm_campaign%3Dmystery_challenge)
+- [Diy](https://play.google.com/store/apps/details?id=com.objectdetective.app&referrer=utm_source%3Ddiy%26utm_medium%3Dorganic%26utm_campaign%3Dmystery_challenge)
+- [Parts](https://play.google.com/store/apps/details?id=com.objectdetective.app&referrer=utm_source%3Dparts%26utm_medium%3Dorganic%26utm_campaign%3Dmystery_challenge)
+- [Collectibles](https://play.google.com/store/apps/details?id=com.objectdetective.app&referrer=utm_source%3Dcollectibles%26utm_medium%3Dorganic%26utm_campaign%3Dmystery_challenge)
+- [Referrals](https://play.google.com/store/apps/details?id=com.objectdetective.app&referrer=utm_source%3Dreferrals%26utm_medium%3Dorganic%26utm_campaign%3Dmystery_challenge)
+- [Short Video](https://play.google.com/store/apps/details?id=com.objectdetective.app&referrer=utm_source%3Dshort_video%26utm_medium%3Dorganic%26utm_campaign%3Dmystery_challenge)
