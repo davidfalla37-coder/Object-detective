@@ -1220,6 +1220,13 @@ function refHasId(text,id){
  return false;
 }
 function refClean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()}
+function refCommercialLicenceURL(value){
+ const licence=refClean(value);
+ if(/^Public domain$/i.test(licence))return 'https://creativecommons.org/publicdomain/mark/1.0/';
+ if(/^CC0(?: 1\.0)?$/i.test(licence))return 'https://creativecommons.org/publicdomain/zero/1.0/';
+ const match=licence.match(/^CC (BY(?:-SA)?) ([1-4]\.0)(?: ([A-Z]{2}))?$/i);
+ return match?'https://creativecommons.org/licenses/'+match[1].toLowerCase()+'/'+match[2]+'/'+(match[3]?match[3].toLowerCase()+'/':''):'';
+}
 function refMediaUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&['upload.wikimedia.org','thumb.wikimedia.org'].includes(u.hostname)?u.href:''}catch{return ''}}
 // A family-level comparison is not confirmation of an exact trim.
 function refVehicleFamily(data){
@@ -1311,7 +1318,9 @@ function refManufacturerPage(data){
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
-  if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title))return null;
+  // A positively verified same-generation car may be shown as family-only, never as exact trim.
+  if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title)&&!refVehicleFamilyMatch(data,title,'',''))return null;
+  if(/\b(?:waveform|oscillogram|oscilloscope trace|schematic|circuit diagram|performance graph|datasheet|label only)\b/i.test(title)&&!/\b(?:waveform|oscillogram|oscilloscope|schematic|diagram|graph|datasheet|label)\b/i.test(refPrimaryObject(data)))return null;
   if(!info||!/\.(jpe?g|png|webp)$/i.test(title)||refClean(info.extmetadata?.Restrictions?.value)||(info.mime&&!/^image\/(?:jpeg|png|webp)$/.test(info.mime)))return null;
   if(odUpgradeType(data.object)==='filter'&&/\b(?:cabin|panel|fuel|oil|sock|cleaner|cleaning kit|induction kit|intake kit|filter kit)\b/i.test(title))return null;
   const desc=refClean(info.extmetadata?.ImageDescription?.value),categories=refClean(info.extmetadata?.Categories?.value),brand=refWords(data.brand),object=refWords(data.object),ids=refIds(data);
@@ -1359,7 +1368,7 @@ function refCandidate(data,page){
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   if(!imageUrl)return null;
   const variantUnverified=refPartQualifiers(data).some(code=>!refHasId(title,code));
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',score:(variantUnverified?30:exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily||variantUnverified?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',licenseUrl:refCommercialLicenceURL(licence),score:(variantUnverified?30:exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily||variantUnverified?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
 function refDualSenseFamily(data){
@@ -1369,6 +1378,7 @@ function refDualSenseFamily(data){
   return {imageDataUrl:OD_PACKAGED_REFERENCE_PHOTOS.dualSense||'',imageUrl:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playstation_DualSense_Controller.png/330px-Playstation_DualSense_Controller.png',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/3/3c/Playstation_DualSense_Controller.png',sourceUrl:'https://commons.wikimedia.org/wiki/File:Playstation_DualSense_Controller.png',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'DualSense white launch-generation example — revision and colour not verified',credit:'Alex Cochrane — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph (2021)',score:10,familyOnly:true};
 }
 function refKnownCatalogue(data){
+  if(data.identity_evidence_blocked||data.identity_model_disputed)return null;
   const ids=refIds(data).map(id=>id.replace(/^(?:likely|possible|probable)\s+/i,'')),object=String(data.object||'');
   if(!/\b(?:casio|g[- ]?shock)\b/i.test(object)||!/\b(?:watch|wristwatch)\b/i.test(object))return null;
   if(/\b(?:watch strap|watch band|replacement strap|charging dock|charging station|watch case|watch stand)\b/i.test(refPrimaryObject(data)))return null;
@@ -1413,7 +1423,7 @@ function refFamilyCandidate(data,page){
 // Reject explicit audience/variant and colour conflicts before ranking references.
 // A title-only search is not a visual similarity measurement.
 function refVariantCompatible(data,title){
-  if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title))return false;
+  if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title)&&!refVehicleFamilyMatch(data,title,'',''))return false;
   const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
   const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
   if(youth.test(title)&&!youth.test(identity))return false;
@@ -1456,6 +1466,12 @@ function refStarterBattery(data){
 }
 const OD_PACKAGED_REFERENCE_PHOTOS=/*OD_PACKAGED_REFERENCE_PHOTOS*/{};
 function refCategoryExamples(data){
+  if(data.identity_evidence_blocked||data.identity_model_disputed)return [];
+  // Reviewed independent original photographs, remote only. Exact or family
+  // results still rank above these same-type examples. Never infer fitment.
+  const type=refTypeExampleSpec(data)?.query;
+  if(type==='laptop docking station')return [{imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Dell_E-Port_II_PR03X-2200.jpg/330px-Dell_E-Port_II_PR03X-2200.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/a/a0/Dell_E-Port_II_PR03X-2200.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Dell_E-Port_II_PR03X-2200.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Dell E-Port II PR03X laptop docking station — not a match to the identified model',credit:'© Raimond Spekking / CC BY-SA 4.0 (via Wikimedia Commons)',score:-30,categoryOnly:true}];
+  if(type==='uninterruptible power supply')return [{imageUrl:'https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:APC_BR700G-TW_20140114.jpg',licenseUrl:'https://creativecommons.org/licenses/by/2.0/',title:'APC Back-UPS Pro 700 BR700G-TW — same type only, model and rating not verified',credit:'MiNe (sfmine79) — CC BY 2.0 · Wikimedia Commons',score:-30,categoryOnly:true}];
   // A reviewed, commercially reusable example of this object TYPE only.
   // It must never be treated as an Omron BF212 photograph or model proof.
   if(refTypeExampleSpec(data)?.query==='body composition scale'){
@@ -1558,7 +1574,13 @@ function refNamedProductCandidate(data,page){
 function refTypeExampleSpec(data){
   if(data.identity_evidence_blocked||data.identity_model_disputed||data.is_vehicle_part===true||!Number.isFinite(Number(data.confidence))||Number(data.confidence)<.85)return null;
   const primary=refPrimaryObject(data);
-  if(/\b(?:possibly|maybe|either|or|unidentified|unknown|toy|replica|miniature|scale model|replacement|accessor(?:y|ies)|spare|parts?|charger|charging|strap|cover|case|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))return null;
+  if(/\b(?:possibly|maybe|either|or|unidentified|unknown)\b/i.test(primary))return null;
+  // A die-cast model car is itself an object type. Do not show a road car
+  // simply because the model depicts one, or a toy when identifying a car.
+  const dieCastCar=/\b(?:die[ -]?cast|die cast)\b.*\b(?:car|vehicle|automobile)\b|\b(?:car|vehicle|automobile)\b.*\b(?:die[ -]?cast|die cast)\b/i;
+  if(dieCastCar.test(primary)&&!/\b(?:replacement|accessor(?:y|ies)|spare|parts?|cover|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))
+    return {query:'die-cast model car',pattern:dieCastCar,toy:true};
+  if(/\b(?:toy|replica|miniature|scale model|replacement|accessor(?:y|ies)|spare|parts?|charger|charging|strap|cover|case|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))return null;
   const types=[
     ['cordless drill',/\bcordless\s+(?:hammer\s+)?drill\b/i],
     ['digital camera',/\b(?:digital camera|digital single[- ]lens reflex camera|dslr camera)\b/i],
@@ -1574,20 +1596,49 @@ function refTypeExampleSpec(data){
     ['electric toothbrush',/\b(?:electric|powered|rechargeable) toothbrush\b/i],
     ['mountain bike',/\bmountain (?:bike|bicycle)\b/i],
     ['toaster',/\b(?:bread )?toaster\b/i],
-    ['body composition scale',/\b(?:body[- ]composition (?:bathroom |digital )?(?:scale|monitor)|body[- ]fat (?:bathroom |digital )?scale)\b/i]
+    ['body composition scale',/\b(?:body[- ]composition (?:bathroom |digital )?(?:scale|monitor)|body[- ]fat (?:bathroom |digital )?scale)\b/i],
+    ['uninterruptible power supply',/\b(?:uninterruptible power supply|uninterruptible power supplies|UPS (?:unit|tower|power supply))\b/i],
+    ['laptop docking station',/\b(?:laptop|notebook|computer)\b.*\b(?:docking(?: and expansion)? station|port replicator)\b|\b(?:docking station|port replicator)\b.*\b(?:laptop|notebook|computer)\b/i],
+    ['mobile phone',/\b(?:mobile phone|cellular phone|cell phone|feature phone|smartphone)\b/i],
+    ['harmonica',/\b(?:harmonica|mouth organ)\b/i],
+    ['soldering iron',/\bsoldering iron\b/i],
+    ['angle grinder',/\bangle grinder\b/i],
+    ['socket wrench',/\b(?:socket wrench|ratchet wrench)\b/i],
+    ['binoculars',/\bbinoculars\b/i],
+    ['vacuum cleaner',/\bvacuum cleaner\b/i],
+    ['steam iron',/\bsteam iron\b/i],
+    ['mechanical keyboard',/\bmechanical keyboard\b/i],
+    ['portable radio',/\bportable radio\b/i],
+    ['food processor',/\bfood processor\b/i],
+    ['vernier caliper',/\b(?:vernier|digital) calip(?:er|re)s?\b/i],
+    ['socket tester',/\b(?:electrical|mains|plug|socket) socket tester\b|\bsocket tester\b/i],
+    ['smoke alarm',/\b(?:smoke alarm|smoke detector)\b/i],
+    ['tripod',/\b(?:camera|photographic) tripod\b/i]
   ];
   const hits=types.filter(x=>x[1].test(primary));
   return hits.length===1?{query:hits[0][0],pattern:hits[0][1]}:null;
 }
 function refTypeExampleCandidate(data,page){
   const spec=refTypeExampleSpec(data),title=String(page?.title||'').replace(/^File:/i,'').replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/_/g,' ');
-  if(!spec||!spec.pattern.test(title)||/\b(?:toy|replica|miniature|scale model|accessor(?:y|ies)|replacement|compatible|fits|for use with|spares?|parts?|case|cover|strap|charger|charging|battery pack|stand|holder|attachment|mount|opened|disassembled|broken|diagram|illustration|drawing|render|logo|manual|screenshot|poster|advertisement|packaging|box|patent)\b/i.test(title))return null;
-  const info=page?.imageinfo?.[0],licence=refClean(info?.extmetadata?.LicenseShortName?.value),artist=refClean(info?.extmetadata?.Artist?.value).slice(0,200);
+  // Some source filenames name a specific model without spelling out the type.
+  // Permit a narrower title+description match only for two established hardware
+  // categories; descriptions never establish model identity or exact fitment.
+  const info=page?.imageinfo?.[0],desc=refClean(info?.extmetadata?.ImageDescription?.value);
+  const dockTitle=/\b(?:docking station|port replicator)\b/i.test(title);
+  const dockDesc=/\b(?:docking\s*station|port replicator)\b/i.test(desc)&&/\b(?:laptop|notebook|computer)\b/i.test(desc);
+  const upsTitle=/\bUPS\b/i.test(title)&&/\buninterruptible power suppl(?:y|ies)\b/i.test(desc);
+  const titleMatch=spec?.pattern.test(title)||(spec?.query==='laptop docking station'&&dockTitle&&dockDesc)||(spec?.query==='uninterruptible power supply'&&upsTitle);
+  if(!spec||!titleMatch||(!spec.toy&&/\b(?:toy|replica|miniature|scale model)\b/i.test(title))||/\b(?:accessor(?:y|ies)|replacement|compatible|fits|for use with|spares?|parts?|case|cover|strap|charger|charging|battery pack|stand|holder|attachment|mount|opened|disassembled|broken|diagram|illustration|drawing|render|logo|manual|screenshot|poster|advertisement|packaging|box|patent|waveform|oscillogram|oscilloscope|circuit|schematic|prototype|test results|performance graph)\b/i.test(title))return null;
+  // Avoid showing an adjacent device, i.e. a laptop on a dock hidden by the laptop,
+  // for a particular docking-station investigation. The title must name a dock.
+  if(spec.query==='laptop docking station'&&/\b(?:with|installed|connected|mounted|phone|smartphone|tablet|console|controller|boat|ship|marine)\b/i.test(title))return null;
+  if(spec.query==='uninterruptible power supply'&&/\b(?:delivery|parcel|courier|truck|van|aircraft|uniform|driver)\b/i.test(title))return null;
+  const licence=refClean(info?.extmetadata?.LicenseShortName?.value),artist=refClean(info?.extmetadata?.Artist?.value).slice(0,200);
   if(!info||!/^image\/(?:jpeg|png|webp)$/.test(info.mime||'')||!artist||refClean(info.extmetadata?.Restrictions?.value)||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   const source=refCommonsTitle('https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')));
   if(!originalUrl||!imageUrl||!source)return null;
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:spec.query+' example — '+title,credit:artist+' — '+licence+' · Wikimedia Commons',score:-30,categoryOnly:true};
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:spec.query+' example — '+title,credit:artist+' — '+licence+' · Wikimedia Commons',licenseUrl:refCommercialLicenceURL(licence),score:-30,categoryOnly:true};
 }
 function refQueryPlan(target,query){
   const ids=refIds(target),vehicle=refVehicleFamily(target),family=refFamilySpec(target),design=refDesignSpec(target),remote=refRemoteSpec(target),lead=odReferenceLead(target);
@@ -1802,6 +1853,7 @@ function refComparisonKey(candidate){
   return title?title.normalize('NFC'):refMediaUrl(candidate?.imageUrl)||refImageSource(candidate);
 }
 async function searchReferenceCatalogue(data,query,allowEarly=false){
+  if(data.identity_evidence_blocked||data.identity_model_disputed)return {incomplete:false};
   const known=refKnownCatalogue(data),categoryExamples=refCategoryExamples(data);
   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
   const packaged=categoryExamples.filter(item=>item.imageDataUrl);
@@ -1934,9 +1986,9 @@ async function loadVisualReference(data,targetContainer){
   const query=odJoinSearchTerms(queryParts).slice(0,180);
   const openverseSource=document.getElementById('visual-openverse-source');openverseSource.classList.add('hidden');openverseSource.removeAttribute('href');
   const manufacturer=document.getElementById('visual-manufacturer-source');manufacturer.classList.add('hidden');manufacturer.removeAttribute('href');manufacturer.style.display='none';
-  const official=data.identity_evidence_blocked?null:refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
+  const official=data.identity_evidence_blocked||data.identity_model_disputed?null:refManufacturerPage(data);if(official){manufacturer.href=official.url;manufacturer.textContent=official.label;manufacturer.classList.remove('hidden');manufacturer.style.display='block';}
   const search=document.getElementById('visual-reference-search');search.classList.add('hidden');search.removeAttribute('href');
-  if(data.identity_evidence_blocked){referenceRetryContext=null;empty.textContent='No reliable reference until the item is identified';note.textContent='Confirm one item and its markings before comparing reference photographs.';return;}
+  if(data.identity_evidence_blocked||data.identity_model_disputed){referenceRetryContext=null;empty.textContent='No reliable reference until the item is identified';note.textContent='Confirm one item and its markings before comparing reference photographs.';return;}
   if(!query){odReferenceUnavailable(empty,note,official,search);return;}
   search.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(refVehicleFamily(data)?.query||refExactQuery(data)||(odReferenceLead(data)?'TCL TV remote control':refDesignSpec(data)?.query||odLikelyFamilyQuery(data)||refCompactQuery(data)||query));search.classList.remove('hidden');
   note.textContent='Searching catalogues for a reference photograph…';

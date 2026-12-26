@@ -1,0 +1,89 @@
+name: Final-stage comparison and billing regression (test only)
+on:
+  push:
+    branches: [quality/final-stage-20261226]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Shared service, model and platform parity
+        run: |
+          bash scripts/verify-exact-model-accuracy.sh
+          node --test scripts/reference-model-conflict.test.mjs release-gate/expanded-reference.test.cjs
+          node --test server/*.test.mjs
+          python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/app/src/main/assets/index-2.html
+          cmp editions/ios/app/src/main/assets/index-2.html editions/ios/index.html
+          cmp editions/ios/app/src/main/assets/index-2.html editions/ios/app/src/main/assets/index.html
+          for html in app/src/main/assets/index-2.html editions/pro/app/src/main/assets/index-2.html editions/ios/app/src/main/assets/index-2.html; do
+            OD_HTML="$PWD/$html" node --test release-gate/series-reference.test.cjs docs/release-quality-hold/shared-source/variant-reference.test.cjs docs/release-quality-hold/shared-source/barcode-state.test.cjs
+          done
+      - name: Free, Pro and iPhone source regressions
+        run: |
+          node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/android-ui-regression.test.mjs
+          (cd editions/pro; node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/pro-toolkit-regression.test.mjs)
+          (cd editions/ios; node --test ../../scripts/reference-design.test.mjs ../../scripts/reference-family.test.mjs ../../scripts/offline-reference-regression.test.mjs ../../scripts/condition-result-regression.test.mjs ../../scripts/consolidated-result.test.mjs ../../scripts/supplier-result-regression.test.mjs ../../scripts/type-example-reference.test.cjs)
+      - uses: actions/cache@v4
+        with:
+          path: .od-reference-cache
+          key: od-reference-originals-multi-family-v3
+      - name: Prepare real licensed image assets (no APK, AAB or iOS build)
+        run: |
+          mkdir -p free/app/src/main/assets play/app/src/main/assets pro/app/src/main/assets ios/app/src/main/assets .od-reference-cache
+          cp app/src/main/assets/index-2.html free/app/src/main/assets/
+          cp app/src/main/assets/index-2.html play/app/src/main/assets/
+          cp editions/pro/app/src/main/assets/index-2.html pro/app/src/main/assets/
+          cp editions/ios/app/src/main/assets/index*.html ios/app/src/main/assets/
+          cp editions/ios/index.html ios/index.html
+          for dir in free play pro ios; do ln -s "$PWD/.od-reference-cache" "$dir/.od-reference-cache"; done
+          (cd free; python ../scripts/package-reviewed-reference-photos.py; python ../release-gate/prepare-route.py free)
+          (cd play; python ../scripts/package-reviewed-reference-photos.py; python ../release-gate/prepare-route.py production)
+          (cd pro; python ../editions/pro/scripts/package-reviewed-reference-photos.py)
+          (cd ios; python ../editions/ios/scripts/package-reviewed-reference-photos.py --also-web)
+          node --test scripts/christmas-model-reference.test.mjs
+      - name: Install isolated test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Display 25 original comparison photographs, zoom and workflow checks
+        run: |
+          node release-gate/reference-browser.mjs
+          python release-gate/prepare-expanded-assets.py
+          node release-gate/expanded-reference-browser.mjs
+          OD_REQUIRE_BROWSER=1 OD_FREE="$PWD/free/app/src/main/assets/index-2.html" OD_PRO="$PWD/pro/app/src/main/assets/index-2.html" OD_IOS="$PWD/ios/index.html" node --test scripts/mobile-smoke-1-30-23.mjs
+  billing-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture_password
+          POSTGRES_DB: od_staging
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated billing database only (never a customer database)
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: fixture_password
+          PGDATABASE: od_staging
+        run: |
+          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql -f server/staged-ai-usage.sql -f server/staged-lifetime-grants.sql
+          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql -f server/staged-ai-usage.test.sql -f server/staged-lifetime-grants.test.sql

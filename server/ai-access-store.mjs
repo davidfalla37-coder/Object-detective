@@ -1,0 +1,19 @@
+// Restricted PostgreSQL client; no direct client access. No user photo/text or
+// raw purchase token is stored by this adapter.
+export function createAiAccessStore(db){
+ if(typeof db?.query!=="function")throw new Error("AI access store needs a database");
+ const account=id=>{if(typeof id!=="string"||! /^[a-f0-9]{64}$/.test(id))throw Error("Verified account required");return id};
+ return {
+  async hasLifetimeGrant(id){
+   const r=await db.query("select od_billing.has_lifetime_pro_grant($1) as granted",[account(id)]);
+   if(typeof r?.rows?.[0]?.granted!=="boolean")throw Error("Grant lookup unavailable");
+   return r.rows[0].granted;
+  },
+  async reserveAiUnit(id,pro){
+   if(typeof pro!=="boolean")throw Error("Verified entitlement required");
+   const r=await db.query("select allowed,used_units,limit_units,period_start::text from od_billing.reserve_ai_unit($1,$2)",[account(id),pro]);
+   if(r?.rows?.length!==1)throw Error("Quota reservation unavailable");
+   return r.rows[0];
+  }
+ };
+}
