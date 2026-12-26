@@ -86,8 +86,14 @@ jobs:
           PGPASSWORD: fixture_password
           PGDATABASE: od_staging
         run: |
-          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql -f server/staged-ai-usage.sql -f server/staged-lifetime-grants.sql
-          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql -f server/staged-ai-usage.test.sql -f server/staged-lifetime-grants.test.sql
+          set -o pipefail
+          for task in schema tests; do
+            if [ "$task" = schema ]; then
+              psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql -f server/staged-ai-usage.sql -f server/staged-lifetime-grants.sql 2>&1 | tee "$RUNNER_TEMP/od-sql.log" || { grep -E 'ERROR:|FATAL:|CONTEXT:' "$RUNNER_TEMP/od-sql.log" | while IFS= read -r line; do echo "::error title=SQL schema::$line"; done; exit 1; }
+            else
+              psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql -f server/staged-ai-usage.test.sql -f server/staged-lifetime-grants.test.sql 2>&1 | tee "$RUNNER_TEMP/od-sql.log" || { grep -E 'ERROR:|FATAL:|CONTEXT:' "$RUNNER_TEMP/od-sql.log" | while IFS= read -r line; do echo "::error title=SQL lifecycle::$line"; done; exit 1; }
+            fi
+          done
       - name: Concurrent mixed Free and Pro reservations across forty accounts
         env:
           PGHOST: 127.0.0.1

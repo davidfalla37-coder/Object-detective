@@ -47,7 +47,8 @@ begin
  if not od_billing.bind_purchase_with_linked(other_hash,'owner','pro',now()+interval '1 day',true,h) then raise exception 'Test replacement failed'; end if;
  if od_billing.has_bound_acknowledged_purchase(h,'owner','pro') then raise exception 'Retired purchase shown as Pro'; end if;
  if not od_billing.has_bound_acknowledged_purchase(other_hash,'owner','pro') then raise exception 'Replacement missing'; end if;
- if not od_billing.revoke_purchase(other_hash,'owner') or od_billing.has_bound_acknowledged_purchase(other_hash,'owner','pro') then raise exception 'Revoked purchase shown as Pro'; end if;
+ if not od_billing.revoke_purchase(other_hash,'owner') then raise exception 'Revocation call failed'; end if;
+ if od_billing.has_bound_acknowledged_purchase(other_hash,'owner','pro') then raise exception 'Revoked purchase shown as Pro'; end if;
 end;
 $$;
 rollback;
