@@ -1,0 +1,52 @@
+{
+  "meter-input": {
+    "filename": "Fluke_87_multimeter_front.jpg",
+    "sha1": "94fc7a6b73d7cd33d9df0f09db2f75736d7c7e37",
+    "author": "Alex P. Kok",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fluke_87_multimeter_front.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail_sha256": "6faf270611d3f05deb39db896b74cd78646a407359cacde4ab049aaaaf34ac14",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  },
+  "derailleur-input": {
+    "filename": "SHIMANO_RD-M310.jpg",
+    "sha1": "f0d1f9060b2bd10fa86642d8fe010c80d3bcf516",
+    "author": "shampoorobot",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:SHIMANO_RD-M310.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "thumbnail_sha256": "4913c898d36289b540088b02a233283981570a0a2d0e98bfc95b68e0a6af5e39",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  },
+  "sewing-input": {
+    "filename": "Singer222k.jpg",
+    "sha1": "92450ca5504af6103274bb2bcb2994e6e95017eb",
+    "author": "Panjigally",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Singer222k.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail_sha256": "990d4c9a0026e62ddea03de75c8fceb712bc6139e9604873994d973acd7c3b98",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  },
+  "meter": {
+    "filename": "Fluke_17B.jpg",
+    "sha1": "fc7c3b2d242c6b26787a24922fcbeb6cd0143e7b",
+    "author": "jonno85uk",
+    "license": "CC BY-SA 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fluke_17B.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "thumbnail_sha256": "d958643951f27aa085d212c5af7e3a9dcf876b97313a516e2d5d9740f64a895b",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  },
+  "derailleur": {
+    "filename": "Shimano_Deore_Rear_Derailleur.JPG",
+    "sha1": "85c8f289439c041900103d17d9c7b62ebf8c253e",
+    "author": "Armchair",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Shimano_Deore_Rear_Derailleur.JPG",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "thumbnail_sha256": "f00d862902ce30f4b0143e20ef435117012e918beab956739ec8da5a58c15abd",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  }
+}

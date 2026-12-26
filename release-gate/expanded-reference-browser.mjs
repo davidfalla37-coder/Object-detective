@@ -3,7 +3,16 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 const {chromium}=createRequire(import.meta.url)('playwright');
-const dir=process.env.OD_QA_ASSET_DIR||'.od-expanded-reference-cache';
+const thumbnails=process.env.OD_QA_THUMBNAILS==='1';
+const dir=thumbnails?new URL('./qa-thumbnails/',import.meta.url):process.env.OD_QA_ASSET_DIR||'.od-expanded-reference-cache';
+const manifest=thumbnails?JSON.parse(fs.readFileSync(new URL('manifest.json',dir),'utf8')):null;
+const readAsset=key=>fs.readFileSync(thumbnails?new URL(key+'.jpg',dir):dir+'/'+key+'.jpg');
+const checkAsset=(key,bytes,originalHash)=>{
+ if(thumbnails){
+  assert.equal(manifest[key].sha1,originalHash);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest[key].thumbnail_sha256);
+ }else assert.equal(sha(bytes),originalHash);
+};
 const sha=buf=>createHash('sha1').update(buf).digest('hex');
 const fresh=JSON.parse(fs.readFileSync(new URL('./fresh-real-20261226.json',import.meta.url),'utf8'));
 const data=key=>fresh.find(x=>x.key===key).data;
@@ -21,9 +30,9 @@ const profiles=[['Free','app/src/main/assets/index-2.html',5],['Pro','editions/p
 const browser=await chromium.launch({executablePath:process.env.OD_CHROMIUM||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 let passed=0,blockedPassed=0;
 try {
- for(const [edition,path,limit] of profiles)for(const f of fixtures){
-  const source=fs.readFileSync(path,'utf8'),original=f.blocked?null:fs.readFileSync(dir+'/'+f.key+'.jpg'),input=fs.readFileSync(dir+'/'+f.key+'-input.jpg');
-  assert.equal(sha(input),f.inputHash);if(!f.blocked){assert.equal(sha(original),f.hash);assert.notEqual(sha(input),sha(original),'Reference must not reuse input photograph');}
+ for(const [edition,path,limit] of profiles)for(const f of fixtures.filter(f=>!thumbnails||['meter','derailleur','sewing'].includes(f.key))){
+  const source=fs.readFileSync(path,'utf8'),original=f.blocked?null:readAsset(f.key),input=readAsset(f.key+'-input');
+  checkAsset(f.key+'-input',input,f.inputHash);if(!f.blocked){checkAsset(f.key,original,f.hash);assert.notEqual(sha(input),sha(original),'Reference must not reuse input photograph');}
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await ctx.addInitScript(()=>localStorage.setItem('object-detective-guide-complete-v1','yes'));
   const page=await ctx.newPage();let unexpectedPost=0,referenceNetworkRequests=0;
@@ -74,4 +83,4 @@ try {
   }finally{await ctx.close()}
  }
 }finally{await browser.close()}
-assert.equal(passed,18);assert.equal(blockedPassed,3);console.log('EXPANDED_REFERENCE_SUMMARY',passed+'/18 decoded independent reference and zoom checks; '+blockedPassed+'/3 disputed actual results correctly withheld; no live AI calls');
+const expected=thumbnails?6:18;assert.equal(passed,expected);assert.equal(blockedPassed,3);console.log('EXPANDED_REFERENCE_SUMMARY',passed+'/'+expected+' decoded independent '+(thumbnails?'licensed thumbnail':'original photo')+' reference and zoom checks; '+blockedPassed+'/3 disputed actual results correctly withheld; no live AI calls');

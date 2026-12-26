@@ -13,14 +13,14 @@ export function createAiAccessGate({
 }={}){
  if(enabled!==true||limitsApproved!==true)throw new Error("Paid AI gate disabled");
  if(typeof authenticate!=="function"||typeof getConfig!=="function"||typeof verify!=="function"||
-    typeof store?.hasLifetimeGrant!=="function"||typeof store?.reserveAiUnit!=="function")throw new Error("AI gate not configured");
+    typeof store?.hasLifetimeGrant!=="function"||typeof store?.reserveAiUnit!=="function"||typeof store?.reserveVerifiedPlayUnit!=="function")throw new Error("AI gate not configured");
  return async function authorize({authorization,purchaseToken,requiresPro=false}={}){
   if(typeof authorization!=="string"||authorization.length>8192||!/^Bearer [^\s]+$/i.test(authorization))return denied(401,"unauthorized");
   if(typeof requiresPro!=="boolean"||purchaseToken!==undefined&&(typeof purchaseToken!=="string"||!purchaseToken.trim()||purchaseToken.length>4096))return denied(400,"invalid_request");
   let user;try{user=await authenticate(authorization.slice(7));}catch{return denied(503,"authentication_unavailable");}
   if(typeof user?.id!=="string"||!user.id||user.id.length>256)return denied(401,"unauthorized");
   const accountId=playAccountId(user.id);
-  let tier="free";
+  let tier="free", paidUsage;
   try{
    const grant=await store.hasLifetimeGrant(accountId);
    if(typeof grant!=="boolean")return denied(503,"entitlement_unavailable");
@@ -34,13 +34,20 @@ export function createAiAccessGate({
     const result=await verify({packageName:config.packageName,productId:config.productId,accountId,purchaseToken,accessToken:config.accessToken,allowTest:config.allowTest===true,now:checkedAt});
     if(result?.eligible!==true)return denied(result?.reason==="verification_unavailable"?503:403,"purchase_not_verified");
     if(result.needsAcknowledgement!==false||!Number.isFinite(Date.parse(result.expiry))||Date.parse(result.expiry)<=now())return denied(403,"purchase_not_complete");
+    const linked=result.linkedPurchaseToken;
+    if(linked!==undefined&&(typeof linked!=="string"||!linked.trim()||linked.length>4096||linked===purchaseToken))return denied(403,"purchase_not_verified");
+    // Binding and quota reservation are one transaction. A fresh provider
+    // response cannot resurrect a locally revoked or differently-owned token.
+    paidUsage=await store.reserveVerifiedPlayUnit({accountId,purchaseToken,productId:config.productId,expiry:result.expiry,linkedPurchaseToken:linked});
+    if(paidUsage?.entitled===false)return denied(403,"purchase_not_bound");
+    if(paidUsage?.entitled!==true)return denied(503,"entitlement_unavailable");
     tier="pro";
    }
    if(requiresPro&&tier==="free")return denied(403,"pro_required");
    // Server sets the boolean; the database reserves one unit atomically to
    // protect against concurrent requests. The current 3/30 schedule is staged.
    const pro=tier!=="free";
-   const usage=await store.reserveAiUnit(accountId,pro);
+   const usage=tier==="pro"?paidUsage:await store.reserveAiUnit(accountId,pro);
    const limit=pro?30:3;
    if(typeof usage?.allowed!=="boolean"||!Number.isInteger(usage.used_units)||usage.used_units<1||usage.used_units>30||usage.limit_units!==limit||
       typeof usage.period_start!=="string"||!/^\d{4}-\d{2}-01$/.test(usage.period_start)||usage.allowed&&usage.used_units>limit)return denied(503,"usage_unavailable");

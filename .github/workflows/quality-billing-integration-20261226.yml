@@ -1,0 +1,73 @@
+name: Billing safeguards and offline real-image comparison (test only)
+on:
+  push:
+    branches: [quality/billing-integration-20261226]
+permissions:
+  contents: read
+jobs:
+  billing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture_password
+          POSTGRES_DB: od_staging
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Server subscription lifecycle and access gate
+        run: node --test server/*.test.mjs
+      - name: Isolated PostgreSQL lifecycle and quota
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: fixture_password
+          PGDATABASE: od_staging
+        run: |
+          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql -f server/staged-ai-usage.sql -f server/staged-lifetime-grants.sql
+          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql -f server/staged-ai-usage.test.sql -f server/staged-lifetime-grants.test.sql
+      - name: Concurrent reservations cannot exceed allowance
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: fixture_password
+          PGDATABASE: od_staging
+        run: |
+          set -euo pipefail
+          account=$(printf '%064d' 1)
+          token=$(printf '%064d' 2)
+          export account token
+          seq 1 45 | xargs -P 12 -I '{}' sh -c 'psql -XAt -v ON_ERROR_STOP=1 -c "select allowed from od_billing.reserve_verified_play_ai_unit('\''$token'\'','\''$account'\'','\''fixture-pro'\'',now()+interval '\''1 month'\'',null)"' > "$RUNNER_TEMP/quota-results"
+          test "$(grep -c '^t$' "$RUNNER_TEMP/quota-results")" = 30
+          test "$(grep -c '^f$' "$RUNNER_TEMP/quota-results")" = 15
+          echo "Concurrent 45 requests: exactly 30 reserved, 15 denied."
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install isolated test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Offline real-photo display and zoom, all three editions
+        env:
+          OD_QA_THUMBNAILS: '1'
+        run: node release-gate/expanded-reference-browser.mjs
