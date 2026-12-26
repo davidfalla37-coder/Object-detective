@@ -15,3 +15,6 @@ Previous original-photo download in CI was rate-limited. This branch uses five a
 
 ### Acceptance
 Local server suite: 66/66 passing. Isolated CI PostgreSQL lifecycle, 45 concurrent reservations, and offline browser cases are pending until CI reports. No new build.
+
+### Android monetisation release gate
+Agreed price plan: £7.99/month, £69.99/year. Google Play merchant/payment-profile prerequisites and product/base-plan setup are not verified complete. Configure an inactive product and sandbox/license testers first. Validate real checkout + cancellation and access through paid expiry; test renewal, restoration after reinstall on the same authenticated account, refund/revocation, pending and failed payment, lost network, account mismatch and concurrent usage. Ensure the Free app retains its working scan/identification paths and upgrade affordance; ensure paying Pro entitlement follows its account, not only a local preference. Activate only after tests on an official signed Play test release, operational limits, privacy/terms and production readiness. iPhone browser checks do not prove native StoreKit checkout. Do not create a new unrelated paid listing.
