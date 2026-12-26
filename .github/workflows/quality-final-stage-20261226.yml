@@ -17,6 +17,7 @@ jobs:
       - name: Shared service, model and platform parity
         run: |
           bash scripts/verify-exact-model-accuracy.sh
+          node release-gate/production-hotfix-comparison.mjs
           node --test scripts/reference-model-conflict.test.mjs release-gate/expanded-reference.test.cjs
           node --test server/*.test.mjs
           python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/app/src/main/assets/index-2.html
@@ -53,7 +54,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
           "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
-      - name: Display 25 original comparison photographs, zoom and workflow checks
+      - name: Display 25 packaged and 18 independent comparison photographs, disputed results, zoom and workflows
         run: |
           node release-gate/reference-browser.mjs
           python release-gate/prepare-expanded-assets.py

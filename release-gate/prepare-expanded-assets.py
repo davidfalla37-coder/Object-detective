@@ -14,7 +14,12 @@ FILES={
  'dock-input':('Top_view_of_a_Dell_D-Dock_PD01X_with_docking_controls.jpg','0c8ef39ea9ae24e73603e19d25cb40ff70c8ebae',2788934),
  'ups-input':('Apc_backup-ups_xs_1000_observe.jpg','c311089243032ea84196eff3d611540c1d692d7a',1726259),
  'phone-input':('Nokia_3310_mobile_phone.jpg','7a6b43af942a0f8f435b6f6c61546d852ca1e1b3',7671578),
- 'harmonica-input':('Marine_Band_harmonica_in_box.jpg','d40ab161d25f154faf27c64fcaaa92635dc9e402',716552)
+ 'harmonica-input':('Marine_Band_harmonica_in_box.jpg','d40ab161d25f154faf27c64fcaaa92635dc9e402',716552),
+ 'meter-input':('Fluke_87_multimeter_front.jpg','94fc7a6b73d7cd33d9df0f09db2f75736d7c7e37',1141325),
+ 'meter':('Fluke_17B.jpg','fc7c3b2d242c6b26787a24922fcbeb6cd0143e7b',1317983),
+ 'derailleur-input':('SHIMANO_RD-M310.jpg','f0d1f9060b2bd10fa86642d8fe010c80d3bcf516',989138),
+ 'derailleur':('Shimano_Deore_Rear_Derailleur.JPG','85c8f289439c041900103d17d9c7b62ebf8c253e',317437),
+ 'sewing-input':('Singer222k.jpg','92450ca5504af6103274bb2bcb2994e6e95017eb',433253)
 }
 for key,(name,expected,size) in FILES.items():
  path=assets/(key+'.jpg')

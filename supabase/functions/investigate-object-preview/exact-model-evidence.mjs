@@ -53,6 +53,10 @@ function broadTitle(original){
   title=title.replace(new RegExp("(^|[^a-z0-9])"+escaped(term)+"(?=$|[^a-z0-9])","gi"),"$1");
   if(codeLike(term)){const chunks=plain(term).match(/[a-z0-9]+/gi)||[];title=title.replace(new RegExp("(^|[^a-z0-9])"+chunks.map(escaped).join("[ ._/-]*")+"(?=$|[^a-z0-9])","gi"),"$1");}
  }
+ // Model-generated titles can retain a tentative identifier that was omitted
+ // from every structured field (e.g. "(likely 222K)"). On a disputed model
+ // never leave that code in the headline as an apparent identification.
+ title=title.replace(/\(\s*(?:likely|probably|possibly|possible|probable|candidate|tentative)\s+(?:model\s+)?(?=[a-z0-9._/-]{3,39}\s*\))(?=[a-z0-9._/-]*\d)(?=[a-z0-9._/-]*[a-z])[a-z0-9][a-z0-9._/-]{2,38}\s*\)/gi,"");
  title=title.replace(/\(\s*(?:likely|possible|probable)\s*\)/gi,"").replace(/\b(?:likely|probably|possibly)\s*$/i,"").replace(/\s+/g," ").replace(/^[\s,;:/-]+|[\s,;:/-]+$/g,"").trim();
  return title&&title!==original.brand?title:known(original.category)?original.category:"Unidentified object";
 }

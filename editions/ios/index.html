@@ -1480,6 +1480,8 @@ function refCategoryExamples(data){
   const type=refTypeExampleSpec(data)?.query;
   if(type==='laptop docking station')return [{imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Dell_E-Port_II_PR03X-2200.jpg/330px-Dell_E-Port_II_PR03X-2200.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/a/a0/Dell_E-Port_II_PR03X-2200.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Dell_E-Port_II_PR03X-2200.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Dell E-Port II PR03X laptop docking station — not a match to the identified model',credit:'© Raimond Spekking / CC BY-SA 4.0 (via Wikimedia Commons)',score:-30,categoryOnly:true}];
   if(type==='uninterruptible power supply')return [{imageUrl:'https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:APC_BR700G-TW_20140114.jpg',licenseUrl:'https://creativecommons.org/licenses/by/2.0/',title:'APC Back-UPS Pro 700 BR700G-TW — same type only, model and rating not verified',credit:'MiNe (sfmine79) — CC BY 2.0 · Wikimedia Commons',score:-30,categoryOnly:true}];
+  if(type==='digital multimeter')return [{imageUrl:'https://upload.wikimedia.org/wikipedia/commons/b/b4/Fluke_17B.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/b/b4/Fluke_17B.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Fluke_17B.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/2.0/',title:'Fluke 17B digital multimeter — different model and electrical specifications',credit:'jonno85uk — CC BY-SA 2.0 · Wikimedia Commons',score:-30,categoryOnly:true}];
+  if(type==='bicycle rear derailleur')return [{imageUrl:'https://upload.wikimedia.org/wikipedia/commons/9/99/Shimano_Deore_Rear_Derailleur.JPG',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/9/99/Shimano_Deore_Rear_Derailleur.JPG',sourceUrl:'https://commons.wikimedia.org/wiki/File:Shimano_Deore_Rear_Derailleur.JPG',licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/',title:'Shimano Deore bicycle rear derailleur — different model, no drivetrain fitment verified',credit:'Armchair — CC BY-SA 3.0 · Wikimedia Commons',score:-30,categoryOnly:true}];
   // A reviewed, commercially reusable example of this object TYPE only.
   // It must never be treated as an Omron BF212 photograph or model proof.
   if(refTypeExampleSpec(data)?.query==='body composition scale'){
@@ -1589,6 +1591,7 @@ function refTypeExampleSpec(data){
   if(dieCastCar.test(primary)&&!/\b(?:replacement|accessor(?:y|ies)|spare|parts?|cover|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))
     return {query:'die-cast model car',pattern:dieCastCar,toy:true};
   if(/\b(?:toy|replica|miniature|scale model|replacement|accessor(?:y|ies)|spare|parts?|charger|charging|strap|cover|case|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))return null;
+  if(/\brear derailleur\b/i.test(primary)&&/\b(?:hanger|jockey wheel|pulley|shifter|chainring|cassette|cage|mounting bracket)\b/i.test(primary))return null;
   const types=[
     ['cordless drill',/\bcordless\s+(?:hammer\s+)?drill\b/i],
     ['digital camera',/\b(?:digital camera|digital single[- ]lens reflex camera|dslr camera)\b/i],
@@ -1602,6 +1605,7 @@ function refTypeExampleSpec(data){
     ['wristwatch',/\b(?:wristwatch|wrist watch)\b/i],
     ['adjustable wrench',/\b(?:adjustable wrench|adjustable spanner)\b/i],
     ['electric toothbrush',/\b(?:electric|powered|rechargeable) toothbrush\b/i],
+    ['bicycle rear derailleur',/\b(?:bicycle\s+|bike\s+)?rear derailleur\b/i],
     ['mountain bike',/\bmountain (?:bike|bicycle)\b/i],
     ['toaster',/\b(?:bread )?toaster\b/i],
     ['body composition scale',/\b(?:body[- ]composition (?:bathroom |digital )?(?:scale|monitor)|body[- ]fat (?:bathroom |digital )?scale)\b/i],
@@ -1640,6 +1644,7 @@ function refTypeExampleCandidate(data,page){
   // Avoid showing an adjacent device, i.e. a laptop on a dock hidden by the laptop,
   // for a particular docking-station investigation. The title must name a dock.
   if(spec.query==='laptop docking station'&&/\b(?:with|installed|connected|mounted|phone|smartphone|tablet|console|controller|boat|ship|marine)\b/i.test(title))return null;
+  if(spec.query==='bicycle rear derailleur'&&/\b(?:front derailleur|hanger|jockey wheel|pulley|shifter|chainring|cassette|cage|mounting bracket)\b/i.test(title))return null;
   if(spec.query==='uninterruptible power supply'&&/\b(?:delivery|parcel|courier|truck|van|aircraft|uniform|driver)\b/i.test(title))return null;
   const licence=refClean(info?.extmetadata?.LicenseShortName?.value),artist=refClean(info?.extmetadata?.Artist?.value).slice(0,200);
   if(!info||!/^image\/(?:jpeg|png|webp)$/.test(info.mime||'')||!artist||refClean(info.extmetadata?.Restrictions?.value)||!(/^(CC BY(?:-SA)? [1-4]\.0(?: [A-Z]{2})?|CC0(?: 1\.0)?|Public domain)$/i.test(licence)))return null;

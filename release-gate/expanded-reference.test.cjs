@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const fresh=require('./fresh-real-20261226.json');
 const paths=['app/src/main/assets/index-2.html','editions/pro/app/src/main/assets/index-2.html','editions/ios/index.html'];
 const page=(title,desc='',license='CC BY-SA 4.0')=>({title:'File:'+title+'.jpg',imageinfo:[{url:'https://upload.wikimedia.org/reference.jpg',mime:'image/jpeg',extmetadata:{Artist:{value:'Fixture photographer'},ImageDescription:{value:desc},LicenseShortName:{value:license}}}]});
 const realDell={object:'Dell D/Dock PD01X laptop docking and expansion station',brand:'Dell',model:'D/Dock',model_number:'PD01X',confidence:.99,exact_match_status:'likely'};
@@ -54,6 +55,22 @@ for(const file of paths){
   const d={object:'Renault Mégane III R.S.',brand:'Renault',model:'RS265',confidence:.98};
   const r=api.refCandidate(d,page('Renault Megane III RS 250'));assert.ok(r?.familyOnly);assert.match(r.title,/trim not verified/i);
   for(const title of ['Renault Megane II RS 225','Renault Megane IV RS 280','Renault Megane III RS 250 dashboard','Renault Megane III RS 250 toy'])assert.equal(api.refCandidate(d,page(title)),null,title);
+ });
+ test(file+' — fresh real meter and bicycle component get separate reviewed type-only photos, not fitment proof',()=>{
+  for(const [key,type,pattern] of [['meter','digital multimeter',/Fluke_17B/],['derailleur','bicycle rear derailleur',/Shimano_Deore_Rear_Derailleur/]]){
+   const data=fresh.find(x=>x.key===key).data;assert.equal(api.refTypeExampleSpec(data)?.query,type);
+   const [hit]=api.refCategoryExamples(data);assert.ok(hit?.categoryOnly);assert.ok(hit.score<0);assert.match(hit.sourceUrl,pattern);assert.ok(hit.licenseUrl);
+  }
+  const d=fresh.find(x=>x.key==='derailleur').data;
+  for(const title of ['Bicycle front derailleur','Rear derailleur hanger','Rear derailleur pulley','Rear derailleur mounting bracket','Rear derailleur cage','Rear derailleur diagram','Rear derailleur replacement part'])assert.equal(api.refTypeExampleCandidate(d,page(title)),null,title);
+  assert.equal(api.refTypeExampleSpec({...d,object:'Bicycle rear derailleur hanger'}),null);
+ });
+ test(file+' — actual disputed Singer result neither fetches nor displays any reference',async()=>{
+  const d=fresh.find(x=>x.key==='sewing').data;
+  assert.equal(d.identity_model_disputed,true);const before=requests;
+  assert.equal(api.refTypeExampleSpec(d),null);assert.equal(api.refCategoryExamples(d).length,0);
+  assert.equal(api.refKnownCatalogue(d),null);
+  assert.equal((await api.searchReferenceCatalogue(d,'Singer Featherweight',true)).incomplete,false);assert.equal(requests,before);
  });
  test(file+' — licence links derive from permitted licence, not arbitrary page URL',()=>{
   assert.equal(api.refCommercialLicenceURL('CC BY-SA 4.0'),'https://creativecommons.org/licenses/by-sa/4.0/');

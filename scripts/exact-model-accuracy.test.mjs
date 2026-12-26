@@ -70,6 +70,10 @@ try{
    const noOrigin=await run({...samsung,model_identifier_source:'unknown'},ocr('Samsung\nModel: SM-R630'));withheld(noOrigin);
    const incomplete=await run({...samsung,model_identifier_text:'SM-R63'},ocr('Samsung\nModel: SM-R630'));withheld(incomplete);
   });
+  await test(slug+' — real disputed sewing machine result cannot retain a tentative unique code only in the headline',async()=>{
+   const r=await run({...base,object:'Singer Featherweight portable electric straight-stitch sewing machine with carrying case (likely 222K)',category:'Vintage domestic sewing machine',brand:'Singer',manufacturer:'Singer',model:'Featherweight',model_number:'Unknown',part_number:'Unknown',model_identifier_source:'main_item_label',model_identifier_text:'Unknown',model_identifier_uncertain:true,confidence:.99});
+   withheld(r);assert.match(r.object,/sewing machine/);assert.doesNotMatch(r.object,/222K/i);assert.equal(r.identity_model_disputed,true);
+  });
   await test(slug+' — existing verified Samsung model, separate accessory and service part markers remain correct',async()=>{
    const r=await run(samsung,ocr('Samsung\nModel: SM-R630\nPart number: 123456','Samsung\nCharging case\nModel: EP-OR630'));
    assert.equal(r.model_number,'SM-R630');assert.equal(r.exact_match_status,'exact');assert.equal(r.catalogue_match?.modelVerification?.code,'SM-R630');

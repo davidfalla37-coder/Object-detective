@@ -1,0 +1,106 @@
+[
+  {
+    "case": "free-meter",
+    "key": "meter",
+    "edition": "free",
+    "groundTruth": "Fluke 87 digital multimeter",
+    "input": {
+      "filename": "Fluke_87_multimeter_front.jpg",
+      "sha1": "94fc7a6b73d7cd33d9df0f09db2f75736d7c7e37",
+      "author": "Alex P. Kok",
+      "license": "CC BY-SA 4.0"
+    },
+    "ms": 13317,
+    "status": 200,
+    "verdict": "correct model candidate; label verification not independently completed",
+    "data": {
+      "object": "Fluke 87 True RMS handheld digital multimeter with yellow protective holster",
+      "category": "Electrical test and measurement equipment",
+      "brand": "Fluke",
+      "model": "87 True RMS Multimeter",
+      "model_number": "87",
+      "part_number": "",
+      "exact_match_status": "likely",
+      "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+      "confidence": 0.99,
+      "next_photo": "Photograph the main item's maker and model label, if available.",
+      "catalogue_match": null,
+      "value_estimate": "£60–£95",
+      "manufacturer": "",
+      "is_vehicle_part": false,
+      "vehicle_type": "",
+      "engine_revision": "identity-v3",
+      "identifying_clues": "Fluke 87 faceplate, LCD with bar graph, rotary selector and sockets marked A, mA µA, COM and V Ω."
+    }
+  },
+  {
+    "case": "pro-derailleur",
+    "key": "derailleur",
+    "edition": "pro",
+    "groundTruth": "Shimano Altus RD-M310 bicycle rear derailleur",
+    "input": {
+      "filename": "SHIMANO_RD-M310.jpg",
+      "sha1": "f0d1f9060b2bd10fa86642d8fe010c80d3bcf516",
+      "author": "shampoorobot",
+      "license": "CC BY-SA 3.0"
+    },
+    "ms": 13165,
+    "status": 200,
+    "verdict": "correct model candidate; printed RD code not visible",
+    "data": {
+      "object": "Shimano Altus cable-operated bicycle rear derailleur assembly",
+      "category": "Bicycle drivetrain component",
+      "brand": "Shimano",
+      "model": "Likely Altus RD-M310",
+      "model_number": "Unknown",
+      "part_number": "",
+      "exact_match_status": "likely",
+      "exact_match_evidence": "The silver face badge, linkage shape and oversized lower pulley are consistent with the RD-M310, but no model code is visible.",
+      "confidence": 0.99,
+      "next_photo": "Photograph the inboard face of the derailleur body so the stamped RD model code is readable.",
+      "catalogue_match": null,
+      "value_estimate": "£5–£12",
+      "manufacturer": "",
+      "is_vehicle_part": false,
+      "vehicle_type": "",
+      "engine_revision": "identity-v3",
+      "identifying_clues": "Readable SHIMANO ALTUS badge, cable barrel adjuster and clamp, pivoting linkage, and two-pulley cage with an oversized lower pulley."
+    }
+  },
+  {
+    "case": "ios-sewing",
+    "key": "sewing",
+    "edition": "ios",
+    "groundTruth": "Singer Featherweight 222K sewing machine",
+    "input": {
+      "filename": "Singer222k.jpg",
+      "sha1": "92450ca5504af6103274bb2bcb2994e6e95017eb",
+      "author": "Panjigally",
+      "license": "CC BY-SA 4.0"
+    },
+    "ms": 12156,
+    "status": 200,
+    "verdict": "correct product family; disputed exact model, no reference to avoid false confirmation",
+    "data": {
+      "object": "Singer Featherweight portable electric straight-stitch sewing machine with carrying case (likely 222K)",
+      "category": "Vintage domestic sewing machine",
+      "brand": "Singer",
+      "model": "Unknown",
+      "model_number": "Unknown",
+      "reported_model_code": "",
+      "part_number": "Unknown",
+      "exact_match_status": "not_confirmed",
+      "exact_match_evidence": "One or more characters in the model identifier are ambiguous. No exact model is confirmed.",
+      "confidence": 0.99,
+      "identity_model_disputed": true,
+      "next_photo": "Photograph the main item's manufacturer and model label straight on, with every character sharp.",
+      "catalogue_match": null,
+      "value_estimate": "Unknown (GBP)",
+      "manufacturer": "",
+      "is_vehicle_part": false,
+      "vehicle_type": "",
+      "engine_revision": "identity-v3",
+      "identifying_clues": "One or more characters in the model identifier are ambiguous. No exact model is confirmed."
+    }
+  }
+]
