@@ -68,3 +68,15 @@ $$;
 revoke all on all functions in schema od_billing from public;
 -- No grants are made here. A restricted backend role must be configured at deployment.
 -- Never use these rows alone as proof of current access: revalidate with Google.
+
+-- STAGING ONLY: a UI status probe verifies provider eligibility/expiry first.
+-- This local read checks that restoration has already bound/acknowledged the
+-- current token and it has not been revoked. Local expires_at may predate a
+-- verified renewal; this function alone is NEVER proof of paid access.
+create or replace function od_billing.has_bound_acknowledged_purchase(p_hash text,p_account text,p_product text)
+returns boolean language sql stable security invoker set search_path = '' as $$
+ select exists(select 1 from od_billing.purchases
+ where token_hash=p_hash and account_id=p_account and product_id=p_product
+   and acknowledged and not revoked)
+$$;
+revoke all on function od_billing.has_bound_acknowledged_purchase(text,text,text) from public;

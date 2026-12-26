@@ -35,4 +35,19 @@ begin
   if od_billing.bind_purchase_with_linked(newest_hash,'new-owner','pro',now()+interval '30 days',true,newest_hash) then raise exception 'Self-link accepted'; end if;
 end;
 $$;
+do $$
+declare h text:=repeat('1',64); other_hash text:=repeat('2',64);
+begin
+ if od_billing.has_bound_acknowledged_purchase(h,'owner','pro') then raise exception 'Unknown token shown as Pro'; end if;
+ if not od_billing.bind_purchase(h,'owner','pro',now()+interval '1 day',false) then raise exception 'Test bind failed'; end if;
+ if od_billing.has_bound_acknowledged_purchase(h,'owner','pro') then raise exception 'Pending acknowledgement shown as Pro'; end if;
+ if not od_billing.mark_acknowledged(h,'owner') then raise exception 'Test acknowledge failed'; end if;
+ if not od_billing.has_bound_acknowledged_purchase(h,'owner','pro') then raise exception 'Bound acknowledged token missing'; end if;
+ if od_billing.has_bound_acknowledged_purchase(h,'other','pro') or od_billing.has_bound_acknowledged_purchase(h,'owner','other') then raise exception 'Wrong account/product shown as Pro'; end if;
+ if not od_billing.bind_purchase_with_linked(other_hash,'owner','pro',now()+interval '1 day',true,h) then raise exception 'Test replacement failed'; end if;
+ if od_billing.has_bound_acknowledged_purchase(h,'owner','pro') then raise exception 'Retired purchase shown as Pro'; end if;
+ if not od_billing.has_bound_acknowledged_purchase(other_hash,'owner','pro') then raise exception 'Replacement missing'; end if;
+ if not od_billing.revoke_purchase(other_hash,'owner') or od_billing.has_bound_acknowledged_purchase(other_hash,'owner','pro') then raise exception 'Revoked purchase shown as Pro'; end if;
+end;
+$$;
 rollback;

@@ -15,6 +15,12 @@ export function createAiAccessStore(db){
    if(typeof r?.rows?.[0]?.granted!=="boolean")throw Error("Grant lookup unavailable");
    return r.rows[0].granted;
   },
+  async hasBoundAcknowledgedPurchase({accountId,purchaseToken,productId}={}){
+   if(typeof productId!=="string"||!productId.trim()||productId.length>256)throw Error("Product required");
+   const r=await db.query("select od_billing.has_bound_acknowledged_purchase($1,$2,$3) as bound",[tokenHash(purchaseToken),account(accountId),productId]);
+   if(typeof r?.rows?.[0]?.bound!=="boolean")throw Error("Binding lookup unavailable");
+   return r.rows[0].bound;
+  },
   async reserveVerifiedPlayUnit({accountId,purchaseToken,productId,expiry,linkedPurchaseToken,globalDailyLimit}={}){
    if(!validGlobalDailyLimit(globalDailyLimit)||typeof productId!=="string"||!productId.trim()||productId.length>256||
       typeof expiry!=="string"||!Number.isFinite(Date.parse(expiry))||linkedPurchaseToken===purchaseToken)throw Error("Verified entitlement required");

@@ -87,7 +87,7 @@ test("restricted SQL adapter parameterizes queries, validates identity and expos
  assert.equal((await store.reserveAiUnit(accountId,false,50)).allowed,true);
  assert.deepEqual(calls.map(x=>x.params),[[accountId],[accountId,false,50]]);
  await assert.rejects(store.hasLifetimeGrant("forged"));await assert.rejects(store.reserveAiUnit(accountId,"true",50));
- assert.deepEqual(Object.keys(store).sort(),["hasLifetimeGrant","reserveAiUnit","reserveVerifiedPlayUnit"]);
+ assert.deepEqual(Object.keys(store).sort(),["hasBoundAcknowledgedPurchase","hasLifetimeGrant","reserveAiUnit","reserveVerifiedPlayUnit"]);
 });
 
 test("paid binding conflict, revoked token, database outage and malformed reservation fail closed",async()=>{
