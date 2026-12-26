@@ -1,0 +1,26 @@
+name: Compact marketing site acceptance (no publishing)
+on:
+  push:
+    branches: [marketing/compact-20261226]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Static marketing checks
+        run: |
+          python marketing/tests/validate.py
+          node --check marketing/site.js
+      - name: Install isolated test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Mobile and desktop challenge acceptance
+        run: node marketing/tests/browser.mjs
