@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
     implementation 'com.google.android.play:app-update:2.1.0'
     implementation 'com.android.billingclient:billing:8.2.1'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
@@ -22,6 +23,11 @@ android {
     compileSdk 36
 
     defaultConfig {
+        // Staging only: no live authentication or paid checkout can be invoked.
+        buildConfigField 'boolean', 'OD_NATIVE_CHECKOUT_ENABLED', 'false'
+        buildConfigField 'String', 'OD_AUTH_ORIGIN', '""'
+        buildConfigField 'String', 'OD_AUTH_PUBLISHABLE_KEY', '""'
+        buildConfigField 'String', 'OD_BILLING_ENDPOINT', '""'
         buildConfigField 'String', 'PLAY_PRO_PRODUCT_ID', '"' + playProProductId + '"'
         applicationId "com.objectdetective.app"
         minSdk 26

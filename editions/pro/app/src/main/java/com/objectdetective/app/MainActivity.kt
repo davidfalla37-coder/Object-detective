@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var textRecognitionBridge: TextRecognitionBridge? = null
     private val playCatalogue by lazy { PlayCatalogue(this) }
+    private var accountCheckout: NativeAccountCheckout? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
     private lateinit var appUpdateManager: AppUpdateManager
@@ -55,6 +56,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        accountCheckout = NativeAccountCheckout.create(this, BuildConfig.OD_NATIVE_CHECKOUT_ENABLED,
+            BuildConfig.OD_AUTH_ORIGIN, BuildConfig.OD_AUTH_PUBLISHABLE_KEY,
+            BuildConfig.OD_BILLING_ENDPOINT, BuildConfig.PLAY_PRO_PRODUCT_ID)
 
         appUpdateManager = AppUpdateManagerFactory.create(this)
         appUpdateManager.registerListener(updateListener)
@@ -70,7 +74,7 @@ class MainActivity : Activity() {
             fun showPlans() {
                 runOnUiThread {
                     if (webView.url == "file:///android_asset/index-2.html" && !isFinishing && !isDestroyed)
-                        playCatalogue.showPlans()
+                        if (accountCheckout?.show() != true) playCatalogue.showPlans()
                 }
             }
         }, "AndroidPlayCatalogue")
@@ -316,6 +320,8 @@ class MainActivity : Activity() {
         if (::webView.isInitialized) webView.removeJavascriptInterface("AndroidOcr")
         textRecognitionBridge?.close()
         textRecognitionBridge = null
+        accountCheckout?.close()
+        accountCheckout = null
         playCatalogue.close()
         reportWebView?.destroy()
         reportWebView = null
@@ -462,3 +468,4 @@ class MainActivity : Activity() {
         }
     }
 }
+
