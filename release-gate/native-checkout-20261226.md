@@ -11,3 +11,6 @@ Continuation of quality/billing-integration-20261226 (2fbb376ad6820138c425353d87
 
 ## Gate
 Local server suite passed 67/67, including checkout readiness and paused checkout restore. The isolated Android compilation and 10 session tests per Free and Pro edition are pending until CI actually reports. Unit tests are not an APK/AAB, an Android device test or real payment.
+
+## Verified native checkout results
+GitHub Actions run https://github.com/davidfalla37-coder/Object-detective/actions/runs/52000544048 at exact commit f6b633d024db29ba0b7c42046794d6855fa1b777 succeeded: 67/67 server tests; Kotlin compilation and ten native session tests passed for Free and ten for Pro, zero failures. No APK/AAB or purchase produced. No native device or payment flow tested.

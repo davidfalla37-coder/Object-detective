@@ -1,0 +1,63 @@
+name: Service-wide AI capacity safety (no live services)
+on:
+  push:
+    branches: [quality/global-capacity-20261226]
+permissions:
+  contents: read
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture_password
+          POSTGRES_DB: od_staging
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Server cap and lifecycle tests
+        run: node --test server/*.test.mjs
+      - name: Isolated purchase, usage, lifetime and global capacity SQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: fixture_password
+          PGDATABASE: od_staging
+        run: |
+          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.sql -f server/staged-ai-usage.sql -f server/staged-lifetime-grants.sql
+          psql -v ON_ERROR_STOP=1 -f server/staged-purchase-schema.test.sql -f server/staged-ai-usage.test.sql -f server/staged-lifetime-grants.test.sql
+      - name: Concurrent mixed Free and Pro reservations across forty accounts
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: fixture_password
+          PGDATABASE: od_staging
+        run: |
+          set -euo pipefail
+          seq 1 40 | xargs -P 12 -I '{}' sh -c '
+            account=$(printf "%064d" "$1")
+            if [ $(($1 % 2)) = 0 ]; then
+              token=$(printf "%064d" $((100+$1)))
+              psql -XAt -v ON_ERROR_STOP=1 -c "select allowed from od_billing.reserve_verified_play_ai_unit_capped('\''$token'\'','\''$account'\'','\''fixture-pro'\'',now()+interval '\''1 month'\'',null,12)"
+            else
+              psql -XAt -v ON_ERROR_STOP=1 -c "select allowed from od_billing.reserve_ai_unit_capped('\''$account'\'',false,12)"
+            fi
+          ' _ '{}' > "$RUNNER_TEMP/global-results"
+          test "$(grep -c '^t$' "$RUNNER_TEMP/global-results")" = 12
+          test "$(grep -c '^f$' "$RUNNER_TEMP/global-results")" = 28
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c 'select sum(used) from od_billing.monthly_ai_usage')" = 12
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c 'select sum(used) from od_billing.daily_global_ai_usage')" = 12
+          echo "GLOBAL_CAPACITY_PASS: 40 concurrent mixed requests, 12 reserved, 28 denied; monthly/global totals agree."

@@ -1,5 +1,6 @@
 import {playAccountId} from "./billing-handler.mjs";
 import {verifyPlaySubscription} from "./play-subscription-verification.mjs";
+import {validGlobalDailyLimit} from "./global-ai-budget.mjs";
 
 // STAGING ONLY. This gate must wrap every AI handler before any model invocation.
 // Request-provided tier, account ID and quota are never trusted. The native
@@ -8,10 +9,10 @@ import {verifyPlaySubscription} from "./play-subscription-verification.mjs";
 // are approved, the database is migrated and actual platform checkout is tested.
 const denied=(status,reason)=>({allowed:false,status,reason});
 export function createAiAccessGate({
- enabled=false, limitsApproved=false, authenticate, getConfig, store,
+ enabled=false, limitsApproved=false, globalDailyLimit, authenticate, getConfig, store,
  verify=verifyPlaySubscription, now=Date.now
 }={}){
- if(enabled!==true||limitsApproved!==true)throw new Error("Paid AI gate disabled");
+ if(enabled!==true||limitsApproved!==true||!validGlobalDailyLimit(globalDailyLimit))throw new Error("Paid AI gate disabled or daily capacity not configured");
  if(typeof authenticate!=="function"||typeof getConfig!=="function"||typeof verify!=="function"||
     typeof store?.hasLifetimeGrant!=="function"||typeof store?.reserveAiUnit!=="function"||typeof store?.reserveVerifiedPlayUnit!=="function")throw new Error("AI gate not configured");
  return async function authorize({authorization,purchaseToken,requiresPro=false}={}){
@@ -38,7 +39,7 @@ export function createAiAccessGate({
     if(linked!==undefined&&(typeof linked!=="string"||!linked.trim()||linked.length>4096||linked===purchaseToken))return denied(403,"purchase_not_verified");
     // Binding and quota reservation are one transaction. A fresh provider
     // response cannot resurrect a locally revoked or differently-owned token.
-    paidUsage=await store.reserveVerifiedPlayUnit({accountId,purchaseToken,productId:config.productId,expiry:result.expiry,linkedPurchaseToken:linked});
+    paidUsage=await store.reserveVerifiedPlayUnit({accountId,purchaseToken,productId:config.productId,expiry:result.expiry,linkedPurchaseToken:linked,globalDailyLimit});
     if(paidUsage?.entitled===false)return denied(403,"purchase_not_bound");
     if(paidUsage?.entitled!==true)return denied(503,"entitlement_unavailable");
     tier="pro";
@@ -47,7 +48,9 @@ export function createAiAccessGate({
    // Server sets the boolean; the database reserves one unit atomically to
    // protect against concurrent requests. The current 3/30 schedule is staged.
    const pro=tier!=="free";
-   const usage=tier==="pro"?paidUsage:await store.reserveAiUnit(accountId,pro);
+   const usage=tier==="pro"?paidUsage:await store.reserveAiUnit(accountId,pro,globalDailyLimit);
+   if(usage?.global_exhausted===true)return usage.allowed===false?denied(429,"daily_service_capacity_reached"):denied(503,"usage_unavailable");
+   if(usage?.global_exhausted!==false)return denied(503,"usage_unavailable");
    const limit=pro?30:3;
    if(typeof usage?.allowed!=="boolean"||!Number.isInteger(usage.used_units)||usage.used_units<1||usage.used_units>30||usage.limit_units!==limit||
       typeof usage.period_start!=="string"||!/^\d{4}-\d{2}-01$/.test(usage.period_start)||usage.allowed&&usage.used_units>limit)return denied(503,"usage_unavailable");

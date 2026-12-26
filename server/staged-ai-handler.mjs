@@ -1,4 +1,5 @@
 import {createAiAccessGate} from "./ai-access-gate.mjs";
+import {readGlobalDailyLimit} from "./global-ai-budget.mjs";
 import {createAiAccessStore} from "./ai-access-store.mjs";
 import {createGooglePlayConfigProvider} from "./google-play-config.mjs";
 import {createSupabaseAuthenticator} from "./supabase-authenticator.mjs";
@@ -74,7 +75,9 @@ export function createStagedAiHandler({route,authorize,invoke,maxBytes=maxBody}=
 // All three independent feature flags must be approved and set server-side.
 export function configureStagedAiHandler({env,db,route,invoke,fetchImpl=fetch}={}){
  if(!env||env.OD_BILLING_ENABLED!=="true"||env.OD_AI_LIMITS_APPROVED!=="true"||env.OD_AI_GATE_ENABLED!=="true")throw Error("AI gate disabled");
- const authorize=createAiAccessGate({enabled:true,limitsApproved:true,
+ const globalDailyLimit=readGlobalDailyLimit(env);
+ if(globalDailyLimit===null)throw Error("Daily AI capacity not configured");
+ const authorize=createAiAccessGate({enabled:true,limitsApproved:true,globalDailyLimit,
   authenticate:createSupabaseAuthenticator({projectUrl:env.OD_AUTH_URL,publishableKey:env.OD_AUTH_PUBLISHABLE_KEY,fetchImpl}),
   getConfig:createGooglePlayConfigProvider({serviceAccount:JSON.parse(env.OD_PLAY_SERVICE_ACCOUNT_JSON||"{}"),productId:env.OD_PLAY_PRODUCT_ID,fetchImpl}),
   store:createAiAccessStore(db),verify:args=>verifyPlaySubscription({...args,fetchImpl})

@@ -1,4 +1,5 @@
 import {createBillingHandler} from "./billing-handler.mjs";
+import {readGlobalDailyLimit} from "./global-ai-budget.mjs";
 import {createGooglePlayConfigProvider} from "./google-play-config.mjs";
 import {createSupabaseAuthenticator} from "./supabase-authenticator.mjs";
 import {createPurchaseStore} from "./purchase-store.mjs";
@@ -11,6 +12,6 @@ export function configureBilling({env,db,fetchImpl=fetch}={}){
   authenticate:createSupabaseAuthenticator({projectUrl:env.OD_AUTH_URL,publishableKey:env.OD_AUTH_PUBLISHABLE_KEY,fetchImpl}),
   getConfig:createGooglePlayConfigProvider({serviceAccount:account,productId:env.OD_PLAY_PRODUCT_ID,fetchImpl}),
   store:createPurchaseStore(db),fetchImpl,
-  checkoutReady:env.OD_CHECKOUT_READY==="true"&&env.OD_AI_GATE_ENABLED==="true"&&env.OD_AI_LIMITS_APPROVED==="true"
+  checkoutReady:env.OD_CHECKOUT_READY==="true"&&env.OD_AI_GATE_ENABLED==="true"&&env.OD_AI_LIMITS_APPROVED==="true"&&readGlobalDailyLimit(env)!==null
  });
 }

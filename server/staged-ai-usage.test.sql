@@ -76,3 +76,43 @@ begin
 end;
 $$;
 rollback;
+
+begin;
+do $$
+declare a text:=repeat('a',64); b text:=repeat('b',64); c text:=repeat('c',64); d text:=repeat('d',64);
+ token text:=repeat('1',64); day date:=(now() at time zone 'UTC')::date; r record; i integer;
+begin
+ -- Previous day usage cannot stop the new day.
+ insert into od_billing.daily_global_ai_usage values(day-1,5,5);
+ for i in 1..3 loop
+  select * into r from od_billing.reserve_ai_unit_capped(a,false,5);
+  if r.allowed is distinct from true or r.global_exhausted is distinct from false or r.used_units<>i then raise exception 'Free global reservation failed'; end if;
+ end loop;
+ select * into r from od_billing.reserve_ai_unit_capped(a,false,5);
+ if r.allowed is distinct from false or r.global_exhausted is distinct from false or r.used_units<>3 then raise exception 'Monthly denial wrong'; end if;
+ if (select used from od_billing.daily_global_ai_usage where day_start=day)<>3 then raise exception 'Monthly denial consumed global capacity'; end if;
+ select * into r from od_billing.reserve_verified_play_ai_unit_capped(token,b,'fixture-pro',now()+interval '1 month',null,5);
+ if r.entitled is distinct from true or r.allowed is distinct from true or r.used_units<>1 or r.global_exhausted is distinct from false then raise exception 'Paid global reservation failed'; end if;
+ select * into r from od_billing.reserve_verified_play_ai_unit_capped(token,c,'fixture-pro',now()+interval '1 month',null,5);
+ if r.entitled is distinct from false or r.allowed is distinct from false then raise exception 'Cross-account purchase granted'; end if;
+ select * into r from od_billing.reserve_ai_unit_capped(c,false,5);
+ if r.allowed is distinct from true or r.global_exhausted is distinct from false then raise exception 'Final global unit not granted'; end if;
+ select * into r from od_billing.reserve_ai_unit_capped(d,true,5);
+ if r.allowed is distinct from false or r.global_exhausted is distinct from true or r.used_units is not null then raise exception 'Global ceiling exceeded'; end if;
+ if exists(select 1 from od_billing.monthly_ai_usage where account_id=d) then raise exception 'Global denial consumed account capacity'; end if;
+ select * into r from od_billing.reserve_verified_play_ai_unit_capped(token,b,'fixture-pro',now()+interval '1 month',null,50);
+ if r.entitled is distinct from true or r.allowed is distinct from false or r.global_exhausted is distinct from true then raise exception 'Configuration mismatch raised global ceiling'; end if;
+ select * into r from od_billing.reserve_ai_unit_capped(d,false,4);
+ if r.allowed is distinct from false or r.global_exhausted is distinct from true then raise exception 'Tightened cap reset usage'; end if;
+ if not exists(select 1 from od_billing.daily_global_ai_usage where day_start=day and used=5 and limit_units=4) then raise exception 'Lower cap failed to persist'; end if;
+ if (select sum(used) from od_billing.monthly_ai_usage)<>5 then raise exception 'Account usage not equal to reserved global units'; end if;
+ begin
+  perform od_billing.reserve_ai_unit_capped(d,false,0);
+  raise exception 'Invalid global capacity accepted';
+ exception when others then
+  if sqlerrm<>'Verified account and configured daily capacity required' then raise; end if;
+ end;
+ if exists(select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where p.oid in ('od_billing.reserve_ai_unit_capped(text,boolean,integer)'::regprocedure,'od_billing.reserve_verified_play_ai_unit_capped(text,text,text,timestamptz,text,integer)'::regprocedure) and a.grantee=0 and a.privilege_type='EXECUTE') then raise exception 'Public global capacity function access'; end if;
+end;
+$$;
+rollback;

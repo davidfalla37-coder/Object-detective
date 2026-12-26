@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {validGlobalDailyLimit} from "./global-ai-budget.mjs";
 // Restricted PostgreSQL client; no direct client access. No user photo/text or
 // raw purchase token is stored by this adapter.
 export function createAiAccessStore(db){
@@ -14,17 +15,17 @@ export function createAiAccessStore(db){
    if(typeof r?.rows?.[0]?.granted!=="boolean")throw Error("Grant lookup unavailable");
    return r.rows[0].granted;
   },
-  async reserveVerifiedPlayUnit({accountId,purchaseToken,productId,expiry,linkedPurchaseToken}={}){
-   if(typeof productId!=="string"||!productId.trim()||productId.length>256||
+  async reserveVerifiedPlayUnit({accountId,purchaseToken,productId,expiry,linkedPurchaseToken,globalDailyLimit}={}){
+   if(!validGlobalDailyLimit(globalDailyLimit)||typeof productId!=="string"||!productId.trim()||productId.length>256||
       typeof expiry!=="string"||!Number.isFinite(Date.parse(expiry))||linkedPurchaseToken===purchaseToken)throw Error("Verified entitlement required");
-   const r=await db.query("select entitled,allowed,used_units,limit_units,period_start::text from od_billing.reserve_verified_play_ai_unit($1,$2,$3,$4,$5)",
-    [tokenHash(purchaseToken),account(accountId),productId,expiry,linkedPurchaseToken===undefined?null:tokenHash(linkedPurchaseToken)]);
+   const r=await db.query("select entitled,allowed,used_units,limit_units,period_start::text,global_exhausted from od_billing.reserve_verified_play_ai_unit_capped($1,$2,$3,$4,$5,$6)",
+    [tokenHash(purchaseToken),account(accountId),productId,expiry,linkedPurchaseToken===undefined?null:tokenHash(linkedPurchaseToken),globalDailyLimit]);
    if(r?.rows?.length!==1)throw Error("Paid reservation unavailable");
    return r.rows[0];
   },
-  async reserveAiUnit(id,pro){
-   if(typeof pro!=="boolean")throw Error("Verified entitlement required");
-   const r=await db.query("select allowed,used_units,limit_units,period_start::text from od_billing.reserve_ai_unit($1,$2)",[account(id),pro]);
+  async reserveAiUnit(id,pro,globalDailyLimit){
+   if(typeof pro!=="boolean"||!validGlobalDailyLimit(globalDailyLimit))throw Error("Verified entitlement required");
+   const r=await db.query("select allowed,used_units,limit_units,period_start::text,global_exhausted from od_billing.reserve_ai_unit_capped($1,$2,$3)",[account(id),pro,globalDailyLimit]);
    if(r?.rows?.length!==1)throw Error("Quota reservation unavailable");
    return r.rows[0];
   }
