@@ -1,0 +1,32 @@
+{
+  "multimeter.jpg": {
+    "filename": "Fluke_87_multimeter_front.jpg",
+    "sha1": "94fc7a6b73d7cd33d9df0f09db2f75736d7c7e37",
+    "author": "Alex P. Kok",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fluke_87_multimeter_front.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail_sha256": "6faf270611d3f05deb39db896b74cd78646a407359cacde4ab049aaaaf34ac14",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  },
+  "derailleur.jpg": {
+    "filename": "SHIMANO_RD-M310.jpg",
+    "sha1": "f0d1f9060b2bd10fa86642d8fe010c80d3bcf516",
+    "author": "shampoorobot",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:SHIMANO_RD-M310.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "thumbnail_sha256": "4913c898d36289b540088b02a233283981570a0a2d0e98bfc95b68e0a6af5e39",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  },
+  "sewing-machine.jpg": {
+    "filename": "Singer222k.jpg",
+    "sha1": "92450ca5504af6103274bb2bcb2994e6e95017eb",
+    "author": "Panjigally",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Singer222k.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "thumbnail_sha256": "990d4c9a0026e62ddea03de75c8fceb712bc6139e9604873994d973acd7c3b98",
+    "changes": "Auto-oriented, resized to fit 900 \u00d7 900, metadata stripped, JPEG quality 83. Licensed under the original CC BY-SA license."
+  }
+}
