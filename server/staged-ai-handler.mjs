@@ -36,6 +36,64 @@ async function readJson(request,maxBytes){
   return JSON.parse(parts.join(""));
  }finally{reader.releaseLock();}
 }
+// The private route must validate evidence against the actual submitted
+// photos before authorization reserves a unit. Only propagate known fields;
+// the client-supplied OCR is still untrusted data, not verified model evidence.
+const barcodeFormats=new Set(["QR_CODE","EAN_13","EAN_8","UPC_A","UPC_E","CODE_128","CODE_39","CODE_93","CODABAR","ITF","DATA_MATRIX","PDF417","AZTEC","BARCODE"]);
+function safeBarcodes(value){
+ if(!Array.isArray(value)||value.length>10)return null;
+ const safe=[];
+ for(const barcode of value){
+  if(!object(barcode)||typeof barcode.value!=="string"||
+     !/^(?:\d{8}|\d{12,14}|\d{9}[\dX])$/.test(barcode.value)||!barcodeFormats.has(barcode.format))return null;
+  safe.push({value:barcode.value,format:barcode.format});
+ }
+ return safe;
+}
+function directEvidence(rows,first,last,allowBarcodes=true){
+ if(!Array.isArray(rows)||rows.length>last-first+1)return null;
+ const seen=new Set(),safe=[];
+ for(const row of rows){
+  if(!object(row)||!Number.isInteger(row.photoIndex)||row.photoIndex<first||row.photoIndex>last||
+     seen.has(row.photoIndex)||typeof row.text!=="string"||row.text.length>1800||Object.hasOwn(row,"originalPhotos"))return null;
+  seen.add(row.photoIndex);
+  const item={photoIndex:row.photoIndex,text:row.text};
+  if(allowBarcodes&&Object.hasOwn(row,"barcodes")){
+   const codes=safeBarcodes(row.barcodes);
+   if(codes===null)return null;
+   item.barcodes=codes;
+  }
+  safe.push(item);
+ }
+ return safe;
+}
+function safeEvidence(rows,photoCount,sheets){
+ if(!Array.isArray(rows))return null;
+ // No OCR is a supported condition; visual identification still works.
+ if(rows.length===0)return [];
+ if(photoCount<=5)return directEvidence(rows,0,photoCount-1);
+ // The current Pro client prepares one structured row per composite,
+ // including empty groups. Do not let a code from another sheet or conflicting
+ // legacy text turn into apparent evidence for the wrong original photograph.
+ if(rows.length!==sheets)return null;
+ const safe=[];
+ for(let i=0;i<sheets;i++){
+  const row=rows[i],first=i*3,last=Math.min(first+2,photoCount-1);
+  if(!object(row)||row.photoIndex!==i||typeof row.text!=="string")return null;
+  const originals=directEvidence(row.originalPhotos,first,last,false);
+  if(originals===null)return null;
+  const text=originals.map(p=>"Photo "+(p.photoIndex+1)+": "+p.text).join("\n").slice(0,5000);
+  if(row.text!==text)return null;
+  const item={photoIndex:i,originalPhotos:originals,text};
+  if(Object.hasOwn(row,"barcodes")){
+   const codes=safeBarcodes(row.barcodes);
+   if(codes===null)return null;
+   item.barcodes=codes;
+  }
+  safe.push(item);
+ }
+ return safe;
+}
 function validate(body,policy){
  if(!object(body)||body.mode!==policy.mode)return null;
  if(policy.mode==="chat"){
@@ -46,9 +104,10 @@ function validate(body,policy){
  }
  const {images,photoCount,extractedEvidence}=body;
  if(!Number.isInteger(photoCount)||photoCount<1||photoCount>policy.limit||!Array.isArray(images)||
-    images.length!==(photoCount<=5?photoCount:Math.ceil(photoCount/3))||images.some(x=>!image(x))||
-    (extractedEvidence!==undefined&&(!Array.isArray(extractedEvidence)||extractedEvidence.length>5)))return null;
- return {mode:policy.mode,images,photoCount,...(extractedEvidence===undefined?{}:{extractedEvidence})};
+    images.length!==(photoCount<=5?photoCount:Math.ceil(photoCount/3))||images.some(x=>!image(x)))return null;
+ const evidence=extractedEvidence===undefined?undefined:safeEvidence(extractedEvidence,photoCount,images.length);
+ if(evidence===null)return null;
+ return {mode:policy.mode,images,photoCount,...(evidence===undefined?{}:{extractedEvidence:evidence})};
 }
 export function createStagedAiHandler({route,authorize,invoke,maxBytes=maxBody}={}){
  const policy=Object.hasOwn(routes,route)?routes[route]:null;
