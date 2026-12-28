@@ -1,0 +1,17 @@
+# Private identification OCR ingress acceptance — 28 December 2026
+
+Base: quality/private-ai-gateway-20261226 at `802296989d4f7b7f74d795de534a9d9f39577bb8`. No customer-facing app or service change; approval remains required. The previously recorded Play Console check on 27 December confirmed production 71 (1.30.24) approved, managed publishing on and ready to publish. This run has not rechecked the live console or international distribution and has not published anything.
+
+## Reproduced fault and fix
+The staged private AI handler only checked OCR array length. Malformed direct photo indices, duplicate indices, text of the wrong type or length, grouped evidence crossing composite sheets, and contradictory legacy/structured model text could reach authorization and the model callback. Unknown nested fields could also reach the callback. The existing handler might then discard metadata after quota reservation or use ambiguous input. This is not evidence of an actual customer charge or a production fault.
+
+The ingress now binds direct rows to 1–5 submitted photo indices and grouped rows to their actual 6–15 photo layout, requires unique bounded original text and corresponding legacy text, strips unknown fields, and preserves only recognized product-code metadata (not arbitrary QR URLs). Malformed evidence is rejected with HTTP 400 before authorization can reserve a unit. Empty/omitted OCR remains allowed; no claim that metadata validation proves OCR accuracy. This is specific to the future private route; it accepts the current structured Pro payload, not obsolete legacy-only grouped evidence. Existing public/legacy routes are unchanged.
+
+## Acceptance
+- Prior full server suite: 80/80 passing; newly expanded focused suite against old implementation: 8/11 passing, three new regression tests failed.
+- Fixed focused suite: 11/11; full local server suite: **85/85 passed**, Node 24.24.0. New tests execute the actual Pro client grouping function read from the existing staged HTML; cover each count 6–15, 1–5 direct, missing/empty OCR, full per-original and composite text bounds, wrong indices, duplicates, inconsistent text, unknown fields, and product-code validation.
+- Reused three already-licensed original-input QA thumbnails (meter, derailleur, sewing machine); SHA-256 all match existing manifest. JPEG bytes passed unmodified through mocked callbacks. These are not new ground-truth inference results, a native OCR test, or new photos. No external download, model call, paid usage, new build, SQL change, native device test, production or payment activation. CI intentionally not triggered.
+- Code commit `bc19a01c6f60b0e130c9587567a5d4804a1b4b8a`; test commit `91d0909939a2cae69b9bb593b18f00f5d7c47dba`. Rollback point: base commit above. Continue from this isolated branch and keep older branches untouched.
+
+## Remaining gate
+The native private AI transport remains unconnected to actual investigation/chat WebView workflows. Next: stage the integration behind disabled flags, test request/error/cancellation/generation handling and prevent direct public fallback. Then validate comparison images/zoom, recents, scanner and device behavior, independent fresh real photos when existing allowance can be confirmed, and actual checkout/restore/lifecycle on signed license-test devices. No paying launch until merchant profile, approved products, limits, all route and device acceptance, and explicit approval.
