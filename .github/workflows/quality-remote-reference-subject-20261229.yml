@@ -1,0 +1,44 @@
+name: Reference subject, history and comparison regression (no release build)
+on:
+  push:
+    branches: [quality/remote-reference-subject-20261229]
+permissions:
+  contents: read
+jobs:
+  source-and-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Server and client regression tests
+        run: node --test server/*.test.mjs scripts/private-ai-client.test.mjs scripts/investigation-deadline.test.mjs scripts/history-restore.test.mjs scripts/remote-reference-subject.test.mjs scripts/reference-model-conflict.test.mjs
+      - name: Shared edition sources and existing regression checks
+        run: |
+          python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/index.html
+          cmp editions/ios/index.html editions/ios/app/src/main/assets/index-2.html
+          cmp editions/ios/index.html editions/ios/app/src/main/assets/index.html
+          for html in app/src/main/assets/index-2.html editions/pro/app/src/main/assets/index-2.html editions/ios/index.html; do
+            OD_HTML="$PWD/$html" node --test release-gate/series-reference.test.cjs docs/release-quality-hold/shared-source/variant-reference.test.cjs docs/release-quality-hold/shared-source/barcode-state.test.cjs
+          done
+          node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/android-ui-regression.test.mjs
+          (cd editions/pro; node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/pro-toolkit-regression.test.mjs)
+          (cd editions/ios; node --test ../../scripts/reference-design.test.mjs ../../scripts/reference-family.test.mjs ../../scripts/offline-reference-regression.test.mjs ../../scripts/condition-result-regression.test.mjs ../../scripts/consolidated-result.test.mjs ../../scripts/supplier-result-regression.test.mjs ../../scripts/type-example-reference.test.cjs)
+          mkdir -p "$RUNNER_TEMP/od-pricing"
+          cp app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/free.html"
+          cp editions/pro/app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/pro.html"
+          cp editions/ios/index.html "$RUNNER_TEMP/od-pricing/ios.html"
+          OD_PRICING_CANDIDATE="$RUNNER_TEMP/od-pricing" node --test docs/release-quality-hold/shared-source/pricing-source-test.cjs
+      - name: Install isolated browser for offline fixture testing
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Test actual recents storage and bounded restore in all editions
+        run: node release-gate/history-restore-browser.mjs
+      - name: Verify comparison image and zoom with existing licensed images
+        env:
+          OD_QA_THUMBNAILS: '1'
+        run: node release-gate/expanded-reference-browser.mjs

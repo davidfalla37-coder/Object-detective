@@ -1447,6 +1447,10 @@ function refManufacturerPage(data){
 }
 function refCandidate(data,page){
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
+  // Descriptions/categories may describe a television or controller in a scene,
+  // not the photographed remote. Apply the primary-subject gate before scoring.
+  const tvRemote=refTvRemoteObject(data);
+  if(tvRemote&&!refRemoteTitleCompatible(data,title))return null;
   // A positively verified same-generation car may be shown as family-only, never as exact trim.
   if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title)&&!refVehicleFamilyMatch(data,title,'',''))return null;
   if(/\b(?:waveform|oscillogram|oscilloscope trace|schematic|circuit diagram|performance graph|datasheet|label only)\b/i.test(title)&&!/\b(?:waveform|oscillogram|oscilloscope|schematic|diagram|graph|datasheet|label)\b/i.test(refPrimaryObject(data)))return null;
@@ -1489,7 +1493,7 @@ function refCandidate(data,page){
     if(ids.length&&!(exact||descriptionMatch))return null;
     if(brand.length&&!brandMatch&&!(exact&&hits>=2))return null;
     if(ids.length&& !exact && (!brandMatch||!hits))return null;
-    if(!ids.length&&(brand.length?(!brandMatch||hits<Math.max(1,Math.ceil(types.length*.6))):(object.length<2||!object.every(w=>words.includes(w)))))return null;
+    if(!ids.length&&!tvRemote&&(brand.length?(!brandMatch||hits<Math.max(1,Math.ceil(types.length*.6))):(object.length<2||!object.every(w=>words.includes(w)))))return null;
   }
   if(/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon|replacement strap|watch strap|replacement battery|charger)\b/i.test(title)&&!/\b(logo|diagram|advertisement|screenshot|manual|box|packaging|poster|icon|strap|battery|charger)\b/i.test(String(data.object)))return null;
   const licence=refClean(info.extmetadata?.LicenseShortName?.value),artist=refClean(info.extmetadata?.Artist?.value).slice(0,200);
@@ -1497,7 +1501,7 @@ function refCandidate(data,page){
   const imageUrl=refMediaUrl(info.thumburl)||refMediaUrl(info.url),originalUrl=refMediaUrl(info.url);
   if(!imageUrl)return null;
   const variantUnverified=refPartQualifiers(data).some(code=>!refHasId(title,code));
-  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',licenseUrl:refCommercialLicenceURL(licence),score:(variantUnverified?30:exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily||variantUnverified?{familyOnly:true}:{}),...(remote&&!ids.length&&refUnknownModel(data.model)?{designOnly:true}:{})};
+  return {imageUrl,originalUrl,sourceUrl:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title).replace(/ /g,'_')),title:vehicleFamily?refVehicleFamily(data).family+' — '+title:title,credit:artist+' — '+licence+' · Wikimedia Commons',licenseUrl:refCommercialLicenceURL(licence),score:(variantUnverified?30:exact?100:descriptionMatch?60:vehicleFamily?35:0)+hits,...(vehicleFamily||variantUnverified?{familyOnly:true}:{}),...(tvRemote&&!ids.length?{designOnly:true}:{})};
 }
 // Curated catalogue data is reference-only: never alters identification or confidence.
 function refDualSenseFamily(data){
@@ -1552,6 +1556,7 @@ function refFamilyCandidate(data,page){
 // Reject explicit audience/variant and colour conflicts before ranking references.
 // A title-only search is not a visual similarity measurement.
 function refVariantCompatible(data,title){
+  if(!refRemoteTitleCompatible(data,title))return false;
   if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title)&&!refVehicleFamilyMatch(data,title,'',''))return false;
   const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
   const youth=/\b(?:junior|kids?|children(?:'s)?|child|toddler|baby|youth)\b/i;
@@ -1575,6 +1580,29 @@ function refVariantCompatible(data,title){
 function refUnknownModel(value){
   const text=String(value||'').trim();
   return !text||/^(?:unknown|unconfirmed|not confirmed|not available|not identified|not established|not determined|model unknown|exact model not confirmed|n\/a)(?:[.!])?$/i.test(text);
+}
+// A TV remote must be the primary named subject, not a secondary device,
+// compatibility claim, on-screen app or a remote-input game controller.
+// Do not infer the photograph's model from a caption or search tags.
+function refTvRemoteObject(data){
+  const primary=refPrimaryObject(data);
+  return /\b(?:tv|television)\b/i.test(primary)&&/\bremote\b/i.test(primary);
+}
+function refRemoteTitleCompatible(data,title){
+  if(!refTvRemoteObject(data))return true;
+  const raw=String(title||'').normalize('NFKC').replace(/^File:/i,'').replace(/_/g,' ').replace(/\.(?:jpe?g|png|webp)$/i,'').trim();
+  const subject=raw.split(/\s*(?:[,;:]|\s[—–]\s)\s*|\s+(?:with|including|alongside|and|showing|using|via|connected to|controlled by)\s+/i)[0];
+  if(!/\b(?:remote controls?|remote handsets?|(?:tv|television|voice) remotes?|remotes? for (?:a |the )?(?:tv|television))\b/i.test(subject))return false;
+  if(/\b(?:remote (?:input|desktop|access|play)|controller companion|game ?pad|gaming controller|game controller|xbox|xb1|playstation|software|app|screenshot|on.screen|computer display|computer monitor|windows computer|smartphone|tablet|phone|accessor(?:y|ies)|holder|cover|case|skin|mount|bracket|charging dock|charger|circuit board|spare parts|diagram|manual)\b/i.test(raw))return false;
+  const models=refIds({...data,part_number:undefined});
+  const exactModel=models.some(id=>refHasId(subject,id));
+  const ids=refIds(data);
+  if(models.length&&!exactModel)return false;
+  if(!models.length&&ids.length&&!ids.some(id=>refHasId(subject,id)))return false;
+  const brand=refWords(data.brand),subjectWords=refWords(subject);
+  if(brand.length&&!brand.every(w=>subjectWords.includes(w))&&!exactModel)return false;
+  if(!ids.length&&!/\b(?:tv|television)\b/i.test(subject))return false;
+  return true;
 }
 function refRemoteSpec(data){
   const object=String(data.object||''), brand=refWords(data.brand);
