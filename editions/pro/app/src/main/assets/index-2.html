@@ -1088,21 +1088,32 @@ async function clearHistoryPhotos(){
   });
 }
 async function restoreHistoryPhotos(id){
-  const generation=investigationGeneration;
-  if(pendingHistoryPhotos.has(id))await pendingHistoryPhotos.get(id).catch(()=>{});
-  if(generation!==investigationGeneration||!historyContains(id))return false;
-  const saved=await readHistoryPhotos(id);
-  if(generation!==investigationGeneration||!saved.length)return false;
-  const files=saved.slice(0,PRO_PHOTO_LIMIT).map((photo,index)=>new File([photo.blob],photo.name||'investigation-photo-'+(index+1)+'.jpg',{type:photo.type||photo.blob.type||'image/jpeg',lastModified:Date.now()}));
-  const checks=await Promise.all(files.map(file=>inspectPhoto(file).catch(()=>({level:'warn',message:'Photo quality could not be checked.'}))));
-  if(generation!==investigationGeneration)return false;
-  const accepted=files.map((file,index)=>({file,check:checks[index]})).filter(item=>item.check.level!=='invalid');
-  if(!accepted.length)return false;
-  selectedFiles=accepted.map(item=>item.file);photoChecks=accepted.map(item=>item.check);
-  restoredHistorySelection={id,generation,files:selectedFiles};
-  if(accepted.length!==files.length)historyStatus('Some saved photographs could not be opened. The available photographs and result are retained.');
-  showMainPhoto(selectedFiles[0]);updatePhotoGuide();identify.disabled=false;
-  return true;
+  const generation=investigationGeneration,controller=new AbortController();
+  // Saved details must remain reachable even if IndexedDB, an image decoder,
+  // or a pending background photograph save stops responding.
+  const deadline=setTimeout(()=>controller.abort(),6000);
+  const step=work=>odInvestigationStep(work,controller.signal);
+  const valid=()=>generation===investigationGeneration&&!controller.signal.aborted&&historyContains(id);
+  try{
+    if(!valid())return false;
+    const pending=pendingHistoryPhotos.get(id);
+    if(pending)await step(()=>pending.catch(()=>{}));
+    if(!valid())return false;
+    const saved=await step(()=>readHistoryPhotos(id));
+    if(!valid()||!saved.length)return false;
+    const files=saved.slice(0,PRO_PHOTO_LIMIT).map((photo,index)=>new File([photo.blob],photo.name||'investigation-photo-'+(index+1)+'.jpg',{type:photo.type||photo.blob.type||'image/jpeg',lastModified:Date.now()}));
+    const checks=await step(()=>Promise.all(files.map(file=>inspectPhoto(file).catch(()=>({level:'warn',message:'Photo quality could not be checked.'})))));
+    // Deletion does not have to change the active investigation generation.
+    // Recheck the saved row after every asynchronous stage, before adopting photos.
+    if(!valid())return false;
+    const accepted=files.map((file,index)=>({file,check:checks[index]})).filter(item=>item.check.level!=='invalid');
+    if(!accepted.length)return false;
+    selectedFiles=accepted.map(item=>item.file);photoChecks=accepted.map(item=>item.check);
+    restoredHistorySelection={id,generation,files:selectedFiles};
+    if(accepted.length!==files.length)historyStatus('Some saved photographs could not be opened. The available photographs and result are retained.');
+    showMainPhoto(selectedFiles[0]);updatePhotoGuide();identify.disabled=false;
+    return true;
+  }finally{clearTimeout(deadline);}
 }
 
 const CORRECTIONS_KEY='object-detective-photo-corrections-v1';
@@ -3221,6 +3232,47 @@ function confidenceLabel(value){
   return Number.isFinite(percent)?`${Math.round(percent)}%`:'Unknown';
 }
 
+async function openSavedInvestigation(item){
+  let historyGeneration=investigationGeneration;
+  try{
+    if(!item.data||typeof item.data!=='object')throw new Error('This saved investigation has incomplete details.');
+    if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
+    clear.onclick();
+    historyGeneration=investigationGeneration;
+    statusBox.textContent='Opening saved investigation…';statusBox.classList.remove('hidden');
+    let restored=false,photoRestoreFailed=false,photoRestoreTimedOut=false;
+    try{
+      restored=await restoreHistoryPhotos(item.id);
+    }catch(photoError){
+      photoRestoreFailed=true;photoRestoreTimedOut=photoError?.name==='AbortError';
+      console.warn('Could not restore history photographs.',photoError);
+    }
+    if(historyGeneration!==investigationGeneration)return;
+    // The row may have been removed, corrected, or gained a thumbnail while
+    // the background save was pending. Never render the stale list snapshot.
+    const current=readHistory().find(row=>row.id===item.id);
+    if(!current)return;
+    if(!current.data||typeof current.data!=='object')throw new Error('This saved investigation has incomplete details.');
+    if(!restored){
+      if(current.thumbnail){preview.src=current.thumbnail;preview.style.display='block';placeholder.classList.add('hidden');}
+      photoCount.textContent='Original photos unavailable for this saved investigation';
+      photoTip.textContent=photoRestoreFailed
+        ?(photoRestoreTimedOut?'The saved result is available. The photographs could not be loaded in time. Reopen this investigation from History to try again.':'The saved result is available, but its photographs could not be loaded on this device. Reopen this investigation from History to try again.')
+        :'No original photographs are available. The saved result and any thumbnail are retained.';
+    }
+    render({...current.data,history_item_id:current.id,history_thumbnail:current.thumbnail||''},false);
+    result.classList.remove('hidden');
+    requestAnimationFrame(()=>{if(historyGeneration===investigationGeneration&&historyContains(current.id))result.scrollIntoView({behavior:'smooth',block:'start'});});
+  }catch(error){
+    if(historyGeneration!==investigationGeneration)return;
+    errorBox.textContent=error.message||'This saved investigation could not be opened.';
+    errorBox.classList.remove('hidden');
+    errorBox.scrollIntoView({behavior:'smooth',block:'center'});
+  }finally{
+    if(historyGeneration===investigationGeneration)statusBox.classList.add('hidden');
+  }
+}
+
 function renderHistory(){
   const items=readHistory();historyList.innerHTML='';
   emptyHistory.classList.toggle('hidden',items.length>0);
@@ -3238,42 +3290,7 @@ function renderHistory(){
     meta.textContent=`${new Date(item.date).toLocaleDateString()} · ${odConditionView(item.data||{}).value} · ${confidenceLabel(item.data?.confidence)}`;
     info.append(name,meta);
     openButton.append(image,info);
-    openButton.addEventListener('click',async()=>{
-      let historyGeneration=investigationGeneration;
-      try{
-        if(!item.data||typeof item.data!=='object')throw new Error('This saved investigation has incomplete details.');
-        // Keep the original working History sequence: show the saved result,
-        // restore its photos, then reveal and scroll the completed investigation.
-        // The only refreshed-layout addition is switching to the Identify screen.
-        if(typeof window.odShowScreen==='function')window.odShowScreen('identify');
-        clear.onclick();
-        historyGeneration=investigationGeneration;
-        let restored=false;
-        let photoRestoreFailed=false;
-        try{
-          restored=await restoreHistoryPhotos(item.id);
-        }catch(photoError){
-          photoRestoreFailed=true;
-          console.warn('Could not restore history photographs.',photoError);
-        }
-        if(historyGeneration!==investigationGeneration||!historyContains(item.id))return;
-        if(!restored){
-          if(item.thumbnail){preview.src=item.thumbnail;preview.style.display='block';placeholder.classList.add('hidden');}
-          photoCount.textContent='Original photos unavailable for this older investigation';
-          photoTip.textContent=photoRestoreFailed
-            ?'The result is saved, but its original photographs could not be loaded on this device.'
-            :'This investigation was saved before full-photo history was available. Its result and thumbnail are retained, but the original photographs cannot be recovered.';
-        }
-        render({...item.data,history_item_id:item.id,history_thumbnail:item.thumbnail||''},false);
-        result.classList.remove('hidden');
-        requestAnimationFrame(()=>{if(historyGeneration===investigationGeneration)result.scrollIntoView({behavior:'smooth',block:'start'});});
-      }catch(error){
-        if(historyGeneration!==investigationGeneration)return;
-        errorBox.textContent=error.message||'This saved investigation could not be opened.';
-        errorBox.classList.remove('hidden');
-        errorBox.scrollIntoView({behavior:'smooth',block:'center'});
-      }
-    });
+    openButton.addEventListener('click',()=>{void openSavedInvestigation(item);});
     const remove=document.createElement('button');remove.type='button';remove.className='history-delete';remove.textContent='×';remove.setAttribute('aria-label','Delete saved investigation');
     remove.addEventListener('click',event=>{
       event.stopPropagation();
