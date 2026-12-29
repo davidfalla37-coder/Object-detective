@@ -19,6 +19,7 @@ import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -37,6 +38,8 @@ class MainActivity : Activity() {
     private var textRecognitionBridge: TextRecognitionBridge? = null
     private val playCatalogue by lazy { PlayCatalogue(this) }
     private var accountCheckout: NativeAccountCheckout? = null
+    private var privateAi: NativePrivateAiWebView? = null
+    private val appPage: String get() = if (BuildConfig.OD_PRIVATE_AI_ENABLED) NativePrivateAiWebView.PAGE else "file:///android_asset/index-2.html"
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
     private lateinit var appUpdateManager: AppUpdateManager
@@ -64,6 +67,7 @@ class MainActivity : Activity() {
         appUpdateManager.registerListener(updateListener)
 
         webView = WebView(this)
+        if (BuildConfig.OD_PRIVATE_AI_ENABLED) privateAi = NativePrivateAiWebView(webView, accountCheckout?.aiGateway, true)
         webView.addJavascriptInterface(BarcodeScannerBridge(this, webView), "AndroidScanner")
         webView.addJavascriptInterface(ObjectEvidenceBridge(webView), "AndroidEvidence")
         textRecognitionBridge = TextRecognitionBridge(webView)
@@ -73,7 +77,7 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun showPlans() {
                 runOnUiThread {
-                    if (webView.url == "file:///android_asset/index-2.html" && !isFinishing && !isDestroyed)
+                    if (webView.url == appPage && !isFinishing && !isDestroyed)
                         if (accountCheckout?.show() != true) playCatalogue.showPlans()
                 }
             }
@@ -125,20 +129,34 @@ class MainActivity : Activity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
+            allowFileAccess = !BuildConfig.OD_PRIVATE_AI_ENABLED
+            allowContentAccess = !BuildConfig.OD_PRIVATE_AI_ENABLED
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
             textZoom = 100
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                privateAi?.intercept(request.url) ?: super.shouldInterceptRequest(view, request)
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                privateAi?.pageChanged()
+                super.onPageStarted(view, url, favicon)
+            }
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean {
     val uri = request.url
     val scheme = uri.scheme?.lowercase()
+    if (BuildConfig.OD_PRIVATE_AI_ENABLED) {
+        if (!request.isForMainFrame) return true
+        if (uri.toString() == appPage) return false
+        if (scheme == "http" || scheme == "https") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) {}
+        }
+        return true
+    }
 
     return if (scheme == "http" || scheme == "https") {
         try {
@@ -207,7 +225,7 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.loadUrl("file:///android_asset/index-2.html")
+        webView.loadUrl(appPage)
         webView.post { checkForAppUpdate() }
     }
 
@@ -221,7 +239,7 @@ class MainActivity : Activity() {
                 return
             }
             runOnUiThread {
-                if (webView.url != "file:///android_asset/index-2.html" || isFinishing || isDestroyed) return@runOnUiThread
+                if (webView.url != appPage || isFinishing || isDestroyed) return@runOnUiThread
                 try {
                     val data = org.json.JSONObject(payload)
                     val report = android.text.TextUtils.htmlEncode(data.optString("report").take(30000))
@@ -317,6 +335,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        privateAi?.close()
+        privateAi = null
         if (::webView.isInitialized) webView.removeJavascriptInterface("AndroidOcr")
         textRecognitionBridge?.close()
         textRecognitionBridge = null

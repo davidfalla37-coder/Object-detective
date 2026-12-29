@@ -1,0 +1,84 @@
+name: Protected identification transport regression (no release build)
+on:
+  push:
+    branches: [quality/private-ai-client-20261229]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [free, pro]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Check common native implementation and disabled gates
+        run: |
+          for name in NativeAccountCheckout NativeAiGateway NativeAiDispatch NativePrivateAiWebView NativeCheckoutSession PlayCheckout NativeAccountAuth NativeRecoveryStore; do
+            cmp "app/src/main/java/com/objectdetective/app/$name.kt" "editions/pro/app/src/main/java/com/objectdetective/app/$name.kt"
+          done
+          cmp app/src/test/java/com/objectdetective/app/NativeAiDispatchTest.kt editions/pro/app/src/test/java/com/objectdetective/app/NativeAiDispatchTest.kt
+          for dir in . editions/pro; do
+            grep -Fq "buildConfigField 'boolean', 'OD_NATIVE_CHECKOUT_ENABLED', 'false'" "$dir/app/build.gradle"
+            grep -Fq "buildConfigField 'boolean', 'OD_PRIVATE_AI_ENABLED', 'false'" "$dir/app/build.gradle"
+          done
+      - name: Compile Kotlin and run native JVM tests (not an APK/AAB)
+        env:
+          OD_EDITION: ${{ matrix.edition }}
+        run: |
+          if [ "$OD_EDITION" = pro ]; then cd editions/pro; fi
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
+          set -o pipefail
+          gradle --no-daemon :app:testDebugUnitTest --tests 'com.objectdetective.app.Native*Test' 2>&1 | tee "$RUNNER_TEMP/od-native.log" || {
+            grep -E '^e: |FAILED|Exception|error:' "$RUNNER_TEMP/od-native.log" | tail -8 | while IFS= read -r line; do echo "::error title=Native checks::$line"; done
+            exit 1
+          }
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for name,count in [('NativeCheckoutSessionTest',10),('NativeAccountAuthTest',9),('NativeAiGatewayTest',9),('NativeAiDispatchTest',8)]:
+              p=next(Path('app/build/test-results/testDebugUnitTest').glob('TEST-*'+name+'.xml'))
+              suite=ET.parse(p).getroot()
+              assert int(suite.attrib['tests'])==count and int(suite.attrib['failures'])==0 and int(suite.attrib['errors'])==0
+              print('NATIVE_PRIVATE_TRANSPORT_PASS',name,suite.attrib['tests'],'tests, zero failures')
+          PY
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Server and client transport regressions
+        run: node --test server/*.test.mjs scripts/private-ai-client.test.mjs
+      - name: Check common source and identification protections
+        run: |
+          python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/app/src/main/assets/index-2.html
+          cmp editions/ios/app/src/main/assets/index-2.html editions/ios/index.html
+          cmp editions/ios/app/src/main/assets/index-2.html editions/ios/app/src/main/assets/index.html
+          for html in app/src/main/assets/index-2.html editions/pro/app/src/main/assets/index-2.html editions/ios/app/src/main/assets/index-2.html; do
+            OD_HTML="$PWD/$html" node --test release-gate/series-reference.test.cjs docs/release-quality-hold/shared-source/variant-reference.test.cjs docs/release-quality-hold/shared-source/barcode-state.test.cjs
+          done
+          node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/android-ui-regression.test.mjs
+          (cd editions/pro; node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/pro-toolkit-regression.test.mjs)
+          (cd editions/ios; node --test ../../scripts/reference-design.test.mjs ../../scripts/reference-family.test.mjs ../../scripts/offline-reference-regression.test.mjs ../../scripts/condition-result-regression.test.mjs ../../scripts/consolidated-result.test.mjs ../../scripts/supplier-result-regression.test.mjs ../../scripts/type-example-reference.test.cjs)
+      - name: Install isolated browser for existing licensed image fixtures
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/od-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Offline comparison photographs, zoom and disputed identities on each edition
+        env:
+          OD_QA_THUMBNAILS: '1'
+        run: node release-gate/expanded-reference-browser.mjs

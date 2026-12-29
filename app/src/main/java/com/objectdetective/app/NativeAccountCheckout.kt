@@ -14,12 +14,13 @@ import java.util.concurrent.Executors
 // The current builds cannot create this controller (hardcoded disabled).
 internal class NativeAccountCheckout private constructor(
     private val activity:Activity,private val auth:NativeAccountAuth,
-    private val endpoint:URL,private val productId:String
+    private val endpoint:URL,private val productId:String,aiTransport:NativeAiGateway.Transport
 ) {
     private val handler=Handler(Looper.getMainLooper())
     private val worker=Executors.newSingleThreadExecutor()
     private val store=NativeRecoveryStore(activity)
     private val session=NativeCheckoutSession()
+    val aiGateway=NativeAiGateway(session,aiTransport)
     private var checkout:PlayCheckout?=null
     private var checkoutTicket:NativeCheckoutSession.Ticket?=null
     private var dialog:AlertDialog?=null
@@ -148,7 +149,7 @@ internal class NativeAccountCheckout private constructor(
                     endpoint.query==null&&endpoint.ref==null&&endpoint.port in listOf(-1,443)&&
                     endpoint.path.matches(Regex("/functions/v1/[a-z0-9-]+")))
                 require(productId.matches(Regex("[a-z0-9][a-z0-9._]{0,99}")))
-                NativeAccountCheckout(activity,auth,endpoint,productId)
+                NativeAccountCheckout(activity,auth,endpoint,productId,SupabaseNativeAiTransport(origin,key))
             }catch(_:Exception){null}
         }
     }

@@ -37,7 +37,8 @@ internal class NativeAiGateway(
             "model_unavailable","investigation_unavailable","access_unavailable")
         private fun failure(status:Int,reason:String)=Result(status,JSONObject().put("error",reason))
     }
-    private fun same(expected:NativeCheckoutSession.RequestCredentials):Boolean {
+    fun captureCredentials()=session.credentialsForAi()
+    fun same(expected:NativeCheckoutSession.RequestCredentials):Boolean {
         val current=session.credentialsForAi()?:return false
         return current.ticket===expected.ticket&&current.purchaseToken==expected.purchaseToken
     }
@@ -62,8 +63,9 @@ internal class NativeAiGateway(
             Status(tier,minOf(expiry,credentials.ticket.expiresAt))
         }catch(_:Exception){null}
     }
-    fun execute(route:Route,rawPayload:String):Result{
-        val credentials=session.credentialsForAi()?:return failure(401,"unauthorized")
+    fun execute(route:Route,rawPayload:String,expected:NativeCheckoutSession.RequestCredentials?=captureCredentials()):Result{
+        val credentials=expected?:return failure(401,"unauthorized")
+        if(!same(credentials))return failure(401,"unauthorized")
         if(route.mode==null||rawPayload.length>MAX_REQUEST_BYTES)return failure(400,"invalid_request")
         val payload=try{JSONObject(rawPayload)}catch(_:Exception){return failure(400,"invalid_request")}
         val allowed=if(route.photoLimit>0)setOf("mode","images","photoCount","extractedEvidence")

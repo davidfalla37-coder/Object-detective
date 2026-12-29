@@ -7,6 +7,7 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     implementation 'com.google.android.play:app-update:2.1.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'com.android.billingclient:billing:8.2.1'
     implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
@@ -26,6 +27,8 @@ android {
     defaultConfig {
         // Staging only: no live authentication or paid checkout can be invoked.
         buildConfigField 'boolean', 'OD_NATIVE_CHECKOUT_ENABLED', 'false'
+        // Keep HTTPS asset origin and private request bridge disabled until migration/device acceptance.
+        buildConfigField 'boolean', 'OD_PRIVATE_AI_ENABLED', 'false'
         buildConfigField 'String', 'OD_AUTH_ORIGIN', '""'
         buildConfigField 'String', 'OD_AUTH_PUBLISHABLE_KEY', '""'
         buildConfigField 'String', 'OD_BILLING_ENDPOINT', '""'

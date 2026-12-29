@@ -910,6 +910,85 @@ main{
   <p class="od-zoom-help">Pinch or use + and − to zoom. Drag to inspect details.</p>
 </dialog>
 <script>
+// BEGIN shared private AI transport (keep byte-identical across editions).
+// The future Android-only HTTPS asset origin is selected by native build
+// configuration, never by local preferences, query parameters, or a failed call.
+// The existing file-origin apps and iPhone website stay on their current route.
+const OD_PRIVATE_AI_ORIGIN='https://appassets.androidplatform.net';
+const odPrivateAiMode=typeof location!=='undefined'&&location.origin===OD_PRIVATE_AI_ORIGIN;
+let odAiSequence=0,odAiListener=null;
+const odAiPending=new Map();
+function odAiMessage(code){
+  return ({
+    unauthorized:'Sign in through the account / subscription menu, then try again.',
+    pro_required:'A verified Pro subscription or lifetime grant is required.',
+    restore_required:'Restore your purchases through the account / subscription menu.',
+    purchase_not_complete:'Your subscription is not yet verified. Restore purchases or try again later.',
+    purchase_not_verified:'Your subscription could not be verified. Restore purchases and try again.',
+    purchase_not_bound:'Restore your subscription using the original Object Detective account.',
+    monthly_limit_reached:'Your investigation allowance has been used for this month.',
+    daily_service_capacity_reached:'The service has reached its daily capacity. Try again tomorrow.',
+    invalid_request:'The request could not be accepted. Check your photos or question and try again.',
+    request_too_large:'The prepared photos are too large. Try fewer or smaller photos.',
+    busy:'An earlier request is still finishing. Please wait and try again.'
+  })[code]||'The protected identification service is unavailable. Please try again later.';
+}
+function odAiError(status,code){
+  return new Response(JSON.stringify({error:{message:odAiMessage(code)},code}),{status,headers:{'Content-Type':'application/json'}});
+}
+function odAiAbort(){return new DOMException('The request was cancelled.','AbortError');}
+async function odAiFetch(url,options,operation){
+  // Exactly preserve current live and iPhone browser semantics while staged.
+  if(!odPrivateAiMode)return fetch(url,options);
+  const signal=options?.signal;
+  if(signal?.aborted)throw odAiAbort();
+  const bridge=window.AndroidPrivateAi;
+  if(!bridge||typeof bridge.postMessage!=='function')return odAiError(503,'investigation_unavailable');
+  if(!['identify','chat'].includes(operation))return odAiError(400,'invalid_request');
+  let payload;
+  try{
+    payload=JSON.parse(options.body);
+    if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error();
+    if(operation==='chat'&&Array.isArray(payload.messages)){
+      payload.messages=payload.messages.slice(-8).map(m=>({role:m.role,content:typeof m.content==='string'?m.content.slice(0,5000):m.content}));
+    }
+  }catch{return odAiError(400,'invalid_request');}
+  if(odAiListener!==bridge){
+    odAiListener=bridge;
+    bridge.onmessage=event=>{
+      let reply;
+      try{reply=JSON.parse(event.data)}catch{return}
+      const pending=odAiPending.get(reply?.id);
+      if(!pending||pending.bridge!==bridge)return; // obsolete, duplicate or wrong page
+      const code=typeof reply.body?.error==='string'?reply.body.error:'investigation_unavailable';
+      if(![200,400,401,403,413,429,502,503].includes(reply.status)||!reply.body||typeof reply.body!=='object'||Array.isArray(reply.body)){
+        pending.finish(odAiError(503,'investigation_unavailable'));return;
+      }
+      if(reply.status!==200){pending.finish(odAiError(reply.status,code));return;}
+      if(!Number.isInteger(reply.remaining)||reply.remaining<0||reply.remaining>29){
+        pending.finish(odAiError(502,'investigation_unavailable'));return;
+      }
+      pending.finish(new Response(JSON.stringify(reply.body),{status:200,headers:{'Content-Type':'application/json','x-od-remaining':String(reply.remaining)}}));
+    };
+  }
+  const id='od-'+(++odAiSequence)+'-'+Math.random().toString(36).slice(2);
+  const message=JSON.stringify({id,operation,payload});
+  if(new TextEncoder().encode(message).length>20*1024*1024)return odAiError(413,'request_too_large');
+  return new Promise((resolve,reject)=>{
+    let timer;
+    const clean=()=>{clearTimeout(timer);signal?.removeEventListener('abort',cancel);odAiPending.delete(id);};
+    const cancel=()=>{clean();try{bridge.postMessage(JSON.stringify({id,operation:'cancel'}))}catch{}reject(odAiAbort());};
+    odAiPending.set(id,{bridge,finish:value=>{clean();resolve(value);}});
+    signal?.addEventListener('abort',cancel,{once:true});
+    // A bridge bug must never leave a button permanently disabled.
+    timer=setTimeout(cancel,90000);
+    if(signal?.aborted){cancel();return;}
+    try{bridge.postMessage(message);}
+    catch{clean();resolve(odAiError(503,'investigation_unavailable'));}
+  });
+}
+// END shared private AI transport.
+
 const FUNCTION_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-preview';
 // Isolated Android test only. Primary identity matches the Free test engine; specialist chat remains separate.
 const PRIMARY_IDENTITY_URL='https://gboyflbwcobhzbvpdtat.supabase.co/functions/v1/investigate-object-free-preview';
@@ -1174,7 +1253,7 @@ identify.onclick=async()=>{
     // Retain all original views, composite sheets and local OCR; skip unused crop upload.
     if(generation!==investigationGeneration||controller.signal.aborted)return;
     statusBox.textContent='Comparing visual evidence with product records…';
-    const response=await fetch(PRIMARY_IDENTITY_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence})});
+    const response=await odAiFetch(PRIMARY_IDENTITY_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence})},'identify');
     const data=await response.json().catch(()=>({}));
     if(generation!==investigationGeneration)return;
     if(!response.ok)throw new Error(data?.error?.message||data?.error||'Investigation failed');
@@ -3314,11 +3393,11 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   input.value="";appendChatMessage("user",question);chatMessages.push({role:"user",content:question});chatMessages=chatMessages.slice(-8);
   button.disabled=true;input.disabled=true;status.textContent="Detective is thinking…";
   try{
-    const response=await fetch(FUNCTION_URL,{signal:controller.signal,method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({mode:"chat",question,context,messages:chatMessages})});
+    const response=await odAiFetch(FUNCTION_URL,{signal:controller.signal,method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({mode:"chat",question,context,messages:chatMessages})},'chat');
     const data=await response.json().catch(()=>({}));
     if(n!==chatGeneration||context!==currentChatContext)return;
     if(controller.signal.aborted)throw Error("Request timed out. Please retry.");
-    if(!response.ok||typeof data.answer!=="string"||!data.answer.trim())throw Error("The follow-up assistant is unavailable right now.");
+    if(!response.ok||typeof data.answer!=="string"||!data.answer.trim())throw Error(odPrivateAiMode&&data?.error?.message||"The follow-up assistant is unavailable right now.");
     appendChatMessage("assistant",data.answer);chatMessages.push({role:"assistant",content:data.answer});chatMessages=chatMessages.slice(-8);status.textContent="";
   }catch(error){if(n===chatGeneration)status.textContent=controller.signal.aborted?"Request timed out. Please retry.":(error.message||"Please try again.");}
   finally{clearTimeout(timer);if(n===chatGeneration){chatController=null;button.disabled=false;input.disabled=false;}}
@@ -3850,10 +3929,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
         const images=await buildInvestigationImages([photo],1200,.8);
         if(!valid())return;
         repairRequests++;updateRepairBudget();
-        const visualResponse=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({images,photoCount:1,mode:'multi-angle-accuracy',extractedEvidence:[]})});
+        const visualResponse=await odAiFetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({images,photoCount:1,mode:'multi-angle-accuracy',extractedEvidence:[]})},'identify');
         const visual=await visualResponse.json().catch(()=>({}));
         if(!valid())return;
-        if(!visualResponse.ok||!visual.object)throw Error('Photo check unavailable');
+        if(!visualResponse.ok||!visual.object)throw Error(odPrivateAiMode&&visual?.error?.message||'Photo check unavailable');
         if(repairRisk(visual,[visual.warning,visual.condition,visual.condition_evidence,visual.explanation,visual.identifying_clues].join(' '),model,'low')){stopRepair();return;}
         const clue=[visual.object,visual.condition_evidence,visual.identifying_clues,visual.explanation].filter(x=>typeof x==='string').join(' ').slice(0,650);
         chatContext={...context,identifying_clues:(String(context.identifying_clues||'').slice(0,350)+' | Unverified follow-up photo observations (may be a different item): '+clue).slice(0,1200)};
@@ -3862,10 +3941,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       const userReply=reply||'Review the new external photograph.';
       const question=follow?followQuestion(repairInitialFault,userReply,model):repairQuestion(symptom,model);
       repairRequests++;updateRepairBudget();
-      const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({mode:'chat',question,context:chatContext,messages:repairMessages})});
+      const response=await odAiFetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify({mode:'chat',question,context:chatContext,messages:repairMessages})},'chat');
       const data=await response.json().catch(()=>({}));
       if(!valid())return;
-      if(!response.ok||typeof data.answer!=='string'||!data.answer.trim())throw Error('Repair guidance unavailable.');
+      if(!response.ok||typeof data.answer!=='string'||!data.answer.trim())throw Error(odPrivateAiMode&&data?.error?.message||'Repair guidance unavailable.');
       const answer=data.answer.trim();
       // Conservative additional screen: withhold potential hazardous output; not a complete safety guarantee.
       if(repairRisk({},answer,'','low')){stopRepair();return;}
@@ -3879,7 +3958,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       }
       setRepairAudio(answer);
       el('pro-repair-status').textContent='Guidance ready. Check the manufacturer instructions before acting.';
-    }catch(error){if(n===repairGeneration&&!repairStopped)el('pro-repair-status').textContent='Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
+    }catch(error){if(n===repairGeneration&&!repairStopped)el('pro-repair-status').textContent=odPrivateAiMode&&error?.message||'Repair guidance could not be completed. Try again or use the manufacturer manual search.';}
     finally{clearTimeout(timer);if(n===repairGeneration){if(controller.signal.aborted&&!repairStopped)el('pro-repair-status').textContent='Repair request timed out. Try again or use the manufacturer manual search.';repairController=null;repairReady();updateRepairBudget();}}
   }
   el('pro-repair-generate').onclick=()=>runRepair(false);
@@ -3919,6 +3998,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   const keyName='od-founding-tester-recovery-v1';
   const field=document.getElementById('founding-key'), status=document.getElementById('founding-status'), button=document.getElementById('founding-verify');
   let generation=0;
+  if(odPrivateAiMode){field.disabled=true;button.disabled=true;status.textContent='Lifetime grants are checked using your verified account. Use Restore purchases or contact Object Detective.';return;}
   async function verify(key){
     const n=++generation;key=key.trim().toLowerCase();
     if(!/^[0-9a-f]{64}$/.test(key)){button.disabled=false;status.textContent='Enter the complete 64-character key supplied privately by Object Detective.';return}
