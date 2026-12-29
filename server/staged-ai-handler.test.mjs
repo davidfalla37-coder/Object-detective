@@ -3,7 +3,8 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import assert from "node:assert/strict";
 import {createStagedAiHandler,configureStagedAiHandler} from "./staged-ai-handler.mjs";
-const photo="data:image/jpeg;base64,/9j/2Q==";
+// Small generated, decodable test image (not a real identification result).
+const photo='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCzRRRXoHIf/9k=';
 const identify=n=>({mode:"multi-angle-accuracy",images:Array(n<=5?n:Math.ceil(n/3)).fill(photo),photoCount:n,extractedEvidence:[]});
 const req=(body,auth="Bearer fixture")=>new Request("https://fixture.invalid",{method:"POST",headers:{authorization:auth,"content-type":"text/plain;charset=UTF-8"},body:JSON.stringify(body)});
 function fixture(route,options={}){
@@ -143,4 +144,59 @@ test("only recognized OCR and product-code fields may reach the model callback",
  const body={...identify(1),extractedEvidence:[{photoIndex:0,text:"LABEL",hidden:{account:"private"},barcodes:[{value:"0123456789012",format:"EAN_13",raw:"ignored"}]}]};
  assert.equal((await handler(req(body))).status,200);
  assert.deepEqual(calls[1][1].extractedEvidence,[{photoIndex:0,text:"LABEL",barcodes:[{value:"0123456789012",format:"EAN_13"}]}]);
+});
+
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGOs6F7JQApgIkn1qIZRDUNKAwBPkgHMD9MmbwAAAABJRU5ErkJggg==';
+const webp='data:image/webp;base64,UklGRjAAAABXRUJQVlA4ICQAAABQAQCdASoQABAAAUAmJQBOgC6gAP7Iv/ih5rewdydcXNkN4AA=';
+
+function dataBytes(uri){return Buffer.from(uri.split(",")[1],"base64");}
+function withBytes(type,bytes){return "data:image/"+type+";base64,"+bytes.toString("base64");}
+test("valid JPEG, PNG and WebP envelopes reach the model unchanged",async()=>{
+ for(const image of [photo,png,webp,'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wgARCAAMABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAP/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/aAAwDAQACEAMQAAABoKB//8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQABBQIf/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQAGPwIf/8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQABPyEf/9oADAMBAAIAAwAAABD3/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPxB//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPxB//8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQABPxAf/9k=','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAYAAABr5z2BAAAAG0lEQVR4nGOs6F65hYECwESJ5lEDRg0YPAYAAF4sAngybiaoAAAAAElFTkSuQmCC','data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvD8ACAAfQxeI1tf+BiOh/AAA=',...distinctPhotos]){
+  const {handler,calls}=fixture("free-identify");
+  const body={...identify(1),images:[image]};
+  assert.equal((await handler(req(body))).status,200);
+  assert.deepEqual(calls[1][1],body);
+ }
+});
+test("malformed base64, wrong MIME and incomplete image envelopes never reserve an investigation",async()=>{
+ const jpeg=dataBytes(photo),pngBytes=dataBytes(png),webpBytes=dataBytes(webp);
+ const wrongDimensions=Buffer.from(pngBytes);wrongDimensions.writeUInt32BE(0,16);
+ const wrongRiff=Buffer.from(webpBytes);wrongRiff.writeUInt32LE(0,4);
+ const corruptJpeg=Buffer.from(jpeg);corruptJpeg[4]=255;corruptJpeg[5]=255;
+ const bad=[
+  "data:image/jpeg;base64,A",
+  photo+"\n",
+  photo.replace(/k=$/,"l="),
+  "data:image/jpeg;base64,AAAA",
+  "data:image/jpeg;base64,/9j/2Q==",
+  photo.replace("image/jpeg","image/png"),
+  png.replace("image/png","image/webp"),
+  withBytes("jpeg",jpeg.subarray(0,-2)),
+  withBytes("jpeg",corruptJpeg),
+  withBytes("png",pngBytes.subarray(0,-12)),
+  withBytes("png",wrongDimensions),
+  withBytes("webp",webpBytes.subarray(0,-2)),
+  withBytes("webp",wrongRiff),
+ ];
+ for(const image of bad){
+  for(const route of ["free-identify","pro-identify"]){
+   const {handler,calls}=fixture(route);
+   const body={...identify(1),images:[image],purchaseToken:"fixture"};
+   assert.equal((await handler(req(body))).status,400,"Malformed "+image.slice(0,45));
+   assert.deepEqual(calls,[]);
+  }
+ }
+});
+
+test("one corrupt photo in a mixed Free investigation or grouped Pro request blocks the entire reservation",async()=>{
+ for(const [route,body] of [
+  ["free-identify",{...identify(3),images:[distinctPhotos[0],distinctPhotos[1],distinctPhotos[2]]}],
+  ["pro-identify",{...grouped(15),purchaseToken:"fixture"}]
+ ]){
+  body.images[body.images.length-1]="data:image/png;base64,AAAA";
+  const {handler,calls}=fixture(route);
+  assert.equal((await handler(req(body))).status,400);
+  assert.deepEqual(calls,[]);
+ }
 });

@@ -17,7 +17,79 @@ const routes={
 };
 const reply=(status,reason)=>Response.json({error:reason},{status,headers:{"cache-control":"no-store"}});
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
-const image=x=>typeof x==="string"&&x.length<=20*1024*1024&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(x);
+// Check the encoded image envelope before reserving any investigation. This
+// is a bounded structural check, not a decoder or a claim of visual quality.
+// Keep accepted original bytes unchanged for identification.
+function image(x){
+ if(typeof x!=="string"||x.length>20*1024*1024)return false;
+ const match=/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(x);
+ if(!match||match[0]!==x||match[2].length%4!==0)return false;
+ let bytes;try{bytes=atob(match[2]);}catch{return false;}
+ // Reject noncanonical trailing pad bits rather than accepting ambiguous data.
+ if(match[2].endsWith("=")){
+  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const pad=match[2].endsWith("==")?2:1;
+  if(alphabet.indexOf(match[2][match[2].length-pad-1])&((1<<(pad*2))-1))return false;
+ }
+ const n=bytes.length,b=i=>bytes.charCodeAt(i);
+ const be16=i=>b(i)*256+b(i+1);
+ const be32=i=>b(i)*16777216+b(i+1)*65536+b(i+2)*256+b(i+3);
+ const le32=i=>b(i)+b(i+1)*256+b(i+2)*65536+b(i+3)*16777216;
+ if(match[1]==="jpeg"){
+  if(n<16||be16(0)!==0xffd8||be16(n-2)!==0xffd9)return false;
+  let p=2,frame=false;
+  while(p<n-2){
+   if(b(p++)!==0xff)return false;
+   while(p<n-2&&b(p)===0xff)p++;
+   const marker=b(p++);
+   if(marker===0||marker===0xd8||marker===0xd9||p+2>n-2)return false;
+   const length=be16(p);
+   if(length<2||p+length>n-2)return false;
+   // The SOF segment supplies nonzero width/height and component count.
+   if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)){
+    if(length<11||!be16(p+3)||!be16(p+5)||!b(p+7)||length!==8+3*b(p+7))return false;
+    frame=true;
+   }
+   // Stop at the first scan. Entropy decoding is left to the model pipeline.
+   if(marker===0xda)return frame&&length>=8&&length===6+2*b(p+2)&&p+length<n-2;
+   p+=length;
+  }
+  return false;
+ }
+ if(match[1]==="png"){
+  if(n<45||bytes.slice(0,8)!=="\x89PNG\r\n\x1a\n"||be32(8)!==13||
+     bytes.slice(12,16)!=="IHDR"||!be32(16)||!be32(20))return false;
+  let p=8,hasData=false;
+  while(p+12<=n){
+   const length=be32(p),type=bytes.slice(p+4,p+8);
+   if(length>n-p-12)return false;
+   if(type==="IDAT"&&length>0)hasData=true;
+   if(type==="IEND")return hasData&&length===0&&p+12===n;
+   p+=length+12;
+  }
+  return false;
+ }
+ // WebP has a RIFF length, WEBP form type, and a VP8/VP8L frame. Reject
+ // truncated chunks and bogus payloads rather than treating the MIME as proof.
+ if(n<24||bytes.slice(0,4)!=="RIFF"||le32(4)!==n-8||bytes.slice(8,12)!=="WEBP")return false;
+ let p=12,hasFrame=false;
+ while(p+8<=n){
+  const type=bytes.slice(p,p+4),length=le32(p+4),start=p+8;
+  if(length>n-start||start+length+(length%2)>n)return false;
+  if(type==="VP8 "){
+   if(length<10||bytes.slice(start+3,start+6)!=="\x9d\x01\x2a"||
+      !((b(start+6)+256*b(start+7))&0x3fff)||
+      !((b(start+8)+256*b(start+9))&0x3fff))return false;
+   hasFrame=true;
+  }
+  if(type==="VP8L"){
+   if(length<5||b(start)!==0x2f||(b(start+4)&0xe0)!==0)return false;
+   hasFrame=true;
+  }
+  p=start+length+(length%2);
+ }
+ return hasFrame&&p===n;
+}
 const maxBody=20*1024*1024; // staged transport ceiling; validate real device uploads before activation
 async function readJson(request,maxBytes){
  const length=request.headers.get("content-length");
