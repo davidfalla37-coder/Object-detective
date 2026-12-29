@@ -1227,17 +1227,45 @@ function updatePhotoGuide(){
   photoTip.textContent=count===0?'Show the whole object first. Include a label or model number if visible. For watch straps, photograph both attachment points and the back of the watch; a ruler beside the strap helps show width.':count===1?'For better matching, add a close-up of the label or model number. For watch straps, show the connector and watch back.':count===2?'A final close-up of any code, connector or distinctive detail can help narrow the match.':'Extra views are ready. Photo quality does not confirm the exact model or fit.';
 }
 
+// BEGIN shared investigation deadline
+// Cancellation must release the UI even when a decoder, OCR bridge or
+// response reader does not settle. Late work is ignored, not retried.
+function odCheckInvestigationDeadline(signal){
+  if(signal.aborted)throw new DOMException('Investigation cancelled','AbortError');
+}
+function odInvestigationStep(work,signal){
+  return new Promise((resolve,reject)=>{
+    let done=false;
+    const finish=(ok,value)=>{
+      if(done)return;
+      done=true;signal.removeEventListener('abort',abort);
+      if(ok&&!signal.aborted)resolve(value);
+      else reject(signal.aborted?new DOMException('Investigation cancelled','AbortError'):value);
+    };
+    const abort=()=>finish(false,new DOMException('Investigation cancelled','AbortError'));
+    if(signal.aborted){abort();return;}
+    signal.addEventListener('abort',abort,{once:true});
+    // Always observe both outcomes, including a rejection after cancellation.
+    Promise.resolve().then(()=>{odCheckInvestigationDeadline(signal);return work();})
+      .then(value=>finish(true,value),error=>finish(false,error));
+  });
+}
+// END shared investigation deadline.
+
 identify.onclick=async()=>{
   const declaredCondition=odOwnerCondition(document.getElementById('od-capture-condition').value);
   if(!selectedFiles.length||activeInvestigation)return;
   const generation=++investigationGeneration,files=selectedFiles.slice(),controller=new AbortController();
   activeInvestigation=controller;
   const timeout=setTimeout(()=>controller.abort(),120000);
+  const step=work=>odInvestigationStep(work,controller.signal);
+  statusBox.textContent='Examining the photograph…';
   identify.disabled=true;takePhoto.disabled=true;chooseGallery.disabled=true;
   statusBox.classList.remove('hidden');errorBox.classList.add('hidden');result.classList.add('hidden');
   try{
-    const photoKey=await fingerprintFiles(files);
-    if(generation!==investigationGeneration||controller.signal.aborted)return;
+    const photoKey=await step(()=>fingerprintFiles(files));
+    if(generation!==investigationGeneration)return;
+    odCheckInvestigationDeadline(controller.signal);
     const locked=photoKey?readConfirmedResults()[photoKey]:null;
     if(locked&&locked.photo_set_key===photoKey&&locked.engine_revision==='identity-v3'){
       render({...locked,photo_set_key:photoKey,user_confirmed_result:true,owner_condition:declaredCondition},false);
@@ -1245,16 +1273,19 @@ identify.onclick=async()=>{
       return;
     }
     const startedAt=performance.now();
-    const {images:originalImages,ocrInputs}=await preparePhotoEvidence(files,files.length>5?1200:1800,controller.signal);
-    if(generation!==investigationGeneration||controller.signal.aborted)return;
+    const {images:originalImages,ocrInputs}=await step(()=>preparePhotoEvidence(files,files.length>5?1200:1800,controller.signal));
+    if(generation!==investigationGeneration)return;
+    odCheckInvestigationDeadline(controller.signal);
     statusBox.textContent='Reading labels across your photos…';
-    const [images,nativeEvidence]=await Promise.all([proEvidenceSheets(originalImages),extractOnDeviceText(ocrInputs)]);
+    const [images,nativeEvidence]=await step(()=>Promise.all([proEvidenceSheets(originalImages),extractOnDeviceText(ocrInputs)]));
     const extractedEvidence=proGroupEvidence(nativeEvidence,originalImages.length);
     // Retain all original views, composite sheets and local OCR; skip unused crop upload.
-    if(generation!==investigationGeneration||controller.signal.aborted)return;
+    if(generation!==investigationGeneration)return;
+    odCheckInvestigationDeadline(controller.signal);
     statusBox.textContent='Comparing visual evidence with product records…';
-    const response=await odAiFetch(PRIMARY_IDENTITY_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence})},'identify');
-    const data=await response.json().catch(()=>({}));
+    const response=await step(async()=>await odAiFetch(PRIMARY_IDENTITY_URL,{signal:controller.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({images,photoCount:files.length,mode:'multi-angle-accuracy',extractedEvidence})},'identify'));
+    const data=await step(()=>response.json().catch(()=>({})));
+    odCheckInvestigationDeadline(controller.signal);
     if(generation!==investigationGeneration)return;
     if(!response.ok)throw new Error(data?.error?.message||data?.error||'Investigation failed');
     if(data.engine_revision!=='identity-v3')throw new Error('The shared Android test identification engine is unavailable.');
@@ -1265,7 +1296,7 @@ identify.onclick=async()=>{
     render(resultData);
     let note=document.getElementById('od-investigation-timing');if(!note){note=document.createElement('p');note.id='od-investigation-timing';note.className='photo-guide';result.appendChild(note);}note.textContent='Investigation: '+((performance.now()-startedAt)/1000).toFixed(1)+'s (excluding photo fingerprinting)';
   }catch(error){
-    if(generation===investigationGeneration){errorBox.textContent=error.name==='AbortError'?'Investigation timed out. Please try again.':error.message||'The investigation failed. Please try again.';errorBox.classList.remove('hidden');}
+    if(generation===investigationGeneration){errorBox.textContent=(controller.signal.aborted||error.name==='AbortError')?'Investigation timed out. Please try again.':error.message||'The investigation failed. Please try again.';errorBox.classList.remove('hidden');}
   }finally{
     clearTimeout(timeout);if(generation===investigationGeneration){activeInvestigation=null;statusBox.classList.add('hidden');updatePhotoGuide();}
   }

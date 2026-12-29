@@ -1,7 +1,7 @@
 name: Protected identification transport regression (no release build)
 on:
   push:
-    branches: [quality/private-ai-client-20261229]
+    branches: [quality/private-ai-client-20261229, quality/investigation-deadline-20261229]
 permissions:
   contents: read
 jobs:
@@ -61,7 +61,7 @@ jobs:
         with:
           node-version: '24'
       - name: Server and client transport regressions
-        run: node --test server/*.test.mjs scripts/private-ai-client.test.mjs
+        run: node --test server/*.test.mjs scripts/private-ai-client.test.mjs scripts/investigation-deadline.test.mjs
       - name: Check common source and identification protections
         run: |
           python docs/release-quality-hold/shared-source/sync_shared_editions.py check --free app/src/main/assets/index-2.html --pro editions/pro/app/src/main/assets/index-2.html --ios editions/ios/app/src/main/assets/index-2.html
@@ -73,6 +73,13 @@ jobs:
           node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/android-ui-regression.test.mjs
           (cd editions/pro; node --test scripts/reference-design.test.mjs scripts/reference-family.test.mjs scripts/offline-reference-regression.test.mjs scripts/condition-result-regression.test.mjs scripts/consolidated-result.test.mjs scripts/supplier-result-regression.test.mjs scripts/type-example-reference.test.cjs scripts/pro-toolkit-regression.test.mjs)
           (cd editions/ios; node --test ../../scripts/reference-design.test.mjs ../../scripts/reference-family.test.mjs ../../scripts/offline-reference-regression.test.mjs ../../scripts/condition-result-regression.test.mjs ../../scripts/consolidated-result.test.mjs ../../scripts/supplier-result-regression.test.mjs ../../scripts/type-example-reference.test.cjs)
+      - name: Verify approved price labels and upgrade navigation without purchases
+        run: |
+          mkdir -p "$RUNNER_TEMP/od-pricing"
+          cp app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/free.html"
+          cp editions/pro/app/src/main/assets/index-2.html "$RUNNER_TEMP/od-pricing/pro.html"
+          cp editions/ios/index.html "$RUNNER_TEMP/od-pricing/ios.html"
+          OD_PRICING_CANDIDATE="$RUNNER_TEMP/od-pricing" node --test docs/release-quality-hold/shared-source/pricing-source-test.cjs
       - name: Install isolated browser for existing licensed image fixtures
         run: |
           npm install --prefix "$RUNNER_TEMP/od-browser" --no-save --no-audit --no-fund playwright@1.62.1
