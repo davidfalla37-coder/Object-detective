@@ -1,0 +1,14 @@
+[
+  {
+    "id": "01",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "file": "Nokia 3310 blue.jpg",
+    "truth": "Nokia 3310",
+    "type": "phone|handset|nokia",
+    "model": "3310",
+    "author": "Michael Brandtner",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Nokia_3310_blue.jpg"
+  }
+]
