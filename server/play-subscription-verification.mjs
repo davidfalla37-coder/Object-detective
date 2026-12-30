@@ -12,7 +12,8 @@ export function evaluatePlaySubscription(record,{productId,accountId,now=Date.no
   if(record.externalAccountIdentifiers?.obfuscatedExternalAccountId!==accountId)return DENIED('account_mismatch');
   if(!ACCESS_STATES.has(record.subscriptionState))return DENIED('inactive_subscription');
   if(!Array.isArray(record.lineItems))return DENIED('missing_line_items');
-  const expiries=record.lineItems.filter(i=>i?.productId===productId&&typeof i.expiryTime==='string').map(i=>Date.parse(i.expiryTime)).filter(n=>Number.isFinite(n)&&n>now);
+  const expiries=record.lineItems.filter(i=>i?.productId===productId&&
+    (productId!=='object_detective_pro'||['monthly','annual'].includes(i.offerDetails?.basePlanId))&&typeof i.expiryTime==='string').map(i=>Date.parse(i.expiryTime)).filter(n=>Number.isFinite(n)&&n>now);
   if(!expiries.length)return DENIED('product_missing_or_expired');
   const ack=record.acknowledgementState;
   if(!['ACKNOWLEDGEMENT_STATE_PENDING','ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'].includes(ack))return DENIED('unknown_acknowledgement_state');

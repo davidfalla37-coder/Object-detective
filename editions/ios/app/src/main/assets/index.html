@@ -681,7 +681,13 @@ h2,h3,#result .value,.visual-comparison-grid label{font-weight:600}
       <p><strong>Free · £0</strong> — photo identification (up to five photos), barcode results, reference photos and available prices, with investigation history.</p>
       <p><strong>Pro · planned subscription</strong> — up to fifteen photos, advanced reports, repair guidance, collections and selling tools.</p>
       <p>Planned UK pricing: £7.99 monthly or £69.99 annually. Actual prices, renewal terms and eligibility must be confirmed before purchase.</p>
-      <button class="secondary" id="od-view-pro-plans" type="button" style="width:100%;margin-top:8px">View Pro plans</button>
+      <button class="secondary" id="od-view-pro-plans" type="button" style="width:100%;margin-top:8px" aria-expanded="false" aria-controls="od-web-plans">View Pro plans</button>
+      <div id="od-web-plans" hidden>
+        <p><strong>Monthly</strong> · £7.99 per month</p>
+        <p><strong>Annual</strong> · £69.99 per year, saving £25.89 over twelve monthly payments.</p>
+        <p>Planned UK prices. This web preview cannot take payments.</p>
+        <button type="button" id="od-web-status" class="secondary" hidden>Check account access</button>
+      </div>
       <p class="photo-guide" id="od-plan-status" role="status">Subscriptions are not yet enabled. You can keep using Free without entering payment details.</p>
       <button class="secondary" id="od-continue-free" type="button" style="width:100%;margin-top:8px">Continue using Free</button>
       
@@ -3661,7 +3667,46 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     button.addEventListener("click",()=>showScreen(page));
   });
   document.getElementById("od-view-pro-plans").addEventListener("click",()=>{
-    document.getElementById("od-plan-status").textContent="Pro subscriptions are not enabled in this iPhone test. Free remains available; no payment has been taken.";
+    const panel=document.getElementById("od-web-plans");
+    panel.hidden=!panel.hidden;
+    const toggle=document.getElementById("od-view-pro-plans");
+    toggle.setAttribute("aria-expanded",String(!panel.hidden));
+    toggle.textContent=panel.hidden?"View Pro plans":"Hide Pro plans";
+    document.getElementById("od-plan-status").textContent="Free remains available. No payment has been taken.";
+  });
+  // Only an HTTPS account host with the same-origin status service opts in.
+  const check=document.getElementById('od-web-status');
+  const planStatus=document.getElementById('od-plan-status');
+  if(location.protocol==='https:' && document.querySelector('meta[name="od-web-account"][content="enabled"]'))check.hidden=false;
+  let leaseTimer,requestId=0;
+  function clearPlanStatus(){
+    ++requestId;
+    clearTimeout(leaseTimer);
+    planStatus.textContent='Check account access for the current plan.';
+    check.disabled=false;
+  }
+  window.addEventListener('pagehide',()=>{if(!check.hidden)clearPlanStatus()});
+  check.addEventListener('click',async()=>{
+    if(check.hidden||check.disabled)return;
+    clearPlanStatus();
+    const id=requestId;
+    check.disabled=true;
+    planStatus.textContent='Checking your account…';
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),8000);
+    try{
+      const response=await fetch('/api/plan/status',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',signal:controller.signal});
+      if(requestId!==id)return;
+      if(response.status===401){planStatus.textContent='Sign in to your Object Detective account to check access.';return;}
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(requestId!==id)return;
+      const remaining=Math.min(Date.parse(data.validUntil)-Date.now(),60000);
+      if(!(remaining>0)||!['free','pro','complimentary'].includes(data.tier))throw Error();
+      planStatus.textContent={free:'Your account has Free access.',pro:'Your account has an active Pro subscription.',complimentary:'Your account has complimentary Pro access.'}[data.tier];
+      leaseTimer=setTimeout(clearPlanStatus,remaining);
+    }catch{if(requestId===id)planStatus.textContent='Could not verify access. Please try again.';}
+    finally{clearTimeout(timeout);if(requestId===id)check.disabled=false;}
   });
   document.getElementById("od-continue-free").addEventListener("click",()=>showScreen("home"));
   showScreen("home");

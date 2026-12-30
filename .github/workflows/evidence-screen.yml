@@ -19,5 +19,9 @@ jobs:
       - run: |
           cp scripts/evidence-screen.mjs "$RUNNER_TEMP/od/"
           node "$RUNNER_TEMP/od/evidence-screen.mjs"
+          cp scripts/web-billing-screen.mjs "$RUNNER_TEMP/od/"
+          node "$RUNNER_TEMP/od/web-billing-screen.mjs"
+      - if: always()
+        run: node --test server/*.test.mjs
       - if: always()
         run: node --test scripts/evidence-prompt.test.mjs release-gate/rear-camera.test.mjs scripts/history-restore.test.mjs scripts/reference-remaining-20261230.test.mjs
