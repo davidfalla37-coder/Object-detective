@@ -1,0 +1,41 @@
+[
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "file": "Kugellager1 hg.jpg",
+    "truth": "SKF ball bearing",
+    "type": "ball bearing|rolling.element bearing|radial bearing",
+    "model": "\\bSKF\\b",
+    "author": "Hannes Grobe",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kugellager1_hg.jpg",
+    "width": 960
+  },
+  {
+    "id": "04",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "file": "ABB ESB 20-20.JPG",
+    "truth": "ABB ESB 20-20 two-pole relay/installation contactor",
+    "type": "relay|contactor",
+    "model": "ESB\\s*20\\s*[-– ]?\\s*20",
+    "author": "Dmitry G (cropped by Jbarta)",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:ABB_ESB_20-20.JPG",
+    "width": 500
+  },
+  {
+    "id": "06",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "file": "Moka Express sideview.png",
+    "truth": "Bialetti Moka Express stovetop coffee maker",
+    "type": "moka|coffee pot|stovetop.*(?:coffee|espresso)|espresso maker",
+    "model": "bialetti|moka express",
+    "author": "Hans Chr. R., derivative by Saibo",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Moka_Express_sideview.png",
+    "width": 960
+  }
+]

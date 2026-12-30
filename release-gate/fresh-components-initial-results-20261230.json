@@ -1,0 +1,209 @@
+[
+  {
+    "id": "01",
+    "edition": "Android Free",
+    "groundTruth": "CV joint with split ABS tone ring",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:CV_Joint_with_broken_tone_ring.JPG",
+      "author": "Kiwiev",
+      "license": "CC0 1.0",
+      "sha256": "6722f43265fe8289e323274f161a20eed1177953eb0a381ab67e8e00d2f9bf12",
+      "original_dimensions": [
+        5456,
+        3632
+      ],
+      "input_dimensions": [
+        1450,
+        965
+      ],
+      "ready": true
+    },
+    "elapsed_ms": 11564,
+    "object": "Outer driveshaft constant-velocity (CV) joint assembly with splined hub stub and toothed ABS ring",
+    "exact": "Exact model not confirmed",
+    "confidence": "98%",
+    "timing": "Investigation: 11.3s · Photo preparation: 0.1s · Text reading: 0.0s · Service: 11.2s",
+    "engine": {
+      "object": "Outer driveshaft constant-velocity (CV) joint assembly with splined hub stub and toothed ABS ring",
+      "category": "Automotive drivetrain component",
+      "brand": "Unknown",
+      "manufacturer": "Unknown",
+      "model": "Unknown",
+      "model_number": "Unknown",
+      "part_number": "Unknown",
+      "exact_match_status": "not_confirmed",
+      "exact_match_evidence": "The geometry identifies the joint type, but no maker or part reference is legible.",
+      "confidence": 0.98,
+      "identifying_clues": "Exposed ball cage, internally splined bore, externally splined stub with threaded tip, and circumferential toothed ring.",
+      "next_photo": "If safe and accessible, photograph the identification label, connector and mounting features.",
+      "compatible_vehicles": "Not confirmed",
+      "is_vehicle_part": true,
+      "engine_revision": "identity-v3"
+    },
+    "type_match": false,
+    "source_detail_match": null,
+    "reference": {
+      "loaded": false,
+      "shown": false,
+      "src": null
+    },
+    "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+    "httpStatus": 200,
+    "actualRequests": 1,
+    "endpoint": "/functions/v1/investigate-object-preview",
+    "http_ms": 11226,
+    "referenceSearchBlocked": 0,
+    "pass": false
+  },
+  {
+    "id": "02",
+    "edition": "Android Pro",
+    "groundTruth": "Automotive turbocharger (no model asserted by source)",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:Turbocharger-1-.jpg",
+      "author": "Bobbobson",
+      "license": "CC BY 3.0",
+      "sha256": "6225068ccfe96cef78f476aa23752a18d9030562f18f528d5218c329f10ebf70",
+      "original_dimensions": [
+        432,
+        420
+      ],
+      "input_dimensions": [
+        432,
+        420
+      ],
+      "ready": true
+    },
+    "elapsed_ms": 10877,
+    "object": "Exhaust-driven engine turbocharger assembly",
+    "exact": "Exact model not confirmed",
+    "confidence": "99%",
+    "timing": "Investigation: 10.6s (excluding photo fingerprinting)",
+    "engine": {
+      "object": "Exhaust-driven engine turbocharger assembly",
+      "category": "Engine forced-induction component",
+      "brand": "Unknown",
+      "manufacturer": "Unknown",
+      "model": "Unknown",
+      "model_number": "Unknown",
+      "part_number": "Unknown",
+      "exact_match_status": "not_confirmed",
+      "exact_match_evidence": "No readable maker or model marking is visible on the assembly.",
+      "confidence": 0.99,
+      "identifying_clues": "Rectangular four-bolt turbine flange, round compressor inlet, angled compressor outlet and central bearing housing.",
+      "next_photo": "If safe and accessible, photograph the identification label and mounting/connector details. Useful distinguishing features: compressor and turbine housings, identification plate.",
+      "compatible_vehicles": "Not confirmed",
+      "is_vehicle_part": true,
+      "engine_revision": "identity-v3"
+    },
+    "type_match": true,
+    "source_detail_match": null,
+    "reference": {
+      "loaded": false,
+      "shown": false,
+      "src": null
+    },
+    "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+    "httpStatus": 200,
+    "actualRequests": 1,
+    "endpoint": "/functions/v1/investigate-object-free-preview",
+    "http_ms": 10595,
+    "referenceSearchBlocked": 0,
+    "pass": true
+  },
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "groundTruth": "SKF ball bearing",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:Kugellager1_hg.jpg",
+      "author": "Hannes Grobe",
+      "license": "CC BY-SA 4.0",
+      "ready": false,
+      "error": "HTTP Error 429: Too many requests (f061ab2)"
+    },
+    "error": "Source photo unavailable"
+  },
+  {
+    "id": "04",
+    "edition": "Android Free",
+    "groundTruth": "ABB ESB 20-20 two-pole relay/installation contactor",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:ABB_ESB_20-20.JPG",
+      "author": "Dmitry G (cropped by Jbarta)",
+      "license": "CC BY-SA 3.0",
+      "ready": false,
+      "error": "HTTP Error 429: Too many requests (f061ab2)"
+    },
+    "error": "Source photo unavailable"
+  },
+  {
+    "id": "05",
+    "edition": "Android Pro",
+    "groundTruth": "1840 Penny Black British postage stamp",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:Penny_black.jpg",
+      "author": "General Post Office of the United Kingdom",
+      "license": "Public domain",
+      "sha256": "c7772b3e160dfff7d22325f885524705f444446d39fb1629804e9b51d5d6e10a",
+      "original_dimensions": [
+        490,
+        570
+      ],
+      "input_dimensions": [
+        490,
+        570
+      ],
+      "ready": true
+    },
+    "elapsed_ms": 8530,
+    "object": "British Penny Black one-penny postage stamp (design identified; originality unverified)",
+    "exact": "Exact model not confirmed",
+    "confidence": "99%",
+    "timing": "Investigation: 8.3s (excluding photo fingerprinting)",
+    "engine": {
+      "object": "British Penny Black one-penny postage stamp (design identified; originality unverified)",
+      "category": "Philately — early British postage stamps",
+      "brand": "Unknown",
+      "manufacturer": "",
+      "model": "Penny Black design",
+      "model_number": "Unknown",
+      "part_number": "",
+      "exact_match_status": "not_confirmed",
+      "exact_match_evidence": "The inscriptions and corner layout identify the design, but M–H is a sheet position, not a unique printing-plate identifier.",
+      "confidence": 0.99,
+      "identifying_clues": "“POSTAGE”, “ONE PENNY”, left-facing crowned Victoria, upper corner stars, and lower letters M and H.",
+      "next_photo": "Photograph the entire reverse in transmitted light to reveal any watermark, thinning or repairs.",
+      "compatible_vehicles": "",
+      "is_vehicle_part": false,
+      "engine_revision": "identity-v3"
+    },
+    "type_match": true,
+    "source_detail_match": true,
+    "reference": {
+      "loaded": false,
+      "shown": false,
+      "src": null
+    },
+    "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+    "httpStatus": 200,
+    "actualRequests": 1,
+    "endpoint": "/functions/v1/investigate-object-free-preview",
+    "http_ms": 8212,
+    "referenceSearchBlocked": 0,
+    "pass": true
+  },
+  {
+    "id": "06",
+    "edition": "iPhone web",
+    "groundTruth": "Bialetti Moka Express stovetop coffee maker",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:Moka_Express_sideview.png",
+      "author": "Hans Chr. R., derivative by Saibo",
+      "license": "CC BY-SA 3.0",
+      "ready": false,
+      "error": "HTTP Error 429: Too many requests (f061ab2)"
+    },
+    "error": "Source photo unavailable"
+  }
+]
