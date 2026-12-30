@@ -1,0 +1,15 @@
+name: Rear camera handset previews
+on:
+  push:
+    branches: [quality/rear-camera-handset-20261230]
+permissions:
+  contents: read
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ls .github/workflows
+          git ls-files | grep -Ei '(launcher|icon|signing|keystore|build.*apk|preview.*sh)' | head -100
+          grep -lE 'proInstall|previewInstall' .github/workflows/*.yml | tail -50
