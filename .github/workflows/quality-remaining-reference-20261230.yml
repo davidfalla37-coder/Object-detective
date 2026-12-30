@@ -1,0 +1,39 @@
+name: Remaining reference-photo and handset-style regression (no AI use or release)
+on:
+  push:
+    branches: [quality/deep-identification-20261230]
+    paths: ['.github/workflows/quality-remaining-reference-20261230.yml']
+permissions:
+  contents: read
+jobs:
+  controlled:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: All 383 previous checks and new fallback and near-copy checks
+        run: node --test scripts/deep-identification-20261230.test.mjs scripts/deep-reference-20261230.test.mjs scripts/reference-host-accessory-20261230.test.mjs scripts/reference-remaining-20261230.test.mjs scripts/exact-model-accuracy.test.mjs scripts/identity-engine.test.mjs scripts/identification-parity.test.mjs scripts/automotive-reference.test.mjs scripts/product-catalogue.test.mjs scripts/reference-model-conflict.test.mjs scripts/remote-reference-subject.test.mjs scripts/history-restore.test.mjs scripts/barcode-upce-boundary.test.mjs
+  browser-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-replay" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-replay/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test actual three-edition UI from gallery through reference display; no AI network
+        run: NODE_PATH="$RUNNER_TEMP/od-replay/node_modules" node release-gate/remaining-reference-replay-20261230.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: remaining-reference-ui-results
+          path: remaining-reference-ui-results.json
+          if-no-files-found: ignore
+          retention-days: 7

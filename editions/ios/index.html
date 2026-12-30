@@ -1182,6 +1182,30 @@ function loadImage(input){
 }
 
 // Keep at most two original camera images decoded while preparing a request.
+// A tiny in-memory pixel signature is used only to reject near copies of
+// the user's own photograph. It is NOT a visual similarity/model classifier.
+// Never send signatures or additional user photographs to an image provider.
+const odReferenceSignatures=new WeakMap();
+function odReferenceImageSignature(image){
+  try{
+    const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
+    if(w<32||h<32)return null;
+    const canvas=document.createElement('canvas');canvas.width=24;canvas.height=24;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,24,24);ctx.drawImage(image,0,0,24,24);
+    const rgba=ctx.getImageData(0,0,24,24).data,rgb=new Uint8Array(24*24*3);
+    let sum=0,squares=0;
+    for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];const y=.299*rgba[i]+.587*rgba[i+1]+.114*rgba[i+2];sum+=y;squares+=y*y;}
+    const texture=Math.sqrt(Math.max(0,squares/576-(sum/576)**2));canvas.width=canvas.height=0;
+    return {aspect:w/h,rgb,texture};
+  }catch{return null;} // A provider without CORS must not break image display.
+}
+function odReferenceNearCopy(a,b){
+  if(!a||!b||!a.aspect||!b.aspect||a.rgb?.length!==1728||b.rgb?.length!==1728||Math.min(a.texture,b.texture)<12||Math.abs(Math.log(a.aspect/b.aspect))>.025)return false;
+  let error=0,large=0;
+  for(let i=0;i<a.rgb.length;i++){const d=Math.abs(a.rgb[i]-b.rgb[i]);error+=d;if(d>15)large++;}
+  return error/a.rgb.length<=3.5&&large/a.rgb.length<=.025;
+}
 async function preparePhotoEvidence(files,maxSide,signal){
   const images=[],ocrInputs=[];
   for(let start=0;start<files.length;start+=2){
@@ -1189,6 +1213,7 @@ async function preparePhotoEvidence(files,maxSide,signal){
     const decoded=await Promise.all(files.slice(start,start+2).map(loadImage));
     try{
       if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+      for(let j=0;j<decoded.length;j++){const signature=odReferenceImageSignature(decoded[j]);if(signature)odReferenceSignatures.set(files[start+j],signature);}
       const [photos,labels]=await Promise.all([buildInvestigationImages(decoded,maxSide,.86),buildOcrInputs(decoded)]);
       images.push(...photos);
       for(const entry of labels)ocrInputs.push({...entry,photoIndex:start+entry.photoIndex});
@@ -1640,6 +1665,10 @@ function refCategoryExamples(data){
   // Reviewed independent original photographs, remote only. Exact or family
   // results still rank above these same-type examples. Never infer fitment.
   const type=refTypeExampleSpec(data)?.query;
+  if(type==="automotive brake caliper")return [{imageUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Brake_caliper_honda_jazz.jpg/330px-Brake_caliper_honda_jazz.jpg",originalUrl:"https://upload.wikimedia.org/wikipedia/commons/6/60/Brake_caliper_honda_jazz.jpg",sourceUrl:"https://commons.wikimedia.org/wiki/File:Brake_caliper_honda_jazz.jpg",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0/",title:"Honda Jazz brake caliper — different vehicle; fitment is not verified",credit:"Tharish — CC BY-SA 3.0 · Wikimedia Commons · unmodified photograph",score:-25,categoryOnly:true}];
+  if(type==="programmable logic controller")return [{imageUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Allen_Bradley_PLC.jpeg/330px-Allen_Bradley_PLC.jpeg",originalUrl:"https://upload.wikimedia.org/wikipedia/commons/d/dc/Allen_Bradley_PLC.jpeg",sourceUrl:"https://commons.wikimedia.org/wiki/File:Allen_Bradley_PLC.jpeg",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/",title:"Allen Bradley PLC — different manufacturer and controller model",credit:"Rahat — CC BY-SA 4.0 · Wikimedia Commons · unmodified photograph",score:-25,categoryOnly:true}];
+  if(type==="maple leaf")return [{imageUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Leaf_of_Japanese_maple_tree.jpg/250px-Leaf_of_Japanese_maple_tree.jpg",originalUrl:"https://upload.wikimedia.org/wikipedia/commons/3/3b/Leaf_of_Japanese_maple_tree.jpg",sourceUrl:"https://commons.wikimedia.org/wiki/File:Leaf_of_Japanese_maple_tree.jpg",licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/",title:"Japanese maple leaf example — species/cultivar of your specimen not confirmed",credit:"Stex-1999 — CC0 1.0 · Wikimedia Commons · unmodified photograph",score:-25,categoryOnly:true}];
+  if(type==="British pre-decimal halfpenny")return [{imageUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/England_half_penny_1936_(A).jpg/250px-England_half_penny_1936_(A).jpg",originalUrl:"https://upload.wikimedia.org/wikipedia/commons/1/1c/England_half_penny_1936_(A).jpg",sourceUrl:"https://commons.wikimedia.org/wiki/File:England_half_penny_1936_(A).jpg",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0/",title:"1936 British halfpenny — different date and design",credit:"Philippe Giabbanelli — CC BY-SA 3.0 · Wikimedia Commons · unmodified photograph",score:-25,categoryOnly:true}];
   if(type==='laptop docking station')return [{imageUrl:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Dell_E-Port_II_PR03X-2200.jpg/330px-Dell_E-Port_II_PR03X-2200.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/a/a0/Dell_E-Port_II_PR03X-2200.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Dell_E-Port_II_PR03X-2200.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',title:'Dell E-Port II PR03X laptop docking station — not a match to the identified model',credit:'© Raimond Spekking / CC BY-SA 4.0 (via Wikimedia Commons)',score:-30,categoryOnly:true}];
   if(type==='uninterruptible power supply')return [{imageUrl:'https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:APC_BR700G-TW_20140114.jpg',licenseUrl:'https://creativecommons.org/licenses/by/2.0/',title:'APC Back-UPS Pro 700 BR700G-TW — same type only, model and rating not verified',credit:'MiNe (sfmine79) — CC BY 2.0 · Wikimedia Commons',score:-30,categoryOnly:true}];
   if(type==='digital multimeter')return [{imageUrl:'https://upload.wikimedia.org/wikipedia/commons/b/b4/Fluke_17B.jpg',originalUrl:'https://upload.wikimedia.org/wikipedia/commons/b/b4/Fluke_17B.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Fluke_17B.jpg',licenseUrl:'https://creativecommons.org/licenses/by-sa/2.0/',title:'Fluke 17B digital multimeter — different model and electrical specifications',credit:'jonno85uk — CC BY-SA 2.0 · Wikimedia Commons',score:-30,categoryOnly:true}];
@@ -1744,9 +1773,16 @@ function refNamedProductCandidate(data,page){
 // The object type must be unambiguous, confidence high, and the original file
 // title must independently name that specific type. No extra AI request.
 function refTypeExampleSpec(data){
-  if(data.identity_evidence_blocked||data.identity_model_disputed||data.is_vehicle_part===true||!Number.isFinite(Number(data.confidence))||Number(data.confidence)<.85)return null;
+  if(data.identity_evidence_blocked||data.identity_model_disputed||!Number.isFinite(Number(data.confidence))||Number(data.confidence)<.85)return null;
   const primary=refPrimaryObject(data);
   if(/\b(?:possibly|maybe|either|or|unidentified|unknown)\b/i.test(primary))return null;
+  // Only this explicit road-vehicle component gets a generic illustrative
+  // fallback; it does not imply a matching make, mounting arrangement or fitment.
+  if(data.is_vehicle_part===true){
+    if(/\bbrake calip(?:er|re)s?\b/i.test(primary)&&!/\b(?:bicycle|bike|motorcycle|motorbike|brake pad|seal|repair kit|piston|bracket|adapter|banjo|hose|tool|diagram|toy|replica)\b/i.test(primary))
+      return {query:'automotive brake caliper',pattern:/\b(?:brake calip(?:er|re)s?|disc brake calip(?:er|re)s?)\b/i};
+    return null;
+  }
   // A die-cast model car is itself an object type. Do not show a road car
   // simply because the model depicts one, or a toy when identifying a car.
   const dieCastCar=/\b(?:die[ -]?cast|die cast)\b.*\b(?:car|vehicle|automobile)\b|\b(?:car|vehicle|automobile)\b.*\b(?:die[ -]?cast|die cast)\b/i;
@@ -1755,6 +1791,11 @@ function refTypeExampleSpec(data){
   if(/\b(?:toy|replica|miniature|scale model|replacement|accessor(?:y|ies)|spare|parts?|charger|charging|strap|cover|case|stand|holder|attachment|mount|manual|diagram|logo)\b/i.test(primary))return null;
   if(/\brear derailleur\b/i.test(primary)&&/\b(?:hanger|jockey wheel|pulley|shifter|chainring|cassette|cage|mounting bracket)\b/i.test(primary))return null;
   const types=[
+    ['programmable logic controller',/\b(?:programmable logic (?:relay )?controller|programmable logic relay|PLC controller|industrial PLC)\b/i],
+    ['single-board computer',/\bsingle[- ]board computer\b/i],
+    ['camera lens',/\b(?:camera lens|photographic lens|autofocus prime lens)\b/i],
+    ['British pre-decimal halfpenny',/\b(?:British|UK|England|English)\b.*\b(?:pre[- ]decimal )?half[ -]?penny\b/i],
+    ['maple leaf',/\b(?:maple leaf|maple leaves|leaf of (?:a )?(?:Japanese |red )?maple)\b/i],
     ['cordless drill',/\bcordless\s+(?:hammer\s+)?drill\b/i],
     ['digital camera',/\b(?:digital camera|digital single[- ]lens reflex camera|dslr camera)\b/i],
     ['game controller',/\b(?:game(?:s|pad)?\s+controller|video game controller|gamepad|gaming controller)\b/i],
@@ -1790,7 +1831,14 @@ function refTypeExampleSpec(data){
     ['tripod',/\b(?:camera|photographic) tripod\b/i]
   ];
   const hits=types.filter(x=>x[1].test(primary));
-  return hits.length===1?{query:hits[0][0],pattern:hits[0][1]}:null;
+  if(hits.length!==1)return null;
+  const [query,pattern]=hits[0];
+  if(query==='programmable logic controller'&&/\b(?:programming cable|programmer|terminal block|control panel|cabinet|I\/O module|interface|power supply|software|trainer)\b/i.test(primary))return null;
+  if(query==='single-board computer'&&/\b(?:chip|processor|heatsink|power supply|expansion board|carrier board|daughterboard)\b/i.test(primary))return null;
+  if(query==='camera lens'&&!refHostAccessoryCompatible('camera lens',primary))return null;
+  if(query==='British pre-decimal halfpenny'&&(!/\bpre[- ]decimal\b|\b(?:17\d\d|18\d\d|19[0-6]\d|1970)\b/i.test(primary)||/\b(?:post[- ]decimal|token|stamp|postage|replica|reproduction)\b/i.test(primary)))return null;
+  if(query==='maple leaf'&&/\b(?:flag|logo|emblem|coin|badge|stamp|tattoo|drawing|artwork|jewellery|jewelry|ornament|maple syrup|artificial|plastic)\b/i.test(primary))return null;
+  return {query,pattern};
 }
 function refTypeExampleCandidate(data,page){
   if(!refHostAccessoryCompatible(refPrimaryObject(data),page?.title))return null;
@@ -1804,6 +1852,13 @@ function refTypeExampleCandidate(data,page){
   const upsTitle=/\bUPS\b/i.test(title)&&/\buninterruptible power suppl(?:y|ies)\b/i.test(desc);
   const titleMatch=spec?.pattern.test(title)||(spec?.query==='laptop docking station'&&dockTitle&&dockDesc)||(spec?.query==='uninterruptible power supply'&&upsTitle);
   if(!spec||!titleMatch||(!spec.toy&&/\b(?:toy|replica|miniature|scale model)\b/i.test(title))||/\b(?:accessor(?:y|ies)|replacement|compatible|fits|for use with|spares?|parts?|case|cover|strap|charger|charging|battery pack|stand|holder|attachment|mount|opened|disassembled|broken|diagram|illustration|drawing|render|logo|manual|screenshot|poster|advertisement|packaging|box|patent|waveform|oscillogram|oscilloscope|circuit|schematic|prototype|test results|performance graph)\b/i.test(title))return null;
+  // New narrowly scoped type examples must depict the primary subject.
+  if(spec.query==='automotive brake caliper'&&(/\b(?:bicycle|bike|motorcycle|motorbike|brake pads?|seal|repair kit|piston|bracket|adapter|banjo|hose|tool|CAD|wheel)\b/i.test(title)||!/\b(?:car|automotive|vehicle|Honda|Toyota|Ford|Renault|VW|Volkswagen|Audi|Fiat|BMW|Mercedes|Vauxhall|Opel|Nissan|Peugeot|Skoda|Volvo|Hyundai|Kia|Mazda|Seat|Citroen|Jaguar|Land Rover)\b/i.test(title)))return null;
+  if(spec.query==='programmable logic controller'&&/\b(?:programming|programmer|terminal|control panel|cabinet|rack|I\/O|input.output|relay only|power supply|software|training|interface)\b/i.test(title))return null;
+  if(spec.query==='single-board computer'&&/\b(?:chip|processor|heatsink|case|power supply|expansion board|carrier board|daughterboard)\b/i.test(title))return null;
+  if(spec.query==='camera lens'&&(/\b(?:cap|filter|hood|adapter|mount ring|camera body|lens cleaning)\b/i.test(title)||!refHostAccessoryCompatible('camera lens',title)))return null;
+  if(spec.query==='British pre-decimal halfpenny'&&(/\b(?:new half|decimal half|post.decimal|half penny stamp|half penny token|halfpenny token|half penny postage|reproduction|replica)\b/i.test(title.replace(/pre[- ]decimal/gi,''))||!/\b(?:17|18|19[0-6])\d{1,2}\b/.test(title)))return null;
+  if(spec.query==='maple leaf'&&/\b(?:flag|logo|emblem|coin|badge|stamp|tattoo|drawing|artwork|jewellery|jewelry|ornament|maple syrup)\b/i.test(title))return null;
   // Avoid showing an adjacent device, i.e. a laptop on a dock hidden by the laptop,
   // for a particular docking-station investigation. The title must name a dock.
   if(spec.query==='laptop docking station'&&/\b(?:with|installed|connected|mounted|phone|smartphone|tablet|console|controller|boat|ship|marine)\b/i.test(title))return null;
@@ -2195,10 +2250,19 @@ async function loadVisualReference(data,targetContainer){
       return;
     }
     attempted.add(keyFor(payload));
-    let triedRemoteFallback=false;
+    let triedRemoteFallback=false,triedCorsFallback=false,duplicateSkipped=false;
+    const originals=typeof odReferenceSignatures==='undefined'?[]:selectedFiles.map(file=>odReferenceSignatures.get(file)).filter(Boolean);
+    const unavailableAfterCopy=(temporary=false)=>{
+      odReferenceUnavailable(empty,note,official,search,temporary);
+      if(duplicateSkipped)note.textContent='A copy of your original photograph was skipped. No separate matching photograph could be displayed. '+note.textContent;
+    };
     const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
-    const startImage=url=>{
+    const startImage=(url,forceNoCors=false)=>{
       clearReferenceImageTimer();
+      // Anonymous CORS permits local pixel comparison. If the server does
+      // not allow it, retry ordinary display without claiming verification.
+      if(!forceNoCors&&originals.length&&refMediaUrl(url))referenceImage.crossOrigin='anonymous';
+      else referenceImage.removeAttribute('crossorigin');
       referenceImageTimer=setTimeout(()=>{if(active())referenceImage.onerror?.();},6500);
       referenceImage.src=url;
     };
@@ -2212,7 +2276,7 @@ async function loadVisualReference(data,targetContainer){
         referenceImage.removeAttribute('src');referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');credit.textContent='';
         panel.querySelector('.feedback-actions').style.display='none';empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Checking the remaining reference sources…';return true;
       }
-      waitingForPhoto=false;payload=next;attempted.add(keyFor(next));triedRemoteFallback=false;referenceDisplayedKey='';
+      waitingForPhoto=false;payload=next;attempted.add(keyFor(next));triedRemoteFallback=false;triedCorsFallback=false;referenceDisplayedKey='';
       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
       empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
@@ -2221,7 +2285,17 @@ async function loadVisualReference(data,targetContainer){
     referenceNextCandidate=nextCandidate;
     const handleLoaded=()=>{
       if(!active())return;
-      clearReferenceImageTimer();referenceDisplayedKey=keyFor(payload);
+      clearReferenceImageTimer();
+      if(typeof odReferenceImageSignature==='function'&&typeof odReferenceNearCopy==='function'){
+        const candidate=odReferenceImageSignature(referenceImage),shownOriginal=odReferenceImageSignature(userImage);
+        if(candidate&&[...originals,shownOriginal].some(original=>odReferenceNearCopy(original,candidate))){
+          duplicateSkipped=true;referenceRejectedKeys.add(keyFor(payload));
+          if(nextCandidate())return;
+          referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;referenceImage.removeAttribute('src');referenceImage.style.display='none';
+          unavailableAfterCopy();return;
+        }
+      }
+      referenceDisplayedKey=keyFor(payload);
       source.href=typeof payload.sourceUrl==='string'&&payload.sourceUrl.startsWith('https://')?payload.sourceUrl:'#';
       if(source.href!=='#')source.removeAttribute('aria-disabled');
       empty.classList.add('hidden');referenceImage.style.display='block';source.style.display='inline-block';panel.querySelector('.feedback-actions').style.display='grid';credit.textContent=payload.credit||'Reference source details available on the source page.';if(payload.licenseUrl){const licence=document.createElement('a');licence.id='od-reference-license';licence.href=payload.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=' Licence';credit.appendChild(licence)}
@@ -2230,15 +2304,16 @@ async function loadVisualReference(data,targetContainer){
     const handleFailed=()=>{
       if(!active())return;
       clearReferenceImageTimer();
+      if(!triedCorsFallback&&referenceImage.crossOrigin==='anonymous'){triedCorsFallback=true;startImage(referenceImage.src,true);return;}
       if(!triedRemoteFallback&&refMediaUrl(payload.originalUrl||payload.imageUrl)&&referenceImage.src!==(payload.originalUrl||payload.imageUrl)){
-        triedRemoteFallback=true;
+        triedRemoteFallback=true;triedCorsFallback=false;
         startImage(payload.originalUrl||payload.imageUrl);
         return;
       }
       downloadFailed=true;
       if(nextCandidate())return;
       referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
-      referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');odReferenceUnavailable(empty,note,official,search,true);
+      referenceImage.removeAttribute('src');referenceImage.style.display='none';empty.classList.remove('hidden');unavailableAfterCopy(true);
     };
     referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;
     startImage(refImageSource(payload));
@@ -2250,7 +2325,7 @@ async function loadVisualReference(data,targetContainer){
       if(waitingForPhoto){
         if(!nextCandidate()){
           referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;
-          odReferenceUnavailable(empty,note,official,search,incomplete||downloadFailed);
+          unavailableAfterCopy(incomplete||downloadFailed);
         }else{referenceImage.onload=handleLoaded;referenceImage.onerror=handleFailed;}
       }
     },()=>{
