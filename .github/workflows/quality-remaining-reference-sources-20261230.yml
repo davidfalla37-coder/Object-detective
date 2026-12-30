@@ -29,3 +29,5 @@ jobs:
 # Corrected extraction of reviewed source entries.
 
 # Normalize permitted source campaign parameters and CC0 metadata spelling.
+
+# Treat HTTP headers case-insensitively and test reviewed-original fallback.

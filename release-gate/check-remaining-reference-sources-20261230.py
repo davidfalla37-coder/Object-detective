@@ -11,7 +11,7 @@ titles=[urllib.parse.unquote(x["sourceUrl"].split("/wiki/")[-1]).replace("_"," "
 p=urllib.parse.urlencode({"action":"query","titles":"|".join(titles),"prop":"imageinfo","iiprop":"url|extmetadata|mime","iiurlwidth":"330","format":"json","origin":"*","maxlag":"5"})
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=35) as r:
-        return r.read(20_000_001), dict(r.headers)
+        return r.read(20_000_001), {k.lower():v for k,v in r.headers.items()}
 rows=[]
 limited=False
 try:
@@ -35,13 +35,14 @@ try:
             time.sleep(8)
             try:
                 data,h=get(source["imageUrl"]);row["download"]="thumbnail"
-            except urllib.error.HTTPError as e:
-                if e.code==429:raise
+                if not h.get('content-type','').startswith('image/') or not data:raise ValueError('Thumbnail did not return an image')
+            except (urllib.error.HTTPError, ValueError) as e:
+                if isinstance(e,urllib.error.HTTPError) and e.code==429:raise
                 time.sleep(8);data,h=get(source["originalUrl"]);row["download"]="original"
-            assert len(data)<=20_000_000 and h.get("Content-Type","").startswith("image/"),"Image MIME/size invalid"
+            assert len(data)<=20_000_000 and h.get("content-type","").startswith("image/"),"Image MIME/size invalid"
             with Image.open(io.BytesIO(data)) as im:
                 im.load();row["dimensions"]=list(im.size)
-            row["cors"]=h.get("Access-Control-Allow-Origin","")
+            row["cors"]=h.get("access-control-allow-origin","")
             row["pass"]=True
         except Exception as e:
             if isinstance(e,urllib.error.HTTPError) and e.code==429:limited=True

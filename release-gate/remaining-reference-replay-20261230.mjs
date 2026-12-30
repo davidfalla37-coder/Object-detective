@@ -44,7 +44,7 @@ try{
     if(['thumb.wikimedia.org','upload.wikimedia.org'].includes(u.hostname)){
       requests.push({url,origin:req.headers().origin||''});
       const isCopy=u.pathname.includes('/copy.jpg');
-      if(scenario.mode==='cors-fallback'&&req.headers().origin) return route.fulfill({status:200,contentType:'image/jpeg',body:different});
+      if(scenario.mode==='cors-fallback'&&req.headers().origin) return route.abort('failed');
       return route.fulfill({status:200,headers,contentType:'image/jpeg',body:isCopy?duplicate:different});
     }
     return route.abort();
@@ -52,7 +52,7 @@ try{
    await page.goto('https://od-replay.local/',{waitUntil:'domcontentloaded',timeout:20000});
    await page.waitForFunction(()=>typeof window.odShowScreen==='function',null,{timeout:10000});
    const count=scenario.mode==='duplicate-next'?limit:scenario.mode==='fallback'&&scenario.id==='02'?2:1;
-   const generated=await page.evaluate(count=>{
+   const generated=await page.evaluate(async count=>{
      const make=(seed,scale,quality)=>{
        const c=document.createElement('canvas');c.width=Math.round(640*scale);c.height=Math.round(480*scale);const x=c.getContext('2d');x.scale(scale,scale);
        x.fillStyle='rgb('+((seed*11)%200)+','+((seed*29)%200)+','+((seed*43)%200)+')';x.fillRect(0,0,640,480);
@@ -60,7 +60,10 @@ try{
        x.fillStyle='#fff';x.font='bold 54px sans-serif';x.fillText('QA photo '+seed,35,400);
        return c.toDataURL('image/jpeg',quality).split(',')[1];
      };
-     return {inputs:Array.from({length:count},(_,i)=>make(i+1,1,.93)),duplicate:make(count,.75,.88),different:make(77,1,.9)};
+     const inputs=Array.from({length:count},(_,i)=>make(i+1,1,.93));
+     const im=new Image();im.src='data:image/jpeg;base64,'+inputs.at(-1);await im.decode();
+     const resized=document.createElement('canvas');resized.width=480;resized.height=360;const rc=resized.getContext('2d');rc.imageSmoothingQuality='high';rc.drawImage(im,0,0,480,360);
+     return {inputs,duplicate:resized.toDataURL('image/jpeg',.88).split(',')[1],different:make(77,1,.9)};
    },count);
    fixtures=generated.inputs.map((b,i)=>({name:'test-'+(i+1)+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(b,'base64')}));
    duplicate=Buffer.from(generated.duplicate,'base64');different=Buffer.from(generated.different,'base64');
@@ -73,7 +76,7 @@ try{
    assert.equal(posted,1);assert.equal(body.photoCount,count);assert.equal(body.images.length,count>5?Math.ceil(count/3):count);
    record.photoCount=count;record.transmittedImageCount=body.images.length;record.object=await page.locator('#object').textContent();record.note='';
    if(scenario.mode==='duplicate-only'){
-    await page.waitForFunction(()=>/copy of your original photograph was skipped/i.test(document.getElementById('visual-reference-note').textContent),null,{timeout:15000});
+    await page.waitForFunction(()=>/copy of your original photograph was skipped/i.test(document.getElementById('visual-reference-note').textContent)||document.getElementById('visual-reference-image').style.display==='block',null,{timeout:15000});assert.match(await page.locator('#visual-reference-note').textContent(),/copy of your original photograph was skipped/i);
     assert.equal(await page.locator('#visual-reference-image').evaluate(e=>e.style.display==='none'),true);
    }else{
     await page.waitForFunction(()=>{const img=document.getElementById('visual-reference-image');return img.naturalWidth>0&&img.style.display==='block';},null,{timeout:20000});
@@ -97,7 +100,7 @@ try{
    await page.locator('.od-new-investigation').click();
    await page.waitForFunction(()=>document.getElementById('result').classList.contains('hidden')&&document.getElementById('identify').disabled,null,{timeout:7000});
    record.pass=true;
-  }catch(e){record.error=String(e.message).slice(0,550);record.diagnostics=diagnostics.slice(-10);record.detail=await page.evaluate(()=>({reference:document.getElementById('visual-reference-image')?.src?.slice(0,150),note:document.getElementById('visual-reference-note')?.textContent,signatures:selectedFiles.map(f=>!!odReferenceSignatures.get(f)),candidateSignature:!!odReferenceImageSignature(document.getElementById('visual-reference-image'))})).catch(()=>null);}
+  }catch(e){record.error=String(e.message).slice(0,550);record.diagnostics=diagnostics.slice(-10);record.detail=await page.evaluate(()=>({reference:document.getElementById('visual-reference-image')?.src?.slice(0,150),note:document.getElementById('visual-reference-note')?.textContent,signatures:selectedFiles.map(f=>!!odReferenceSignatures.get(f)),candidateSignature:!!odReferenceImageSignature(document.getElementById('visual-reference-image')),distances:selectedFiles.map(f=>{const a=odReferenceSignatures.get(f),b=odReferenceImageSignature(document.getElementById('visual-reference-image'));if(!a||!b)return null;let sum=0,large=0;for(let i=0;i<a.rgb.length;i++){const d=Math.abs(a.rgb[i]-b.rgb[i]);sum+=d;if(d>15)large++}return {mean:sum/a.rgb.length,large:large/a.rgb.length,a:a.aspect,b:b.aspect,texture:[a.texture,b.texture]};})})).catch(()=>null);}
   results.push(record);console.log('REPLAY_UI '+JSON.stringify(record));save();await ctx.close();
  }
 }finally{await browser.close();save()}

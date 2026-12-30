@@ -38,4 +38,4 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-# Retest after CORS-readable blob correction.
+# Verify high-quality downsampling using a resized and recompressed identical input.
