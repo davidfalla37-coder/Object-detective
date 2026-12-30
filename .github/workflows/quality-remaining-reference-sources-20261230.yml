@@ -1,0 +1,27 @@
+name: Verify reviewed reference source licences and actual image downloads (no AI or release)
+on:
+  push:
+    branches: [quality/deep-identification-20261230]
+    paths: ['.github/workflows/quality-remaining-reference-sources-20261230.yml']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify four published original sources, licences, image decode and CORS
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python release-gate/check-remaining-reference-sources-20261230.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: remaining-reference-source-results
+          path: remaining-source-results.json
+          if-no-files-found: ignore
+          retention-days: 7
