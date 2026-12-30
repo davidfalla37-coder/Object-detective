@@ -1522,6 +1522,7 @@ let visualUserPhotoUrl='';
 // Independent public licensed catalogue; no AI calls or photo uploads.
 function refWords(s){return [...new Set(String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[])].filter(w=>!['unknown','unconfirmed','not','available','none','the','a','an','of','for','with','and','item','object','product','photo','image','file','jpg','jpeg','png','webp'].includes(w))}
 function odVerifiedCatalogueModel(data){
+ if(data.identity_model_disputed||data.identity_evidence_blocked)return null;
  const c=odCatalogueCandidate(data),v=c?.modelVerification;
  if(data.user_correction||!v||!['exact-catalogue-model','printed-code-source-match'].includes(v.status)||v.source!==c.source||v.model!==c.name||typeof v.code!=='string'||v.code.length>80||!v.code.trim())return null;
  if(v.status==='exact-catalogue-model'&&!['official-model-number','manufacturer-catalogue'].includes(v.authority))return null;
@@ -2861,22 +2862,61 @@ function odHistoryReference(data,files,previewSrc,restoredOwner=''){
   return files?.[0]?{file:files[0]}:{saved:previewSrc||''};
 }
 
+function odEvidencePrompt(data, verified){
+  if(data.identity_evidence_blocked || data.identity_model_disputed)
+    return 'Model unconfirmed. Photograph the model label on the item itself, separately from its box or accessories.';
+  if(verified || data.user_correction) return '';
+  const subject=String(data.object||'').toLowerCase();
+  const prompts=[
+    [/\b(?:cv joint|constant.velocity|driveshaft|drive shaft)\b/,'Show the stamped part number and the full toothed ring. A similar shape cannot confirm fitment.'],
+    [/\bturbocharger\b/,'Show the identification plate and its assembly number. A casting number alone cannot confirm fitment.'],
+    [/\bbearings?\b/,'Show the full code around the bearing rim, including any letters after the digits.'],
+    [/\b(?:contactor|relay)\b/,'Show the visible model code and coil voltage on the front label.'],
+    [/\b(?:battery|batteries)\b/,'Show the battery label with the part number, Ah, CCA and AGM or EFB marking.'],
+    [/\b(?:watch|smartwatch)\b/,'Show the case back and model markings. Cover the serial number.'],
+    [/\b(?:earbuds?|galaxy buds|charging case)\b/,'Show the model code inside the lid and the markings on the earbuds. The case may have its own code.'],
+    [/\bremote\b/,'Show the model code on the back or inside the battery cover.'],
+    [/\b(?:moka|espresso pot)\b/,'Show the maker’s mark and size stamped on the base.'],
+    [/\b(?:postage stamp|penny black)\b/,'Show the corners and margins straight on. A photograph alone cannot prove authenticity.']
+  ];
+  const match=prompts.find(([pattern])=>pattern.test(subject));
+  if(match) return match[1];
+  const hint=typeof data.next_photo==='string'?data.next_photo.trim():'';
+  return hint && !/^(unknown|none|n\/a|not available)$/i.test(hint)?hint:'';
+}
+
+function odShowEvidencePrompt(data, verified){
+  const anchor=document.getElementById('exact-match');
+  let note=document.getElementById('od-evidence-prompt');
+  if(!note){
+    note=document.createElement('p');
+    note.id='od-evidence-prompt';
+    note.className='explain';
+    note.setAttribute('role','status');
+  }
+  const hint=odEvidencePrompt(data,verified);
+  note.textContent=hint?'Next photo — '+hint:'';
+  note.hidden=!hint;
+  (anchor.closest('.od-summary-grid')||anchor.parentElement).after(note);
+}
+
 function render(data,saveResult=true){
   data=proPreserveIdentityLead(data);
   const fields=['object','category','purpose','value_estimate','condition'];
   for(const id of fields)document.getElementById(id).textContent=data[id]||'Unknown';
   odShowCatalogueCandidate(data);
   const objectNode=document.getElementById('object');let brandLead=document.getElementById('od-brand-lead');if(!brandLead){brandLead=document.createElement('p');brandLead.id='od-brand-lead';brandLead.className='od-brand-lead';objectNode.after(brandLead)}brandLead.textContent=odReferenceLead(data);brandLead.classList.toggle('hidden',!brandLead.textContent);
-  const rawConfidence=Number(data.confidence);
+  const rawConfidence=odScore(data.confidence);
   const confidencePercent=rawConfidence>=0&&rawConfidence<=1?rawConfidence*100:rawConfidence;
   document.getElementById('confidence').textContent=Number.isFinite(confidencePercent)?`${Math.round(confidencePercent)}%`:'Unknown';
-  const exactRaw=Number(data.exact_match_confidence);
+  const exactRaw=odScore(data.exact_match_confidence);
   const exactPct=Number.isFinite(exactRaw)?Math.round(exactRaw<=1?exactRaw*100:exactRaw):null;
   const catalogueModel=odVerifiedCatalogueModel(data);
-  const exactStatus=data.exact_match_status||'not_confirmed';
+  const exactStatus=data.identity_model_disputed||data.identity_evidence_blocked?'not_confirmed':data.exact_match_status||'not_confirmed';
   const printedConfirmed=data.printed_model_confirmed===true&&!data.identity_evidence_blocked&&!data.identity_model_disputed&&!data.user_correction;
   const exactLabels={exact:'AI reports an exact match',likely:isWholeVehicleResult(data)?'Likely match — verify vehicle specification':'Likely match — check the model number',not_confirmed:'Exact model not confirmed'};
   document.getElementById('exact-match').textContent=catalogueModel?(catalogueModel.status==='exact-catalogue-model'?'Exact catalogue model match':'Printed code matches catalogue record'):printedConfirmed?'Printed model code confirmed — catalogue not verified':(exactLabels[exactStatus]||exactLabels.not_confirmed)+(exactStatus==='not_confirmed'||exactPct===null||exactPct===0?'':` (${exactPct}%)`);
+  odShowEvidencePrompt(data,printedConfirmed||catalogueModel?.status==='exact-catalogue-model');
   document.getElementById('exact-match-evidence').textContent=catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   currentFeedbackData=data;
   window.odProRefresh?.(odConditionPresentation(data));
@@ -3362,8 +3402,13 @@ async function shareFeedback(text,statusId){const status=document.getElementById
 document.getElementById('share-correction').onclick=()=>{const corrected=document.getElementById('correct-object').value.trim(),notes=document.getElementById('correction-notes').value.trim();if(!corrected&&!notes){document.getElementById('feedback-status').textContent='Add the correct object or a clue before sharing.';return}shareFeedback(feedbackText('identification correction','User correction: '+(corrected||'not supplied')+'\nHelpful clue: '+(notes||'not supplied')),'feedback-status')};
 document.getElementById('share-general-feedback').onclick=()=>{const details=document.getElementById('general-feedback').value.trim();if(!details){document.getElementById('general-feedback-status').textContent='Write a short message first.';return}shareFeedback(feedbackText('app feedback',details),'general-feedback-status')};
 
+function odScore(value){
+  if(typeof value!=="number" && (typeof value!=="string" || !value.trim()))return NaN;
+  const score=Number(value);
+  return score>=0 && score<=100?score:NaN;
+}
 function confidenceLabel(value){
-  const raw=Number(value),percent=raw>=0&&raw<=1?raw*100:raw;
+  const raw=odScore(value),percent=raw>=0&&raw<=1?raw*100:raw;
   return Number.isFinite(percent)?`${Math.round(percent)}%`:'Unknown';
 }
 
