@@ -1,0 +1,117 @@
+{
+  "scope": "Four fresh photographs, browser gallery entry, one preview request per item. No native OCR. The Free drill used the source default route. The Nokia used the packaged Free route. Comparison pictures are not proof of exact variant or fitment.",
+  "runs": [
+    52861459626,
+    52862103781
+  ],
+  "results": [
+    {
+      "edition": "Android Free",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Bosch_cordless_Battdrill_14.4V_blue_series.jpg",
+        "author": "Luigi Zanasi",
+        "license": "CC BY-SA 2.0 CA",
+        "sha256": "837cecc95ef5c2013bffa31b231da97d71eaa90e2380f0a3ed58c4c4409a355d",
+        "original_dimensions": [
+          1126,
+          1384
+        ],
+        "input_dimensions": [
+          1126,
+          1384
+        ],
+        "ready": true
+      },
+      "groundTruth": "Bosch 3650 cordless drill",
+      "endpoint": "/functions/v1/investigate-object-preview",
+      "object": "Bosch 3650 14.4 V cordless drill/driver with battery pack",
+      "exact": "Likely match — check the model number (74%)",
+      "model": "3650",
+      "elapsed_ms": 9668,
+      "httpStatus": 200,
+      "referenceShown": true,
+      "referenceNote": "No exact matching reference photograph found for this product. Same object type only — not a model match: cordless drill example — Cordless drill. Different product; not evidence of model, condition, value, specifications or compatibility."
+    },
+    {
+      "edition": "Android Pro",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_450D.jpg",
+        "author": "Electricnet",
+        "license": "CC BY 3.0",
+        "sha256": "f8a1320032a6f7ead6c01d8a0563c0e61575a450244176d9ebd97c92b5b87df6",
+        "original_dimensions": [
+          1992,
+          1761
+        ],
+        "input_dimensions": [
+          1450,
+          1282
+        ],
+        "ready": true
+      },
+      "groundTruth": "Canon EOS 450D",
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "object": "Canon EOS 450D DSLR camera with Canon EF-S 18–55mm IS zoom lens",
+      "exact": "Likely match — check the model number (74%)",
+      "model": "450D",
+      "elapsed_ms": 9595,
+      "httpStatus": 200,
+      "referenceShown": true,
+      "referenceNote": "Catalogue comparison: Sigma 150mm on Canon EOS 450D.jpg. Check model and colour; this is not independent identification."
+    },
+    {
+      "edition": "iPhone web",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Casio_fx-991ES_Calculator.jpg",
+        "author": "Stefan-Xp",
+        "license": "CC BY-SA 3.0",
+        "sha256": "9f838d4d69291072aa1655f72c205116050d947a90de16573196e23d349c4454",
+        "original_dimensions": [
+          960,
+          720
+        ],
+        "input_dimensions": [
+          960,
+          720
+        ],
+        "ready": true
+      },
+      "groundTruth": "Casio fx-991ES scientific calculator",
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "object": "Casio fx-991ES scientific calculator",
+      "exact": "Likely match — check the model number (74%)",
+      "model": "fx-991ES",
+      "elapsed_ms": 8710,
+      "httpStatus": 200,
+      "referenceShown": true,
+      "referenceNote": "Catalogue comparison: Casio fx-991ES Natural Textbook Display.jpg. Check model and colour; this is not independent identification."
+    },
+    {
+      "edition": "Android Free",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Nokia_3310_blue.jpg",
+        "author": "Michael Brandtner",
+        "license": "Public domain",
+        "sha256": "86d8da633e1d1fa340a45c4ac88f48b10af7ebc0e610afcb9181f9649d059f83",
+        "original_dimensions": [
+          1283,
+          3037
+        ],
+        "input_dimensions": [
+          613,
+          1450
+        ],
+        "ready": true
+      },
+      "groundTruth": "Nokia 3310",
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "object": "Nokia 3310-style keypad mobile phone (likely Nokia 3310)",
+      "exact": "Likely match — check the model number (74%)",
+      "model": "Unknown",
+      "elapsed_ms": 9848,
+      "httpStatus": 200,
+      "referenceShown": true,
+      "referenceNote": "No exact matching reference photograph found for this product. Same object type only — not a model match: mobile phone example — Mobile phone evolution. Different product; not evidence of model, condition, value, specifications or compatibility."
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+name: Rear camera handset previews
+on:
+  push:
+    branches: [quality/evidence-prompts-20261230]
+    paths: ['.github/workflows/handset-26.yml']
+permissions:
+  contents: read
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/cache/restore@v4
+        with:
+          path: .od-reference-cache
+          key: od-reference-originals-multi-family-v2
+      - name: Test rear camera and prepare handset editions
+        run: |
+          set -euo pipefail
+          node --test release-gate/rear-camera.test.mjs scripts/evidence-prompt.test.mjs
+          cmp app/src/main/java/com/objectdetective/app/RearCaptureActivity.kt editions/pro/app/src/main/java/com/objectdetective/app/RearCaptureActivity.kt
+          for tier in free pro; do
+            (if [ "$tier" = pro ]; then cd editions/pro; fi
+             mkdir -p app/src/main/res/drawable-nodpi
+             cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
+             if [ "$tier" = pro ] && [ -d "$GITHUB_WORKSPACE/.od-reference-cache" ]; then cp -r "$GITHUB_WORKSPACE/.od-reference-cache" .; fi
+             python scripts/package-reviewed-reference-photos.py
+             python "$GITHUB_WORKSPACE/release-gate/prepare-route.py" "$tier"
+             sed -i 's/versionCode 71/versionCode 73/;s/1\.30\.24/1.30.26-RearCamera/g' app/build.gradle
+            )
+          done
+      - name: Package only Free Test and Pro Preview
+        run: |
+          gradle :app:assembleRelease -PtestInstall=true --console=plain --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4096m -Pkotlin.compiler.execution.strategy=in-process
+          gradle -p editions/pro :app:assembleRelease -PproInstall=true --console=plain --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4096m -Pkotlin.compiler.execution.strategy=in-process
+      - name: Sign and inspect handset tests
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/handset.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          mkdir dist
+          for tier in Free Pro; do
+            dir=.; id=com.objectdetective.app.test
+            if [ "$tier" = Pro ]; then dir=editions/pro; id=com.objectdetective.app.preview2; fi
+            apk="dist/Object-Detective-$tier-RearCamera-1.30.26.apk"
+            "$bt/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$apk" "$dir/app/build/outputs/apk/release/app-release-unsigned.apk"
+            "$bt/apksigner" verify --print-certs "$apk"
+            "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+            grep -F "package: name='$id' versionCode='73'" "$RUNNER_TEMP/badging"
+            grep -F 'android.permission.CAMERA' "$RUNNER_TEMP/badging"
+            "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml | grep -F 'RearCaptureActivity'
+            unzip -tq "$apk"
+            unzip -p "$apk" assets/index-2.html > "$RUNNER_TEMP/installed.html"
+            grep -q 'capture="environment"' "$RUNNER_TEMP/installed.html"
+            grep -q 'odShowEvidencePrompt' "$RUNNER_TEMP/installed.html"
+            grep -q 'investigate-object-free-preview' "$RUNNER_TEMP/installed.html"
+            if grep -q 'play.google.com/store/account/subscriptions' "$RUNNER_TEMP/installed.html"; then exit 1; fi
+            sha256sum "$apk"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handset-rear-camera-tests
+          path: dist/*.apk
+          compression-level: 0
+          retention-days: 1
