@@ -155,6 +155,12 @@ class MainActivity : Activity() {
                         val cameraUri = createCameraImageUri()
                         cameraImageUri = cameraUri
                         val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                            // The file input requests capture="environment". External camera apps
+                            // may remember the selfie lens, so request the rear lens explicitly.
+                            // These compatibility hints are advisory; verify on physical devices.
+                            putExtra("android.intent.extras.CAMERA_FACING", 0)
+                            putExtra("android.intent.extra.USE_FRONT_CAMERA", false)
+                            putExtra("camerafacing", "back")
                             putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
