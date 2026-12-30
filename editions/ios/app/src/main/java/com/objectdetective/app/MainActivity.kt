@@ -156,6 +156,9 @@ class MainActivity : Activity() {
                         cameraImageUri = cameraUri
                         val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                             putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                            // Best-effort hints for external camera apps. Legacy Camera facing 0 is back.
+                            putExtra("android.intent.extras.CAMERA_FACING", 0)
+                            putExtra("android.intent.extra.USE_FRONT_CAMERA", false)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         }
