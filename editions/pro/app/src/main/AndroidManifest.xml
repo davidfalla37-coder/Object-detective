@@ -2,6 +2,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <application
         android:allowBackup="true"
         android:icon="${appIcon}"
@@ -9,6 +12,12 @@
         android:label="${appLabel}"
         android:theme="@style/AppTheme">
 
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.capture" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/od_capture_paths" />
+        </provider>
+        <activity android:name=".RearCaptureActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

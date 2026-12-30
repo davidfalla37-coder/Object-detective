@@ -8,6 +8,22 @@ for (const prefix of ['', 'editions/pro/', 'editions/ios/']) {
   const src = prefix + 'app/src/main/';
   test((prefix || 'Free') + ' Android wrapper requests rear capture every launch', () => {
     const kt = readFileSync(src + 'java/com/objectdetective/app/MainActivity.kt','utf8');
+    if (prefix !== 'editions/ios/') {
+      const capture = readFileSync(src+'java/com/objectdetective/app/RearCaptureActivity.kt','utf8');
+      assert.match(kt,/Intent\(this@MainActivity, RearCaptureActivity::class.java\)/);
+      assert.doesNotMatch(kt,/ACTION_IMAGE_CAPTURE|CAMERA_FACING|USE_FRONT_CAMERA/);
+      assert.match(kt,/Intent\(Intent.ACTION_GET_CONTENT\)/);
+      assert.match(kt,/putExtra\(MediaStore.EXTRA_OUTPUT, cameraUri\)/);
+      assert.match(capture,/val rear = CameraSelector.DEFAULT_BACK_CAMERA/);
+      assert.match(capture,/provider.hasCamera\(rear\)/);
+      assert.match(capture,/bindToLifecycle\(this, rear, preview, capture\)/);
+      assert.doesNotMatch(capture,/FRONT_CAMERA|DEFAULT_ANY_CAMERA|ACTION_IMAGE_CAPTURE/);
+      assert.match(capture,/permission.launch\(Manifest.permission.CAMERA\)/);
+      assert.match(capture,/setResult\(RESULT_CANCELED\)/);
+      assert.match(capture,/onImageSaved[\s\S]*setResult\(RESULT_OK\)/);
+      assert.match(readFileSync(src+'AndroidManifest.xml','utf8'),/\.RearCaptureActivity" android:exported="false"/);
+      return;
+    }
     const block = kt.split('val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {')[1].split('startActivityForResult(cameraIntent, FILE_REQUEST_CODE)')[0];
     assert.match(block,/putExtra\("android.intent.extras.CAMERA_FACING", 0\)/);
     assert.match(block,/putExtra\("android.intent.extra.USE_FRONT_CAMERA", false\)/);

@@ -1,0 +1,32 @@
+name: Check native rear capture without packaging
+on:
+  push:
+    branches: [quality/native-rear-only-20261230]
+permissions:
+  contents: read
+jobs:
+  camera:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test release-gate/rear-camera.test.mjs scripts/history-restore.test.mjs scripts/reference-remaining-20261230.test.mjs
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ['.', 'editions/pro']
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: gradle -p "${{ matrix.project }}" :app:compileDebugKotlin --no-daemon --console=plain

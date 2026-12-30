@@ -190,14 +190,8 @@ class MainActivity : Activity() {
                     if (captureEnabled) {
                         val cameraUri = createCameraImageUri()
                         cameraImageUri = cameraUri
-                        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                            putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
-                            // Best-effort hints for external camera apps. Legacy Camera facing 0 is back.
-                            putExtra("android.intent.extras.CAMERA_FACING", 0)
-                            putExtra("android.intent.extra.USE_FRONT_CAMERA", false)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        }
+                        val cameraIntent = Intent(this@MainActivity, RearCaptureActivity::class.java)
+                            .putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
                         startActivityForResult(cameraIntent, FILE_REQUEST_CODE)
                     } else {
                         val allowMultiple =
@@ -355,6 +349,11 @@ class MainActivity : Activity() {
     }
 
     private fun createCameraImageUri(): Uri {
+        if (Build.VERSION.SDK_INT < 29) {
+            val dir = java.io.File(cacheDir, "rear-capture").apply { mkdirs() }
+            val file = java.io.File.createTempFile("photo-", ".jpg", dir)
+            return androidx.core.content.FileProvider.getUriForFile(this, packageName + ".capture", file)
+        }
         val values = ContentValues().apply {
             put(
                 MediaStore.Images.Media.DISPLAY_NAME,
