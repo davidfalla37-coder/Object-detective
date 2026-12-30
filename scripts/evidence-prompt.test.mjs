@@ -6,13 +6,13 @@ for(const path of ["app/src/main/assets/index-2.html","editions/pro/app/src/main
  const src=readFileSync(path,'utf8');
  const ctx=vm.createContext({});
  const extract=name=>{const i=src.indexOf('function '+name+'(');assert.ok(i>=0);return src.slice(i,src.indexOf('\n}',i)+2)};
- for(const name of ['odEvidencePrompt','odShowEvidencePrompt','odScore','confidenceLabel','odVerifiedCatalogueModel'])vm.runInContext(extract(name),ctx);
+ for(const name of ['refPrimaryObject','refStarterBattery','odEvidencePrompt','odShowEvidencePrompt','odScore','confidenceLabel','odVerifiedCatalogueModel'])vm.runInContext(extract(name),ctx);
  test(path+' script parsing and integration',()=>{
    for(const [,body] of src.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(body);
    assert.ok(src.includes('odShowEvidencePrompt(data,printedConfirmed'));
    assert.ok(!src.includes('play.google.com/store/account/subscriptions'));
  });
- for(const [object,term] of Object.entries({'CV joint':'toothed','turbocharger':'assembly','SKF thrust bearing':'rim','relay':'voltage','battery':'CCA','watch':'case back','Galaxy Buds':'lid','remote control':'cover','Moka Express':'base','Penny Black':'authenticity'})){
+ for(const [object,term] of Object.entries({'CV joint':'toothed','turbocharger':'assembly','SKF thrust bearing':'rim','relay':'voltage','car battery':'CCA','lithium phone battery':'voltage','remote with battery cover':'battery cover','watch':'case back','Galaxy Buds':'lid','remote control':'cover','Moka Express':'base','Penny Black':'authenticity'})){
    test(path+' '+object,()=>{
      assert.ok(ctx.odEvidencePrompt({object},false).includes(term));
      assert.equal(ctx.odEvidencePrompt({object},true),'');

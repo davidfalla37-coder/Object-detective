@@ -2876,7 +2876,6 @@ function odEvidencePrompt(data, verified){
     [/\bturbocharger\b/,'Show the identification plate and its assembly number. A casting number alone cannot confirm fitment.'],
     [/\bbearings?\b/,'Show the full code around the bearing rim, including any letters after the digits.'],
     [/\b(?:contactor|relay)\b/,'Show the visible model code and coil voltage on the front label.'],
-    [/\b(?:battery|batteries)\b/,'Show the battery label with the part number, Ah, CCA and AGM or EFB marking.'],
     [/\b(?:watch|smartwatch)\b/,'Show the case back and model markings. Cover the serial number.'],
     [/\b(?:earbuds?|galaxy buds|charging case)\b/,'Show the model code inside the lid and the markings on the earbuds. The case may have its own code.'],
     [/\bremote\b/,'Show the model code on the back or inside the battery cover.'],
@@ -2885,6 +2884,10 @@ function odEvidencePrompt(data, verified){
   ];
   const match=prompts.find(([pattern])=>pattern.test(subject));
   if(match) return match[1];
+  if(/\b(?:battery|batteries)\b/.test(subject) && !/\b(?:charger|tester|terminal|cover|case|tray|cable|sensor|bracket|isolator)\b/.test(subject)){
+    if(refStarterBattery(data))return 'Show the battery label with the part number, Ah, CCA and AGM or EFB marking.';
+    return 'Show the visible battery label with its model code, voltage and capacity.';
+  }
   const hint=typeof data.next_photo==='string'?data.next_photo.trim():'';
   return hint && !/^(unknown|none|n\/a|not available)$/i.test(hint)?hint:'';
 }

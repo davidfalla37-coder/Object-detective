@@ -1,3 +1,7 @@
+import {readFileSync} from 'node:fs';
+const captured=JSON.parse(readFileSync('release-gate/fresh-components-combined-results-20261230.json','utf8')).outcomes;
+const expectedHints=['toothed ring','assembly number','bearing rim','coil voltage','corners','base'];
+assert.equal(captured.length,expectedHints.length);
 import {chromium} from 'playwright';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
@@ -38,6 +42,14 @@ for(const path of ["app/src/main/assets/index-2.html","editions/pro/app/src/main
  assert.ok(rect.x>=-1 && rect.x+rect.width<=width+1,JSON.stringify(rect));
  }
  console.log('PASS',path,width,data.object);
+ }
+ for(const [i,item] of captured.entries()){
+   await page.evaluate(data=>render(data,false),item.engine);
+   const note=page.locator('#od-evidence-prompt');
+   assert.ok(await note.isVisible());
+   assert.ok((await note.innerText()).includes(expectedHints[i]),item.id+' '+await note.innerText());
+   assert.doesNotMatch(await page.locator('#exact-match').innerText(),/reports an exact|exact catalogue/i);
+   console.log('REPLAY',path,width,item.id);
  }
  await page.locator('.od-new-investigation').first().click({timeout:4000});
  assert.equal(await page.locator('#result').isVisible(),false);
