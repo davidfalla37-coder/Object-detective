@@ -1,0 +1,74 @@
+[
+  {
+    "id": "01",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "file": "CV Joint with broken tone ring.JPG",
+    "truth": "CV joint with split ABS tone ring",
+    "type": "\\bCV joint\\b|constant.velocity joint|homokinetic joint|driveshaft joint",
+    "model": null,
+    "author": "Kiwiev",
+    "license": "CC0 1.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CV_Joint_with_broken_tone_ring.JPG"
+  },
+  {
+    "id": "02",
+    "edition": "Android Pro",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "file": "Turbocharger-1-.jpg",
+    "truth": "Automotive turbocharger (no model asserted by source)",
+    "type": "turbocharger|turbo.charger",
+    "model": null,
+    "author": "Bobbobson",
+    "license": "CC BY 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Turbocharger-1-.jpg"
+  },
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "file": "Kugellager1 hg.jpg",
+    "truth": "SKF ball bearing",
+    "type": "ball bearing|rolling.element bearing|radial bearing",
+    "model": "\\bSKF\\b",
+    "author": "Hannes Grobe",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kugellager1_hg.jpg"
+  },
+  {
+    "id": "04",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "file": "ABB ESB 20-20.JPG",
+    "truth": "ABB ESB 20-20 two-pole relay/installation contactor",
+    "type": "relay|contactor",
+    "model": "ESB\\s*20\\s*[-– ]?\\s*20",
+    "author": "Dmitry G (cropped by Jbarta)",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:ABB_ESB_20-20.JPG"
+  },
+  {
+    "id": "05",
+    "edition": "Android Pro",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "file": "Penny black.jpg",
+    "truth": "1840 Penny Black British postage stamp",
+    "type": "stamp",
+    "model": "penny black",
+    "author": "General Post Office of the United Kingdom",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Penny_black.jpg"
+  },
+  {
+    "id": "06",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "file": "Moka Express sideview.png",
+    "truth": "Bialetti Moka Express stovetop coffee maker",
+    "type": "moka|coffee pot|stovetop.*(?:coffee|espresso)|espresso maker",
+    "model": "bialetti|moka express",
+    "author": "Hans Chr. R., derivative by Saibo",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Moka_Express_sideview.png"
+  }
+]
