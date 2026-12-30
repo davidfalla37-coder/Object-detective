@@ -1,0 +1,492 @@
+{
+  "date": "2026-12-30",
+  "branch": "quality/deep-identification-20261230",
+  "testedCommit": "c2a8373443fc1548dee1731a02028944474f0762",
+  "finalRun": 52798134335,
+  "sourceRun": 52797806961,
+  "controlled": {
+    "tests": 624,
+    "passed": 624,
+    "failed": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "tests": 21,
+    "passed": 21,
+    "failed": 0,
+    "actualAIRequests": 0,
+    "rows": [
+      {
+        "edition": "Android Free",
+        "scenario": "01",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Volkswagen/Audi hydraulic sliding disc brake caliper pair with carriers, hoses and brake discs",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Honda Jazz brake caliper — different vehicle; fitment is not verified. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Brake_caliper_honda_jazz.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Brake_caliper_honda_jazz.jpg/330px-Brake_caliper_honda_jazz.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Free",
+        "scenario": "02",
+        "pass": true,
+        "photoCount": 2,
+        "transmittedImageCount": 2,
+        "object": "Industrial programmable logic relay controller board assembly with LCD and keypad",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Allen Bradley PLC — different manufacturer and controller model. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Allen_Bradley_PLC.jpeg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Allen_Bradley_PLC.jpeg/330px-Allen_Bradley_PLC.jpeg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Free",
+        "scenario": "05",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "1967 British Elizabeth II pre-decimal halfpenny coin",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: 1936 British halfpenny — different date and design. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:England_half_penny_1936_(A).jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/England_half_penny_1936_(A).jpg/250px-England_half_penny_1936_(A).jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Free",
+        "scenario": "06",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Detached red maple leaf with stalk",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Japanese maple leaf example — species/cultivar of your specimen not confirmed. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Leaf_of_Japanese_maple_tree.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Leaf_of_Japanese_maple_tree.jpg/250px-Leaf_of_Japanese_maple_tree.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Free",
+        "scenario": "duplicate-next",
+        "pass": true,
+        "photoCount": 5,
+        "transmittedImageCount": 5,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "Catalogue comparison: Nikon AF50F14G camera lens B.jpg. Check model and colour; this is not independent identification.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File%3ANikon_AF50F14G_camera_lens_B.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/copy.jpg",
+            "origin": "https://od-replay.local"
+          },
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Free",
+        "scenario": "duplicate-only",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "A copy of your original photograph was skipped. No separate matching photograph could be displayed. No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/copy.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Free",
+        "scenario": "cors-fallback",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "Catalogue comparison: Nikon AF50F14G camera lens B.jpg. Check model and colour; this is not independent identification.",
+        "reference": "https://thumb.wikimedia.org/od-test/different.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File%3ANikon_AF50F14G_camera_lens_B.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": "https://od-replay.local"
+          },
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": ""
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "01",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Volkswagen/Audi hydraulic sliding disc brake caliper pair with carriers, hoses and brake discs",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Honda Jazz brake caliper — different vehicle; fitment is not verified. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Brake_caliper_honda_jazz.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Brake_caliper_honda_jazz.jpg/330px-Brake_caliper_honda_jazz.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "02",
+        "pass": true,
+        "photoCount": 2,
+        "transmittedImageCount": 2,
+        "object": "Industrial programmable logic relay controller board assembly with LCD and keypad",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Allen Bradley PLC — different manufacturer and controller model. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Allen_Bradley_PLC.jpeg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Allen_Bradley_PLC.jpeg/330px-Allen_Bradley_PLC.jpeg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "05",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "1967 British Elizabeth II pre-decimal halfpenny coin",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: 1936 British halfpenny — different date and design. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:England_half_penny_1936_(A).jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/England_half_penny_1936_(A).jpg/250px-England_half_penny_1936_(A).jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "06",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Detached red maple leaf with stalk",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Japanese maple leaf example — species/cultivar of your specimen not confirmed. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Leaf_of_Japanese_maple_tree.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Leaf_of_Japanese_maple_tree.jpg/250px-Leaf_of_Japanese_maple_tree.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "duplicate-next",
+        "pass": true,
+        "photoCount": 15,
+        "transmittedImageCount": 5,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "Catalogue comparison: Nikon AF50F14G camera lens B.jpg. Check model and colour; this is not independent identification.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File%3ANikon_AF50F14G_camera_lens_B.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/copy.jpg",
+            "origin": "https://od-replay.local"
+          },
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "duplicate-only",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "A copy of your original photograph was skipped. No separate matching photograph could be displayed. No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/copy.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "Android Pro",
+        "scenario": "cors-fallback",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "Catalogue comparison: Nikon AF50F14G camera lens B.jpg. Check model and colour; this is not independent identification.",
+        "reference": "https://thumb.wikimedia.org/od-test/different.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File%3ANikon_AF50F14G_camera_lens_B.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": "https://od-replay.local"
+          },
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": ""
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "01",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Volkswagen/Audi hydraulic sliding disc brake caliper pair with carriers, hoses and brake discs",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Honda Jazz brake caliper — different vehicle; fitment is not verified. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Brake_caliper_honda_jazz.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Brake_caliper_honda_jazz.jpg/330px-Brake_caliper_honda_jazz.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "02",
+        "pass": true,
+        "photoCount": 2,
+        "transmittedImageCount": 2,
+        "object": "Industrial programmable logic relay controller board assembly with LCD and keypad",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Allen Bradley PLC — different manufacturer and controller model. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Allen_Bradley_PLC.jpeg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Allen_Bradley_PLC.jpeg/330px-Allen_Bradley_PLC.jpeg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "05",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "1967 British Elizabeth II pre-decimal halfpenny coin",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: 1936 British halfpenny — different date and design. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:England_half_penny_1936_(A).jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/England_half_penny_1936_(A).jpg/250px-England_half_penny_1936_(A).jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "06",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Detached red maple leaf with stalk",
+        "note": "No exact matching reference photograph found for this product. Same object type only — not a model match: Japanese maple leaf example — species/cultivar of your specimen not confirmed. Different product; not evidence of model, condition, value, specifications or compatibility.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File:Leaf_of_Japanese_maple_tree.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Leaf_of_Japanese_maple_tree.jpg/250px-Leaf_of_Japanese_maple_tree.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "duplicate-next",
+        "pass": true,
+        "photoCount": 5,
+        "transmittedImageCount": 5,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "Catalogue comparison: Nikon AF50F14G camera lens B.jpg. Check model and colour; this is not independent identification.",
+        "reference": "CORS-readable local copy",
+        "source": "https://commons.wikimedia.org/wiki/File%3ANikon_AF50F14G_camera_lens_B.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/copy.jpg",
+            "origin": "https://od-replay.local"
+          },
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "duplicate-only",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "A copy of your original photograph was skipped. No separate matching photograph could be displayed. No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/copy.jpg",
+            "origin": "https://od-replay.local"
+          }
+        ]
+      },
+      {
+        "edition": "iPhone web",
+        "scenario": "cors-fallback",
+        "pass": true,
+        "photoCount": 1,
+        "transmittedImageCount": 1,
+        "object": "Nikon AF50F14G camera lens",
+        "note": "Catalogue comparison: Nikon AF50F14G camera lens B.jpg. Check model and colour; this is not independent identification.",
+        "reference": "https://thumb.wikimedia.org/od-test/different.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File%3ANikon_AF50F14G_camera_lens_B.jpg",
+        "requests": [
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": "https://od-replay.local"
+          },
+          {
+            "url": "https://thumb.wikimedia.org/od-test/different.jpg",
+            "origin": ""
+          }
+        ]
+      }
+    ]
+  },
+  "source": {
+    "checked": 4,
+    "passed": 4,
+    "rows": [
+      {
+        "type": "automotive brake caliper",
+        "title": "File:Brake caliper honda jazz.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Brake_caliper_honda_jazz.jpg",
+        "license": "CC BY-SA 3.0",
+        "credit": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Tharish&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Tharish (page does not exist)\">Tharish</a>",
+        "restrictions": "",
+        "metadataOriginal": "https://upload.wikimedia.org/wikipedia/commons/6/60/Brake_caliper_honda_jazz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "download": "thumbnail",
+        "dimensions": [
+          330,
+          185
+        ],
+        "cors": "*",
+        "pass": true
+      },
+      {
+        "type": "programmable logic controller",
+        "title": "File:Allen Bradley PLC.jpeg",
+        "source": "https://commons.wikimedia.org/wiki/File:Allen_Bradley_PLC.jpeg",
+        "license": "CC BY-SA 4.0",
+        "credit": "<span style=\"font-family:Blackadder ITC; font-size:18px;\"><a href=\"//commons.wikimedia.org/w/index.php?title=User:Ctg4Rahat&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Ctg4Rahat (page does not exist)\">Rahat</a></span><span style=\"font-family:Calibari ITC; font-size:12px;\"> (<a href=\"//commons.wikimedia.org/w/index.php?title=User_talk:Ctg4Rahat&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User talk:Ctg4Rahat (page does not exist)\">Talk</a> * <a href=\"//commons.wikimedia.org/wiki/Special:Contributions/Ctg4Rahat\" title=\"Special:Contributions/Ctg4Rahat\">Contributions</a>)</span>",
+        "restrictions": "",
+        "metadataOriginal": "https://upload.wikimedia.org/wikipedia/commons/d/dc/Allen_Bradley_PLC.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "download": "thumbnail",
+        "dimensions": [
+          330,
+          198
+        ],
+        "cors": "*",
+        "pass": true
+      },
+      {
+        "type": "maple leaf",
+        "title": "File:Leaf of Japanese maple tree.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Leaf_of_Japanese_maple_tree.jpg",
+        "license": "CC0",
+        "credit": "<a href=\"//commons.wikimedia.org/wiki/User:Stex-1999\" title=\"User:Stex-1999\">Stex-1999</a>",
+        "restrictions": "",
+        "metadataOriginal": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Leaf_of_Japanese_maple_tree.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "download": "thumbnail",
+        "dimensions": [
+          250,
+          333
+        ],
+        "cors": "*",
+        "pass": true
+      },
+      {
+        "type": "British pre-decimal halfpenny",
+        "title": "File:England half penny 1936 (A).jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:England_half_penny_1936_(A).jpg",
+        "license": "CC BY-SA 3.0",
+        "credit": "<a href=\"//commons.wikimedia.org/wiki/User:Philippe_Giabbanelli\" title=\"User:Philippe Giabbanelli\">Philippe Giabbanelli</a>",
+        "restrictions": "",
+        "metadataOriginal": "https://upload.wikimedia.org/wikipedia/commons/1/1c/England_half_penny_1936_%28A%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "download": "thumbnail",
+        "dimensions": [
+          250,
+          333
+        ],
+        "cors": "*",
+        "pass": true
+      }
+    ]
+  },
+  "priorBrowserRuns": [
+    {
+      "run": 52796477820,
+      "passed": 12,
+      "failed": 9
+    },
+    {
+      "run": 52797274586,
+      "passed": 12,
+      "failed": 9
+    },
+    {
+      "run": 52797806985,
+      "passed": 15,
+      "failed": 6
+    }
+  ],
+  "limitations": [
+    "Browser replays use actual previously captured identity responses plus synthetic image fixtures; backend is not called or deployed, zero additional inference requests.",
+    "Real source verification independently downloaded four source thumbnails, decoded them and verified metadata licence, original URL and CORS.",
+    "Native Android device camera/OCR, actual TestFlight/native iPhone, subscriptions and production build have not been tested in this pass.",
+    "Same-type comparison is not model, fitment, specification, value or species verification.",
+    "Near-copy rejection is a conservative low-resolution local heuristic. Cropped/edited photographs, low-texture images and providers without readable pixels may evade the filter; no independent-identification claim is made.",
+    "Siemens actual previous investigation did not recover a model code, and botanical result did not confirm species. These were not re-identified with a new AI model. Do not infer exact model or species from comparison example."
+  ],
+  "release": "No builds, deployment, release, purchase or paid top-up."
+}
