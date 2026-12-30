@@ -54,10 +54,15 @@ jobs:
           test -s "$ANDROID_AVD_HOME/odtest.ini"
           emulator -avd odtest -no-window -no-audio -gpu swiftshader_indirect -no-snapshot -camera-back emulated -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
           export AVPID=$!
-          trap 'tail -30 "$RUNNER_TEMP/avd.log"; adb emu kill || true' EXIT
+          trap 'adb logcat -d -s ODTEST:I AndroidRuntime:E CameraX:E ActivityTaskManager:W TestRunner:E | tail -90; tail -12 "$RUNNER_TEMP/avd.log"; adb emu kill || true' EXIT
           timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do kill -0 "$AVPID" || exit 1; sleep 3; done'
           adb shell input keyevent 82
           adb install -t app/build/outputs/apk/debug/app-debug.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 150 adb shell am instrument -w com.objectdetective.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/result"
+          adb shell pm grant com.objectdetective.app android.permission.CAMERA
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -c
+          timeout 140 adb shell am instrument -w com.objectdetective.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/result"
           grep -F 'OK (1 test)' "$RUNNER_TEMP/result"
