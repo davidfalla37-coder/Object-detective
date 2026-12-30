@@ -1,0 +1,23 @@
+name: Result screen checks
+on:
+  push:
+    branches: [quality/evidence-prompts-20261230]
+permissions:
+  contents: read
+jobs:
+  results:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix "$RUNNER_TEMP/od" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: |
+          cp scripts/evidence-screen.mjs "$RUNNER_TEMP/od/"
+          node "$RUNNER_TEMP/od/evidence-screen.mjs"
+      - if: always()
+        run: node --test scripts/evidence-prompt.test.mjs release-gate/rear-camera.test.mjs scripts/history-restore.test.mjs scripts/reference-remaining-20261230.test.mjs
