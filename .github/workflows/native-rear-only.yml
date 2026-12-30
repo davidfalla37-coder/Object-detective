@@ -29,4 +29,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Temporary compile-only resource for generated launcher icon
+        run: |
+          dest="${{ matrix.project }}/app/src/main/res/drawable"
+          mkdir -p "$dest"
+          if ! find "${{ matrix.project }}/app/src/main/res" -name "ic_launcher.*" | grep -q .; then
+            echo '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#18489c"/></shape>' > "$dest/ic_launcher.xml"
+          fi
       - run: gradle -p "${{ matrix.project }}" :app:compileDebugKotlin --no-daemon --console=plain
