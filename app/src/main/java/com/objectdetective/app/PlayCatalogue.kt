@@ -19,6 +19,10 @@ internal class PlayCatalogue(private val activity: Activity) {
 
     fun showPlans() {
         if (activity.isFinishing || activity.isDestroyed || client != null) return
+        if (activity.packageName != "com.objectdetective.app") {
+            show("UK preview only\n\n£7.99 per month or £69.99 per year.\n\nThis test app cannot purchase or restore a Google Play subscription. No payment has been taken.")
+            return
+        }
         if (BuildConfig.PLAY_PRO_PRODUCT_ID.isBlank()) {
             show("Pro subscriptions are not configured yet. No payment has been taken.")
             return
@@ -48,12 +52,13 @@ internal class PlayCatalogue(private val activity: Activity) {
                                     val offers = if (response.responseCode == BillingClient.BillingResponseCode.OK)
                                         details.productDetailsList.flatMap { it.subscriptionOfferDetails.orEmpty() }
                                     else emptyList()
-                                    val plans = offers.map { offer ->
-                                        offer.pricingPhases.pricingPhaseList.joinToString(" then ") { phase ->
-                                            val cycles = if (phase.billingCycleCount > 0) " × ${phase.billingCycleCount}" else ""
-                                            "${phase.formattedPrice} / ${phase.billingPeriod}$cycles"
-                                        }
-                                    }.filter { it.isNotBlank() }.distinct()
+                                    val plans = offers.mapNotNull { offer ->
+                                        val phase = offer.pricingPhases.pricingPhaseList.singleOrNull() ?: return@mapNotNull null
+                                        if (offer.offerId != null || offer.installmentPlanDetails != null ||
+                                            phase.recurrenceMode != com.android.billingclient.api.ProductDetails.RecurrenceMode.INFINITE_RECURRING ||
+                                            phase.priceAmountMicros <= 0 || !ProPlans.matches(offer.basePlanId, phase.billingPeriod)) return@mapNotNull null
+                                        phase.formattedPrice + if (phase.billingPeriod == "P1M") " per month · auto-renews" else " per year · auto-renews"
+                                    }.distinct()
                                     finish(if (plans.isEmpty()) "No eligible subscription plan was returned by Google Play." else
                                         plans.joinToString("\n\n") + "\n\nPrices supplied by Google Play. Purchases are not enabled in this staging build.")
                                 }

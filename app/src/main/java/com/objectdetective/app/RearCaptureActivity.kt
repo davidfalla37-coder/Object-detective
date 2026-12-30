@@ -9,6 +9,12 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.widget.TextView
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.graphics.drawable.GradientDrawable
+import androidx.camera.core.FocusMeteringAction
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -23,6 +29,10 @@ import androidx.core.content.ContextCompat
 class RearCaptureActivity : ComponentActivity() {
     private lateinit var viewfinder: PreviewView
     private lateinit var shutter: Button
+    private lateinit var status: TextView
+    private lateinit var light: Button
+    private var saving = false
+    private fun dp(size: Int) = (resources.displayMetrics.density * size).toInt()
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) startRearPreview() else fail("Camera permission denied. You can still choose a gallery photo.")
     }
@@ -39,13 +49,44 @@ class RearCaptureActivity : ComponentActivity() {
                 insets
             }
         }
-        viewfinder = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+        status = TextView(this).apply {
+            text = "Opening rear camera…"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        layout.addView(status)
+        viewfinder = PreviewView(this).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+        }
         layout.addView(viewfinder, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        val controls = LinearLayout(this)
-        val cancel = Button(this).apply { text = "Cancel"; setOnClickListener { finish() } }
-        shutter = Button(this).apply { text = "Take photo"; isEnabled = false }
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+        }
+        fun control(label: String) = Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.TRANSPARENT)
+            minHeight = dp(48)
+        }
+        val cancel = control("Cancel").apply { setOnClickListener { if (!saving) finish() } }
+        shutter = Button(this).apply {
+            contentDescription = "Take photo"
+            isEnabled = false
+            alpha = 0.45f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+                setStroke(dp(5), Color.rgb(85, 175, 255))
+            }
+        }
+        light = control("Flash off").apply { isEnabled = false }
         controls.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(shutter, LinearLayout.LayoutParams(0, -2, 2f))
+        controls.addView(shutter, LinearLayout.LayoutParams(dp(72), dp(72)))
+        controls.addView(light, LinearLayout.LayoutParams(0, -2, 1f))
         layout.addView(controls)
         setContentView(layout)
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -70,8 +111,52 @@ class RearCaptureActivity : ComponentActivity() {
                 camera.cameraInfo.cameraState.observe(this) { state ->
                     if (state.error != null) fail("Rear camera unavailable. Close other camera apps or choose a gallery photo.")
                 }
-                shutter.setOnClickListener { savePhoto(capture) }
-                shutter.isEnabled = true
+                val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    override fun onScale(detector: ScaleGestureDetector): Boolean {
+                        val zoom = camera.cameraInfo.zoomState.value ?: return false
+                        val ratio = (zoom.zoomRatio * detector.scaleFactor).coerceIn(zoom.minZoomRatio, zoom.maxZoomRatio)
+                        camera.cameraControl.setZoomRatio(ratio)
+                        return true
+                    }
+                })
+                var pinch = false
+                viewfinder.setOnTouchListener { _, event ->
+                    if (!saving) {
+                        if (event.actionMasked == MotionEvent.ACTION_DOWN) pinch = false
+                        if (event.pointerCount > 1) pinch = true
+                        scale.onTouchEvent(event)
+                        if (!pinch && event.actionMasked == MotionEvent.ACTION_UP && shutter.isEnabled) {
+                            val point = viewfinder.meteringPointFactory.createPoint(event.x, event.y)
+                            val action = FocusMeteringAction.Builder(point).build()
+                            if (camera.cameraInfo.isFocusMeteringSupported(action)) camera.cameraControl.startFocusAndMetering(action)
+                        }
+                    }
+                    true
+                }
+                if (camera.cameraInfo.hasFlashUnit()) {
+                    light.isEnabled = true
+                    light.setOnClickListener {
+                        val on = capture.flashMode != ImageCapture.FLASH_MODE_ON
+                        capture.flashMode = if (on) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+                        light.text = if (on) "Flash on" else "Flash off"
+                    }
+                } else light.text = "No flash"
+                viewfinder.previewStreamState.observe(this) { state ->
+                    if (!saving) {
+                        val ready = state == PreviewView.StreamState.STREAMING
+                        shutter.isEnabled = ready
+                        shutter.alpha = if (ready) 1f else 0.45f
+                        status.text = if (ready) "Rear camera  ·  Tap to focus  ·  Pinch to zoom" else "Opening rear camera…"
+                    }
+                }
+                shutter.setOnClickListener {
+                    if (!saving && shutter.isEnabled) {
+                        saving = true
+                        light.isEnabled = false
+                        status.text = "Saving photo…"
+                        savePhoto(capture)
+                    }
+                }
             } catch (_: Exception) {
                 fail("Unable to open the rear camera. Choose a gallery photo.")
             }

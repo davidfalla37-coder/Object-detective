@@ -132,10 +132,10 @@ internal class PlayCheckout(
                 // Only ordinary auto-renewing monthly or annual base plans; no hidden trials,
                 // prepaid plans, instalments or promotional pricing in this first rollout.
                 val offers = item?.subscriptionOfferDetails.orEmpty().filter {
-                    it.offerId == null && it.pricingPhases.pricingPhaseList.size == 1 &&
+                    it.offerId == null && it.installmentPlanDetails == null && it.pricingPhases.pricingPhaseList.size == 1 &&
                     it.pricingPhases.pricingPhaseList.first().let { phase ->
                         phase.recurrenceMode == ProductDetails.RecurrenceMode.INFINITE_RECURRING &&
-                        phase.priceAmountMicros > 0 && phase.billingPeriod in listOf("P1M", "P1Y")
+                        phase.priceAmountMicros > 0 && ProPlans.matches(it.basePlanId, phase.billingPeriod)
                     }
                 }
                 if (result.responseCode != BillingClient.BillingResponseCode.OK || item == null || offers.isEmpty()) {

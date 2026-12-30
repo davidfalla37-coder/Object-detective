@@ -4,6 +4,8 @@ plugins {
 }
 
 dependencies {
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
     implementation 'androidx.activity:activity-ktx:1.9.3'
     implementation 'androidx.camera:camera-camera2:1.4.2'
     implementation 'androidx.camera:camera-lifecycle:1.4.2'
@@ -18,7 +20,7 @@ dependencies {
     implementation 'com.google.mlkit:barcode-scanning:17.3.0'
 }
 
-def playProProductId = (project.findProperty('playProProductId') ?: '').toString()
+def playProProductId = (project.findProperty('playProProductId') ?: 'object_detective_pro').toString()
 if (playProProductId && !(playProProductId ==~ /[a-z0-9][a-z0-9._]{0,99}/)) {
     throw new GradleException('Invalid Google Play subscription product ID')
 }
@@ -29,6 +31,7 @@ android {
     compileSdk 36
 
     defaultConfig {
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Staging only: no live authentication or paid checkout can be invoked.
         buildConfigField 'boolean', 'OD_NATIVE_CHECKOUT_ENABLED', 'false'
         // Keep HTTPS asset origin and private request bridge disabled until migration/device acceptance.
