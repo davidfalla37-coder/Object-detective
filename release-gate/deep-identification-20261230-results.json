@@ -1,0 +1,1309 @@
+{
+  "date": "2026-12-30",
+  "scope": "isolated branch; no production, builds, publishing, or deployment",
+  "firstRun": 52793974999,
+  "fixRun": 52794756952,
+  "fixCommit": "5c4923fd31075c0200bbdfab362830f57bbbe07d",
+  "actualPreviewRequests": 6,
+  "realPhotoCount": 8,
+  "realIdentificationResults": [
+    {
+      "id": "01",
+      "edition": "Android Free",
+      "groundTruth": "Two automotive brake calipers sitting on a brake rotor",
+      "category": "Automotive — multiple components",
+      "challenge": "Do not assert a single exact fitment or part from several components.",
+      "photo": {
+        "ready": true,
+        "photos": [
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:Brake_calipers.jpg",
+            "author": "Alison Cassidy",
+            "license": "CC BY-SA 3.0",
+            "index": 0,
+            "sha256": "ec6439b5ef1dfee46611afeab74a6e5e44bba4e925f145ae8642b273ea21135b",
+            "input_dimensions": [
+              960,
+              720
+            ],
+            "ready": true
+          }
+        ],
+        "ocr_rows": [
+          {
+            "photoIndex": 0,
+            "text": "ae) |\n\noe\n\nLN\n\nsen st\n\ni;\n\n7 \\\n\n<=\n\n% i\n\nJes\n\n\\\\\n\n(\n\n&\n\nue\n\na,"
+          }
+        ]
+      },
+      "elapsed_ms": 12599,
+      "object": "Volkswagen/Audi hydraulic sliding disc brake caliper pair with carriers, hoses and brake discs",
+      "exact": "Exact model not confirmed",
+      "confidence": "97%",
+      "timing": "Investigation: 12.4s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 12.3s",
+      "engine": {
+        "object": "Volkswagen/Audi hydraulic sliding disc brake caliper pair with carriers, hoses and brake discs",
+        "category": "Road vehicle braking components",
+        "brand": "Volkswagen / Audi",
+        "manufacturer": "Volkswagen Group branding; caliper supplier unconfirmed",
+        "model": "Unknown",
+        "model_number": "Unknown",
+        "part_number": "Unknown",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "Cast VW roundels and Audi rings identify the branding; 'DE' and '54' are visible but do not confirm a unique part reference.",
+        "confidence": 0.97,
+        "identifying_clues": "VW roundels, Audi rings, 'DE' and '54' cast marks, guide-pin boots, bleed nipples and hose fittings.",
+        "next_photo": "If safe and accessible, photograph the identification label, connector and mounting features.",
+        "compatible_vehicles": "Not confirmed",
+        "is_vehicle_part": true,
+        "engine_revision": "identity-v3",
+        "exact_match_confidence": 0,
+        "value_estimate": "£25–£50",
+        "compatibility": "Not confirmed",
+        "fitment_notes": "Vehicle fitment is unconfirmed. Verify the exact OEM/service part number against the manufacturer's vehicle-specific catalogue using the VIN or registration before ordering or fitting. No independently readable brand and number were matched on one photo.",
+        "variant": "Unknown",
+        "catalogue_match": null
+      },
+      "type_match": true,
+      "source_detail_match": null,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "sentPhotoCount": 1,
+      "sentOcr": [
+        {
+          "photoIndex": 0,
+          "text": "ae) |\n\noe\n\nLN\n\nsen st\n\ni;\n\n7 \\\n\n<=\n\n% i\n\nJes\n\n\\\\\n\n(\n\n&\n\nue\n\na,"
+        }
+      ],
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-preview",
+      "http_ms": 12275,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "02",
+      "edition": "Android Pro",
+      "groundTruth": "Siemens LOGO! 8 12/24 RCE programmable logic module",
+      "category": "Industrial automation — two views",
+      "challenge": "Combine two images and distinguish product label from electrical ratings.",
+      "photo": {
+        "ready": true,
+        "photos": [
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:Siemens_sps_logo_8_12-24_RCE-01.jpg",
+            "author": "MakeMagazinDE",
+            "license": "CC BY-SA 4.0",
+            "index": 0,
+            "sha256": "107677bdd18e3637b038efa40a435151b68fd17ae9d2e5bc14b199bfb4a0f0f3",
+            "input_dimensions": [
+              960,
+              903
+            ],
+            "ready": true
+          },
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:Siemens_sps_logo_8_12-24_RCE-02.jpg",
+            "author": "MakeMagazinDE",
+            "license": "CC BY-SA 4.0",
+            "index": 1,
+            "sha256": "3ae3f1ae6b8c6d6ded1595887d124729815bebedb7ed831f3be06f10d6e070ca",
+            "input_dimensions": [
+              960,
+              701
+            ],
+            "ready": true
+          }
+        ],
+        "ocr_rows": [
+          {
+            "photoIndex": 0,
+            "text": "“i\n\n@\n\nM\n\nXS\n\n_\n\na\n\n-\n\nAN\n\n|S\n\n»\n\nS\n\nZs\n\n‘aS\n\nS&\n\nca\n\ni>"
+          },
+          {
+            "photoIndex": 1,
+            "text": "—s\n\n———\n\nsee\n\nSé€e86\n\nDd Velen\n\n1.\n\nj=\n\n@\n\ns\n\n‘Ss\n\ns WZ\n\nWig\n\nc~)\n\n44\n\naa\n\na\n\n|\n\n~@&\n\nee\n\noF"
+          }
+        ]
+      },
+      "elapsed_ms": 10350,
+      "object": "Industrial programmable logic relay controller board assembly with LCD and keypad",
+      "exact": "Exact model not confirmed",
+      "confidence": "96%",
+      "timing": "Investigation: 10.1s (excluding photo fingerprinting)",
+      "engine": {
+        "object": "Industrial programmable logic relay controller board assembly with LCD and keypad",
+        "category": "Industrial automation electronics",
+        "brand": "Unknown",
+        "manufacturer": "",
+        "model": "Unknown",
+        "model_number": "Unknown",
+        "part_number": "",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "TE and SCHRACK markings identify the relays, not the controller. No readable controller-level maker or model marking is visible.",
+        "confidence": 0.96,
+        "identifying_clues": "LCD with ribbon tail, six-button keypad, processor PCB, shielded modular jack, screw terminals and four TE SCHRACK relays.",
+        "next_photo": "Take a sharp, straight-on photo of the underside of the terminal board, including any stickers and printed board references.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3",
+        "exact_match_confidence": 0,
+        "value_estimate": "£10–£30",
+        "compatibility": "Specific compatibility is not independently verified; check the manufacturer specification.",
+        "fitment_notes": "",
+        "variant": "Unknown",
+        "catalogue_match": null
+      },
+      "type_match": true,
+      "source_detail_match": false,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "sentPhotoCount": 2,
+      "sentOcr": [
+        {
+          "photoIndex": 0,
+          "text": "“i\n\n@\n\nM\n\nXS\n\n_\n\na\n\n-\n\nAN\n\n|S\n\n»\n\nS\n\nZs\n\n‘aS\n\nS&\n\nca\n\ni>"
+        },
+        {
+          "photoIndex": 1,
+          "text": "—s\n\n———\n\nsee\n\nSé€e86\n\nDd Velen\n\n1.\n\nj=\n\n@\n\ns\n\n‘Ss\n\ns WZ\n\nWig\n\nc~)\n\n44\n\naa\n\na\n\n|\n\n~@&\n\nee\n\noF"
+        }
+      ],
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 9982,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "03",
+      "edition": "iPhone web",
+      "groundTruth": "Raspberry Pi 4 Model B single-board computer (source says 4GB)",
+      "category": "Electronics — board vs chip",
+      "challenge": "Distinguish board from chips and do not assert exact memory variant without evidence.",
+      "photo": {
+        "ready": true,
+        "photos": [
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:Raspberry_Pi_4_Computer.jpg",
+            "author": "Libreravi",
+            "license": "CC BY-SA 4.0",
+            "index": 0,
+            "sha256": "94f4c2db35fe4ff26277a955f57b3f411a4f180b311044899edb7d38b04f3843",
+            "input_dimensions": [
+              960,
+              529
+            ],
+            "ready": true
+          }
+        ],
+        "ocr_rows": []
+      },
+      "elapsed_ms": 8612,
+      "object": "Raspberry Pi 4 Model B single-board computer",
+      "exact": "Likely match — check the model number (74%)",
+      "confidence": "99%",
+      "timing": "Investigation: 8.4s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 8.3s",
+      "engine": {
+        "object": "Raspberry Pi 4 Model B single-board computer",
+        "category": "Computing / single-board computers",
+        "brand": "Raspberry Pi",
+        "manufacturer": "",
+        "model": "Raspberry Pi 4 Model B",
+        "model_number": "Raspberry Pi 4 Model B",
+        "part_number": "",
+        "exact_match_status": "likely",
+        "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+        "confidence": 0.99,
+        "identifying_clues": "Raspberry Pi logo, dual micro-HDMI, 40-pin GPIO, stacked USB ports and Ethernet. PCB also reads “Made in the UK.”",
+        "next_photo": "Photograph the main item's maker and model label, if available.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3",
+        "exact_match_confidence": 0.74,
+        "value_estimate": "£20–£40",
+        "compatibility": "Specific compatibility is not independently verified; check the manufacturer specification.",
+        "fitment_notes": "",
+        "variant": "Unknown RAM capacity and board revision",
+        "catalogue_match": null
+      },
+      "type_match": true,
+      "source_detail_match": true,
+      "reference": {
+        "loaded": true,
+        "shown": true,
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Raspberry_Pi_4_Model_B_-_Side.jpg/960px-Raspberry_Pi_4_Model_B_-_Side.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+      },
+      "referenceNote": "Catalogue comparison: Raspberry Pi 4 Model B - Side.jpg. Check model and colour; this is not independent identification.",
+      "sentPhotoCount": 1,
+      "sentOcr": [],
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 8285,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "04",
+      "edition": "Android Free",
+      "groundTruth": "Nikon AF-S Nikkor 50mm f/1.4G lens",
+      "category": "Optics — similar variants",
+      "challenge": "Specific aperture and suffix matter; not f/1.8G or f/1.4D.",
+      "photo": {
+        "ready": true,
+        "photos": [
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:AF-S_Nikkor_50mm_f1.4G.jpg",
+            "author": "Marie-Lan Nguyen / Wikimedia Commons",
+            "license": "CC BY 2.5",
+            "index": 0,
+            "sha256": "d0e65db11ae2f8efb1ff22da8bb416fba4e56dc0e67ad675f9f311df26a50b7d",
+            "input_dimensions": [
+              960,
+              1067
+            ],
+            "ready": true
+          }
+        ],
+        "ocr_rows": [
+          {
+            "photoIndex": 0,
+            "text": "—\n\ncel\n\nFag\n\nAEDS WiKKOR 50™\n\nk"
+          }
+        ]
+      },
+      "elapsed_ms": 9349,
+      "object": "Nikon AF-S NIKKOR 50mm f/1.4G autofocus prime camera lens",
+      "exact": "Likely match — check the model number (74%)",
+      "confidence": "99%",
+      "timing": "Investigation: 9.1s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 9.0s",
+      "engine": {
+        "object": "Nikon AF-S NIKKOR 50mm f/1.4G autofocus prime camera lens",
+        "category": "Interchangeable camera lens",
+        "brand": "Nikon",
+        "manufacturer": "",
+        "model": "AF-S NIKKOR 50mm f/1.4G",
+        "model_number": "Unknown",
+        "part_number": "",
+        "exact_match_status": "likely",
+        "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+        "confidence": 0.99,
+        "identifying_clues": "Nikon and NIKKOR barrel lettering, 50mm 1:1.4G inscription, distance window and M/A–M switch.",
+        "next_photo": "Photograph the main item's maker and model label, if available.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3",
+        "exact_match_confidence": 0.74,
+        "value_estimate": "£75–£110",
+        "compatibility": "Specific compatibility is not independently verified; check the manufacturer specification.",
+        "fitment_notes": "",
+        "variant": "G-type f/1.4 version",
+        "catalogue_match": null
+      },
+      "type_match": true,
+      "source_detail_match": true,
+      "reference": {
+        "loaded": true,
+        "shown": true,
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Nikon_AF-S_Nikkor_50mm_f1.4G.jpg/960px-Nikon_AF-S_Nikkor_50mm_f1.4G.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+      },
+      "referenceNote": "No exact matching reference photograph found for this product. Product-family comparison (not exact): Nikon AF-S Nikkor 50mm f1.4G — named product comparison. Check model and colour; this is not independent identification.",
+      "sentPhotoCount": 1,
+      "sentOcr": [
+        {
+          "photoIndex": 0,
+          "text": "—\n\ncel\n\nFag\n\nAEDS WiKKOR 50™\n\nk"
+        }
+      ],
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-preview",
+      "http_ms": 9025,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "05",
+      "edition": "Android Pro",
+      "groundTruth": "1967 British pre-decimal halfpenny, obverse and reverse",
+      "category": "Collectables — two sides",
+      "challenge": "Correct denomination and year, not penny or post-decimal coin; authenticity and grade not verified from scans.",
+      "photo": {
+        "ready": true,
+        "photos": [
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:British_pre-decimal_halfpenny_1967_obverse.png",
+            "author": "Retroplum",
+            "license": "CC BY-SA 3.0; coin public domain",
+            "index": 0,
+            "sha256": "2abfaab1acaf502d1d3676b5a9539b8ab16a3d0e90d9d15622f6ad315fc16b86",
+            "input_dimensions": [
+              960,
+              960
+            ],
+            "ready": true
+          },
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:British_pre-decimal_halfpenny_1967_reverse.png",
+            "author": "Retroplum",
+            "license": "CC BY-SA 3.0; coin public domain",
+            "index": 1,
+            "sha256": "9a1acb95120ad86414bc190e6781b8cca7b961ce167d1ec233a74cdaafd6c239",
+            "input_dimensions": [
+              960,
+              960
+            ],
+            "ready": true
+          }
+        ],
+        "ocr_rows": [
+          {
+            "photoIndex": 0,
+            "text": "m( DPPIPRATZ\n\nee\n\nmE\n\ntise)\n\not\n\nrN\n\n“7\n\ni\n\nY)>\n\nTy,\n\nWe\n\nWG,\n\nae Sh\n\ney\n\nid,\n\nYe\n\nat\n\nSy.\n\nfe\n\n‘\n\nyp\n\noy\n\nmT\n\nNE\n\na (\n\na\n\n—\n\nfom\n\nbee\n\n|\n\n\\2\n\nbed\n\npesenonts !\n\nya\n\n=\n\nWiese\n\nTot\n\na le\n\n<=\n\n/\n\ninf\n\ncoe\n\n2, a\n\nhice a\n\nce\n\nY\n\nae\n\nKLEE REL"
+          },
+          {
+            "photoIndex": 1,
+            "text": "a\n\nPers 4\n\nji\n\neucemayl\n\nie\n\n=\n\nee\n\nat\n\ny\n\n|\n\nf=\n\n1,\n\ngt\n\nppt\n\na\n\nAA\n\nJe?\n\np44\n\naL\n\nZ\n\not\n\nVia\n\nie\n\nji pn\n\nLe\n\nPe\n\nhad\n\naS\n\na 5\n\nbe\n\nS;\n\neee\n\neo\n\na\n\neget:\n\nbs\n\nZ\n\nVi\n\nq\n\nSDE Ga poe ePe"
+          }
+        ]
+      },
+      "elapsed_ms": 9630,
+      "object": "1967 British Elizabeth II pre-decimal halfpenny coin",
+      "exact": "Likely match — check the model number (74%)",
+      "confidence": "99%",
+      "timing": "Investigation: 9.5s (excluding photo fingerprinting)",
+      "engine": {
+        "object": "1967 British Elizabeth II pre-decimal halfpenny coin",
+        "category": "Coins and collectables",
+        "brand": "Unknown",
+        "manufacturer": "",
+        "model": "1967 UK halfpenny, Elizabeth II Golden Hind type",
+        "model_number": "Unknown",
+        "part_number": "",
+        "exact_match_status": "likely",
+        "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+        "confidence": 0.99,
+        "identifying_clues": "Obverse: ‘ELIZABETH II DEI GRATIA REGINA F:D:’. Reverse: ‘HALF PENNY’, ‘1967’ and ‘HP’ beside the ship.",
+        "next_photo": "Photograph the main item's maker and model label, if available.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3",
+        "exact_match_confidence": 0.74,
+        "value_estimate": "£0.20–£1",
+        "compatibility": "Specific compatibility is not independently verified; check the manufacturer specification.",
+        "fitment_notes": "",
+        "variant": "Golden Hind reverse; no specialist die variety confirmed.",
+        "catalogue_match": null
+      },
+      "type_match": true,
+      "source_detail_match": true,
+      "reference": {
+        "loaded": true,
+        "shown": true,
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/British_pre-decimal_halfpenny_1967_obverse.png/960px-British_pre-decimal_halfpenny_1967_obverse.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+      },
+      "referenceNote": "Catalogue comparison: British pre-decimal halfpenny 1967 obverse.png. Check model and colour; this is not independent identification.",
+      "sentPhotoCount": 2,
+      "sentOcr": [
+        {
+          "photoIndex": 0,
+          "text": "m( DPPIPRATZ\n\nee\n\nmE\n\ntise)\n\not\n\nrN\n\n“7\n\ni\n\nY)>\n\nTy,\n\nWe\n\nWG,\n\nae Sh\n\ney\n\nid,\n\nYe\n\nat\n\nSy.\n\nfe\n\n‘\n\nyp\n\noy\n\nmT\n\nNE\n\na (\n\na\n\n—\n\nfom\n\nbee\n\n|\n\n\\2\n\nbed\n\npesenonts !\n\nya\n\n=\n\nWiese\n\nTot\n\na le\n\n<=\n\n/\n\ninf\n\ncoe\n\n2, a\n\nhice a\n\nce\n\nY\n\nae\n\nKLEE REL"
+        },
+        {
+          "photoIndex": 1,
+          "text": "a\n\nPers 4\n\nji\n\neucemayl\n\nie\n\n=\n\nee\n\nat\n\ny\n\n|\n\nf=\n\n1,\n\ngt\n\nppt\n\na\n\nAA\n\nJe?\n\np44\n\naL\n\nZ\n\not\n\nVia\n\nie\n\nji pn\n\nLe\n\nPe\n\nhad\n\naS\n\na 5\n\nbe\n\nS;\n\neee\n\neo\n\na\n\neget:\n\nbs\n\nZ\n\nVi\n\nq\n\nSDE Ga poe ePe"
+        }
+      ],
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 9314,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "06",
+      "edition": "iPhone web",
+      "groundTruth": "Acer palmatum (Japanese maple) leaf",
+      "category": "Nature — species-level identification",
+      "challenge": "Species candidate, no exact cultivar assertion from one leaf.",
+      "photo": {
+        "ready": true,
+        "photos": [
+          {
+            "source": "https://commons.wikimedia.org/wiki/File:Japanese_Maple_Leaf.jpg",
+            "author": "Allyzilla",
+            "license": "CC0 1.0",
+            "index": 0,
+            "sha256": "61f5af82bedc43826b456adb4475410e3372afccb178bc726f17b0d6b2f92e14",
+            "input_dimensions": [
+              500,
+              889
+            ],
+            "ready": true
+          }
+        ],
+        "ocr_rows": []
+      },
+      "elapsed_ms": 7955,
+      "object": "Detached red maple leaf with stalk",
+      "exact": "Exact model not confirmed",
+      "confidence": "97%",
+      "timing": "Investigation: 7.7s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 7.6s",
+      "engine": {
+        "object": "Detached red maple leaf with stalk",
+        "category": "Botanical specimen",
+        "brand": "Unknown",
+        "manufacturer": "",
+        "model": "Unknown",
+        "model_number": "Unknown",
+        "part_number": "",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "The deeply cut, finely toothed blade is consistent with Japanese maple, but one detached leaf does not confirm species or cultivar.",
+        "confidence": 0.97,
+        "identifying_clues": "Palmate veins, deep cuts between lobes, pointed tips and finely serrated margins.",
+        "next_photo": "Photograph a twig on the source tree showing several attached leaves and their arrangement.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3",
+        "exact_match_confidence": 0,
+        "value_estimate": "Unknown (GBP)",
+        "compatibility": "Specific compatibility is not independently verified; check the manufacturer specification.",
+        "fitment_notes": "",
+        "variant": "Unknown",
+        "catalogue_match": null
+      },
+      "type_match": true,
+      "source_detail_match": false,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "sentPhotoCount": 1,
+      "sentOcr": [],
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 7624,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    }
+  ],
+  "controlledInitial": {
+    "identity": [
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "engineering: valid PLC label can retain the code",
+        "pass": true,
+        "object": "Siemens PLC 6ED1052-1MD08-0BA1",
+        "model": "6ED1052-1MD08-0BA1",
+        "status": "exact",
+        "printed": true,
+        "fitment": "Unknown",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "engineering: two conflicting PLC labels must withhold the exact model",
+        "pass": true,
+        "object": "Siemens PLC",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "engineering: maker and code across separate photos are not exact",
+        "pass": true,
+        "object": "Siemens PLC 6ED1052-1MD08-0BA1",
+        "model": "6ED1052-1MD08-0BA1",
+        "status": "likely",
+        "printed": false,
+        "fitment": "",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "optics: near-identical aperture model label conflict",
+        "pass": true,
+        "object": "Nikon Nikkor camera lens",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "optics: lens packaging alone is not a verified exact model",
+        "pass": true,
+        "object": "Nikon Nikkor camera lens AF50F14G",
+        "model": "AF50F14G",
+        "status": "likely",
+        "printed": false,
+        "fitment": "Unknown",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "electronics: chip identifier must not be promoted to whole-board model",
+        "pass": true,
+        "object": "Raspberry Pi single-board computer",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "electronics: label with ambiguous characters never gets exact",
+        "pass": true,
+        "object": "Dell computer monitor",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "household: serial number is not dishwasher model",
+        "pass": true,
+        "object": "Miele dishwasher",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "household: listing caption is not primary label",
+        "pass": true,
+        "object": "Miele dishwasher",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "automotive: claimed fitment cannot be verified by pump code alone",
+        "pass": true,
+        "object": "Bosch automotive water pump WP12345",
+        "model": "WP12345",
+        "status": "exact",
+        "printed": false,
+        "fitment": "Not confirmed",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "automotive: two different components in a single scene not priced as one",
+        "pass": true,
+        "object": "Mixed photographs — identify one item",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "blocked": "conflicting_identity",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "automotive: nearby replacement code cannot verify fitment",
+        "pass": true,
+        "object": "Bosch automotive water pump",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "Not confirmed",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "unknown antiques: low confidence blocks model-specific price",
+        "pass": true,
+        "object": "Unidentified vintage metal object",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "blocked": "uncertain_object",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "nature: useful species candidate without fictional model code",
+        "pass": true,
+        "object": "Likely Japanese maple leaf",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "consumer audio: longer printed model code prevents shorter model assertion",
+        "pass": true,
+        "object": "Yamaha integrated stereo amplifier",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-free-preview",
+        "name": "consumer camera: explicit main-label code can repair first visual typo",
+        "pass": true,
+        "object": "Fujifilm digital camera",
+        "model": "XT20",
+        "status": "likely",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "engineering: valid PLC label can retain the code",
+        "pass": true,
+        "object": "Siemens PLC 6ED1052-1MD08-0BA1",
+        "model": "6ED1052-1MD08-0BA1",
+        "status": "exact",
+        "printed": true,
+        "fitment": "Unknown",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "engineering: two conflicting PLC labels must withhold the exact model",
+        "pass": true,
+        "object": "Siemens PLC",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "engineering: maker and code across separate photos are not exact",
+        "pass": true,
+        "object": "Siemens PLC 6ED1052-1MD08-0BA1",
+        "model": "6ED1052-1MD08-0BA1",
+        "status": "likely",
+        "printed": false,
+        "fitment": "",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "optics: near-identical aperture model label conflict",
+        "pass": true,
+        "object": "Nikon Nikkor camera lens",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "optics: lens packaging alone is not a verified exact model",
+        "pass": true,
+        "object": "Nikon Nikkor camera lens AF50F14G",
+        "model": "AF50F14G",
+        "status": "likely",
+        "printed": false,
+        "fitment": "Unknown",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "electronics: chip identifier must not be promoted to whole-board model",
+        "pass": true,
+        "object": "Raspberry Pi single-board computer",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "electronics: label with ambiguous characters never gets exact",
+        "pass": true,
+        "object": "Dell computer monitor",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "household: serial number is not dishwasher model",
+        "pass": true,
+        "object": "Miele dishwasher",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "household: listing caption is not primary label",
+        "pass": true,
+        "object": "Miele dishwasher",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "automotive: claimed fitment cannot be verified by pump code alone",
+        "pass": true,
+        "object": "Bosch automotive water pump WP12345",
+        "model": "WP12345",
+        "status": "exact",
+        "printed": false,
+        "fitment": "Not confirmed",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "automotive: two different components in a single scene not priced as one",
+        "pass": true,
+        "object": "Mixed photographs — identify one item",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "blocked": "conflicting_identity",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "automotive: nearby replacement code cannot verify fitment",
+        "pass": true,
+        "object": "Bosch automotive water pump",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "Not confirmed",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "unknown antiques: low confidence blocks model-specific price",
+        "pass": true,
+        "object": "Unidentified vintage metal object",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "blocked": "uncertain_object",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "nature: useful species candidate without fictional model code",
+        "pass": true,
+        "object": "Likely Japanese maple leaf",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "consumer audio: longer printed model code prevents shorter model assertion",
+        "pass": true,
+        "object": "Yamaha integrated stereo amplifier",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object-preview",
+        "name": "consumer camera: explicit main-label code can repair first visual typo",
+        "pass": true,
+        "object": "Fujifilm digital camera",
+        "model": "XT20",
+        "status": "likely",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "engineering: valid PLC label can retain the code",
+        "pass": true,
+        "object": "Siemens PLC 6ED1052-1MD08-0BA1",
+        "model": "6ED1052-1MD08-0BA1",
+        "status": "exact",
+        "printed": true,
+        "fitment": "Unknown",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "engineering: two conflicting PLC labels must withhold the exact model",
+        "pass": true,
+        "object": "Siemens PLC",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "engineering: maker and code across separate photos are not exact",
+        "pass": true,
+        "object": "Siemens PLC 6ED1052-1MD08-0BA1",
+        "model": "6ED1052-1MD08-0BA1",
+        "status": "likely",
+        "printed": false,
+        "fitment": "",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "optics: near-identical aperture model label conflict",
+        "pass": true,
+        "object": "Nikon Nikkor camera lens",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "optics: lens packaging alone is not a verified exact model",
+        "pass": true,
+        "object": "Nikon Nikkor camera lens AF50F14G",
+        "model": "AF50F14G",
+        "status": "likely",
+        "printed": false,
+        "fitment": "Unknown",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "electronics: chip identifier must not be promoted to whole-board model",
+        "pass": true,
+        "object": "Raspberry Pi single-board computer",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "electronics: label with ambiguous characters never gets exact",
+        "pass": true,
+        "object": "Dell computer monitor",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "household: serial number is not dishwasher model",
+        "pass": true,
+        "object": "Miele dishwasher",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "household: listing caption is not primary label",
+        "pass": true,
+        "object": "Miele dishwasher",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "automotive: claimed fitment cannot be verified by pump code alone",
+        "pass": true,
+        "object": "Bosch automotive water pump WP12345",
+        "model": "WP12345",
+        "status": "exact",
+        "printed": false,
+        "fitment": "Not confirmed",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "automotive: two different components in a single scene not priced as one",
+        "pass": true,
+        "object": "Mixed photographs — identify one item",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "blocked": "conflicting_identity",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "automotive: nearby replacement code cannot verify fitment",
+        "pass": true,
+        "object": "Bosch automotive water pump",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "Not confirmed",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "unknown antiques: low confidence blocks model-specific price",
+        "pass": true,
+        "object": "Unidentified vintage metal object",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "blocked": "uncertain_object",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "nature: useful species candidate without fictional model code",
+        "pass": true,
+        "object": "Likely Japanese maple leaf",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "£30–£50"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "consumer audio: longer printed model code prevents shorter model assertion",
+        "pass": true,
+        "object": "Yamaha integrated stereo amplifier",
+        "model": "Unknown",
+        "status": "not_confirmed",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      },
+      {
+        "slug": "investigate-object",
+        "name": "consumer camera: explicit main-label code can repair first visual typo",
+        "pass": true,
+        "object": "Fujifilm digital camera",
+        "model": "XT20",
+        "status": "likely",
+        "printed": false,
+        "fitment": "",
+        "price": "Unknown (GBP)"
+      }
+    ],
+    "reference": [
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Industrial sensor alternate model in title",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Electronics different model in title",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Camera lens adjacent aperture variant",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Camera lens cap rather than actual lens",
+        "pass": false,
+        "matched": [
+          {
+            "selector": "refCandidate",
+            "title": "Nikon AF50F14G camera lens cap.jpg",
+            "score": 102
+          }
+        ]
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Electronic printer cartridge instead of printer",
+        "pass": false,
+        "matched": [
+          {
+            "selector": "refCandidate",
+            "title": "Epson ET-2850 printer ink cartridge.jpg",
+            "score": 101
+          }
+        ]
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Industrial controller manual instead of physical controller",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Automotive incompatible part",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Wrong licence",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Non-photo MIME",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "Invalid image host",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "positive U2720Q",
+        "pass": true
+      },
+      {
+        "path": "app/src/main/assets/index-2.html",
+        "name": "positive ET-2850",
+        "pass": true
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Industrial sensor alternate model in title",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Electronics different model in title",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Camera lens adjacent aperture variant",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Camera lens cap rather than actual lens",
+        "pass": false,
+        "matched": [
+          {
+            "selector": "refCandidate",
+            "title": "Nikon AF50F14G camera lens cap.jpg",
+            "score": 102
+          }
+        ]
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Electronic printer cartridge instead of printer",
+        "pass": false,
+        "matched": [
+          {
+            "selector": "refCandidate",
+            "title": "Epson ET-2850 printer ink cartridge.jpg",
+            "score": 101
+          }
+        ]
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Industrial controller manual instead of physical controller",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Automotive incompatible part",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Wrong licence",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Non-photo MIME",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "Invalid image host",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "positive U2720Q",
+        "pass": true
+      },
+      {
+        "path": "editions/pro/app/src/main/assets/index-2.html",
+        "name": "positive ET-2850",
+        "pass": true
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Industrial sensor alternate model in title",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Electronics different model in title",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Camera lens adjacent aperture variant",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Camera lens cap rather than actual lens",
+        "pass": false,
+        "matched": [
+          {
+            "selector": "refCandidate",
+            "title": "Nikon AF50F14G camera lens cap.jpg",
+            "score": 102
+          }
+        ]
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Electronic printer cartridge instead of printer",
+        "pass": false,
+        "matched": [
+          {
+            "selector": "refCandidate",
+            "title": "Epson ET-2850 printer ink cartridge.jpg",
+            "score": 101
+          }
+        ]
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Industrial controller manual instead of physical controller",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Automotive incompatible part",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Wrong licence",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Non-photo MIME",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "Invalid image host",
+        "pass": true,
+        "matched": []
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "positive U2720Q",
+        "pass": true
+      },
+      {
+        "path": "editions/ios/index.html",
+        "name": "positive ET-2850",
+        "pass": true
+      }
+    ],
+    "existing": {
+      "passed": 200
+    }
+  },
+  "controlledAfterFix": {
+    "newPassed": 183,
+    "oldPassed": 200,
+    "totalPassed": 383,
+    "failed": 0
+  },
+  "limitations": [
+    "Six real investigations are a small heterogeneous sample, not an accuracy rate for the app.",
+    "Real preview UI browser flows are not native device tests; Android OCR simulated via Tesseract bridge; iPhone web visual only.",
+    "Android Free uses investigate-object-preview in the staged HTML; Pro primary investigation and iPhone web use investigate-object-free-preview by existing design; live production route exercised only under controlled mocks.",
+    "Two of three displayed references are the same Wikimedia source image as an input, not independent evidence. Only Raspberry Pi had a separately sourced reference.",
+    "Siemens PLC type correct but maker/model not recovered; Japanese maple suggested in evidence, not named at species level; vehicle part fitment not verified. No model was independently confirmed.",
+    "OCR strings often noisy; actual physical-device OCR quality remains unmeasured.",
+    "Photo runs executed against the pre-fix commit; repaired reference selection tested on controlled provider metadata including legacy routes, not a second paid batch. No top-up or new subscription was requested."
+  ]
+}
