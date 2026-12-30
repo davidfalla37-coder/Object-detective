@@ -12,10 +12,11 @@ for(const path of ["app/src/main/assets/index-2.html","editions/pro/app/src/main
  try{
  await page.goto(pathToFileURL(path).href);
  await page.waitForFunction(()=>typeof render==='function',{},{timeout:4000});
+ await page.locator('#guide-skip').click({timeout:4000});
  for(const [data,expected,score] of [
  [{object:'Turbocharger',confidence:null},'assembly number','Unknown'],
  [{object:'SKF thrust bearing',confidence:.96},'bearing rim','96%'],
- [{object:'Battery',confidence:99,identity_model_disputed:true,printed_model_confirmed:true,exact_match_status:'exact',model_number:'DISPUTED123'},'Model unconfirmed','99%'],
+ [{object:'Battery',confidence:99,identity_model_disputed:true,printed_model_confirmed:true,exact_match_status:'exact',is_vehicle_part:true,model_number:'DISPUTED123',exact_match_evidence:'Wrong model DISPUTED123'},'Model unconfirmed','99%'],
  [{object:'Watch',confidence:0,printed_model_confirmed:true},'','0%'],
  [{object:'Remote control',confidence:87},'battery cover','87%']
  ]){
@@ -26,6 +27,12 @@ for(const path of ["app/src/main/assets/index-2.html","editions/pro/app/src/main
  assert.ok((await note.textContent()).includes(expected));
  assert.equal(await page.locator('#confidence').textContent(),score);
  if(data.identity_model_disputed)assert.match(await page.locator('#exact-match').textContent(),/not confirmed/i);
+ if(data.identity_model_disputed){
+   assert.equal(await page.locator('#shops a[href],#vehicle-shops a[href],#sold-comparison[href],#reference-search[href]').count(),0);
+   assert.equal(await page.evaluate(d=>buildShopSearchTerms(d),data),'');
+   assert.ok(!(await page.locator('#exact-match-evidence').textContent()).includes('DISPUTED123'));
+ }
+ if(data.object==='Remote control')assert.ok((await page.locator('#shop-ebay').getAttribute('href'))?.toLowerCase().includes('remote'));
  if(expected){
  const rect=await note.boundingBox();
  assert.ok(rect.x>=-1 && rect.x+rect.width<=width+1,JSON.stringify(rect));
