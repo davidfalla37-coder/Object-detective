@@ -1,0 +1,351 @@
+{
+  "summary": {
+    "actual_ai_requests": 6,
+    "http_200": 6,
+    "manual_correct_type": 6,
+    "source_detail_match": 3,
+    "mean_elapsed_ms": 9453,
+    "min_elapsed_ms": 8241,
+    "max_elapsed_ms": 11564,
+    "reference_displayed": 1,
+    "independent_reference_photo_verified": 0
+  },
+  "outcomes": [
+    {
+      "id": "01",
+      "edition": "Android Free",
+      "groundTruth": "CV joint with split ABS tone ring",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:CV_Joint_with_broken_tone_ring.JPG",
+        "author": "Kiwiev",
+        "license": "CC0 1.0",
+        "sha256": "6722f43265fe8289e323274f161a20eed1177953eb0a381ab67e8e00d2f9bf12",
+        "original_dimensions": [
+          5456,
+          3632
+        ],
+        "input_dimensions": [
+          1450,
+          965
+        ],
+        "ready": true
+      },
+      "elapsed_ms": 11564,
+      "object": "Outer driveshaft constant-velocity (CV) joint assembly with splined hub stub and toothed ABS ring",
+      "exact": "Exact model not confirmed",
+      "confidence": "98%",
+      "timing": "Investigation: 11.3s · Photo preparation: 0.1s · Text reading: 0.0s · Service: 11.2s",
+      "engine": {
+        "object": "Outer driveshaft constant-velocity (CV) joint assembly with splined hub stub and toothed ABS ring",
+        "category": "Automotive drivetrain component",
+        "brand": "Unknown",
+        "manufacturer": "Unknown",
+        "model": "Unknown",
+        "model_number": "Unknown",
+        "part_number": "Unknown",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "The geometry identifies the joint type, but no maker or part reference is legible.",
+        "confidence": 0.98,
+        "identifying_clues": "Exposed ball cage, internally splined bore, externally splined stub with threaded tip, and circumferential toothed ring.",
+        "next_photo": "If safe and accessible, photograph the identification label, connector and mounting features.",
+        "compatible_vehicles": "Not confirmed",
+        "is_vehicle_part": true,
+        "engine_revision": "identity-v3"
+      },
+      "type_match": false,
+      "source_detail_match": null,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-preview",
+      "http_ms": 11226,
+      "referenceSearchBlocked": 0,
+      "pass": false
+    },
+    {
+      "id": "02",
+      "edition": "Android Pro",
+      "groundTruth": "Automotive turbocharger (no model asserted by source)",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Turbocharger-1-.jpg",
+        "author": "Bobbobson",
+        "license": "CC BY 3.0",
+        "sha256": "6225068ccfe96cef78f476aa23752a18d9030562f18f528d5218c329f10ebf70",
+        "original_dimensions": [
+          432,
+          420
+        ],
+        "input_dimensions": [
+          432,
+          420
+        ],
+        "ready": true
+      },
+      "elapsed_ms": 10877,
+      "object": "Exhaust-driven engine turbocharger assembly",
+      "exact": "Exact model not confirmed",
+      "confidence": "99%",
+      "timing": "Investigation: 10.6s (excluding photo fingerprinting)",
+      "engine": {
+        "object": "Exhaust-driven engine turbocharger assembly",
+        "category": "Engine forced-induction component",
+        "brand": "Unknown",
+        "manufacturer": "Unknown",
+        "model": "Unknown",
+        "model_number": "Unknown",
+        "part_number": "Unknown",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "No readable maker or model marking is visible on the assembly.",
+        "confidence": 0.99,
+        "identifying_clues": "Rectangular four-bolt turbine flange, round compressor inlet, angled compressor outlet and central bearing housing.",
+        "next_photo": "If safe and accessible, photograph the identification label and mounting/connector details. Useful distinguishing features: compressor and turbine housings, identification plate.",
+        "compatible_vehicles": "Not confirmed",
+        "is_vehicle_part": true,
+        "engine_revision": "identity-v3"
+      },
+      "type_match": true,
+      "source_detail_match": null,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 10595,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "03",
+      "edition": "iPhone web",
+      "groundTruth": "SKF ball bearing",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Kugellager1_hg.jpg",
+        "author": "Hannes Grobe",
+        "license": "CC BY-SA 4.0",
+        "sha256": "aaffb3cedbb2433e7581f592d8abd849112a47fe03b661fae7184b954f4392b7",
+        "original_dimensions": [
+          960,
+          670
+        ],
+        "input_dimensions": [
+          960,
+          670
+        ],
+        "ready": true
+      },
+      "elapsed_ms": 8865,
+      "object": "SKF 51208 single-direction thrust ball bearing",
+      "exact": "Likely match — check the model number (74%)",
+      "confidence": "99%",
+      "timing": "Investigation: 8.6s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 8.5s",
+      "engine": {
+        "object": "SKF 51208 single-direction thrust ball bearing",
+        "category": "Industrial machinery bearing",
+        "brand": "SKF",
+        "manufacturer": "",
+        "model": "51208",
+        "model_number": "51208",
+        "part_number": "",
+        "exact_match_status": "likely",
+        "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+        "confidence": 0.99,
+        "identifying_clues": "Single ring of caged balls, separable annular washer, and SKF, 51208 and GERMANY stamps.",
+        "next_photo": "Photograph the main item's maker and model label, if available.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3"
+      },
+      "type_match": true,
+      "source_detail_match": true,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 8531,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "04",
+      "edition": "Android Free",
+      "groundTruth": "ABB ESB 20-20 two-pole relay/installation contactor",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:ABB_ESB_20-20.JPG",
+        "author": "Dmitry G (cropped by Jbarta)",
+        "license": "CC BY-SA 3.0",
+        "sha256": "c2b18873b0b27e897f29d27502c5df38bdb512d22cd2a12862323433079ece7e",
+        "original_dimensions": [
+          500,
+          843
+        ],
+        "input_dimensions": [
+          500,
+          843
+        ],
+        "ready": true
+      },
+      "elapsed_ms": 8642,
+      "object": "ABB ESB 20-20 two-pole DIN-rail installation contactor",
+      "exact": "Likely match — check the model number (74%)",
+      "confidence": "99%",
+      "timing": "Investigation: 8.4s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 8.3s",
+      "engine": {
+        "object": "ABB ESB 20-20 two-pole DIN-rail installation contactor",
+        "category": "Electrical switchgear",
+        "brand": "ABB",
+        "manufacturer": "",
+        "model": "ESB 20-20",
+        "model_number": "ESB 20-20",
+        "part_number": "",
+        "exact_match_status": "likely",
+        "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+        "confidence": 0.99,
+        "identifying_clues": "Red ABB name strip, A1/A2 coil terminals, numbered contact pairs 1–2 and 3–4, and a printed schematic.",
+        "next_photo": "Photograph the main item's maker and model label, if available.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3"
+      },
+      "type_match": true,
+      "source_detail_match": true,
+      "reference": {
+        "loaded": true,
+        "shown": true,
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/ABB_ESB_20-20.JPG/960px-ABB_ESB_20-20.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+      },
+      "referenceNote": "No exact matching reference photograph found for this product. Product-family comparison (not exact): ABB ESB 20-20 — named product comparison. Check model and colour; this is not independent identification.",
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-preview",
+      "http_ms": 8316,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "05",
+      "edition": "Android Pro",
+      "groundTruth": "1840 Penny Black British postage stamp",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Penny_black.jpg",
+        "author": "General Post Office of the United Kingdom",
+        "license": "Public domain",
+        "sha256": "c7772b3e160dfff7d22325f885524705f444446d39fb1629804e9b51d5d6e10a",
+        "original_dimensions": [
+          490,
+          570
+        ],
+        "input_dimensions": [
+          490,
+          570
+        ],
+        "ready": true
+      },
+      "elapsed_ms": 8530,
+      "object": "British Penny Black one-penny postage stamp (design identified; originality unverified)",
+      "exact": "Exact model not confirmed",
+      "confidence": "99%",
+      "timing": "Investigation: 8.3s (excluding photo fingerprinting)",
+      "engine": {
+        "object": "British Penny Black one-penny postage stamp (design identified; originality unverified)",
+        "category": "Philately — early British postage stamps",
+        "brand": "Unknown",
+        "manufacturer": "",
+        "model": "Penny Black design",
+        "model_number": "Unknown",
+        "part_number": "",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "The inscriptions and corner layout identify the design, but M–H is a sheet position, not a unique printing-plate identifier.",
+        "confidence": 0.99,
+        "identifying_clues": "“POSTAGE”, “ONE PENNY”, left-facing crowned Victoria, upper corner stars, and lower letters M and H.",
+        "next_photo": "Photograph the entire reverse in transmitted light to reveal any watermark, thinning or repairs.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3"
+      },
+      "type_match": true,
+      "source_detail_match": true,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 8212,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    },
+    {
+      "id": "06",
+      "edition": "iPhone web",
+      "groundTruth": "Bialetti Moka Express stovetop coffee maker",
+      "photo": {
+        "source": "https://commons.wikimedia.org/wiki/File:Moka_Express_sideview.png",
+        "author": "Hans Chr. R., derivative by Saibo",
+        "license": "CC BY-SA 3.0",
+        "sha256": "26adb4beb5f3de919f32b2eeffb16abf23dfe82cb7fc10ce4d783790cf8f4ba9",
+        "original_dimensions": [
+          960,
+          1148
+        ],
+        "input_dimensions": [
+          960,
+          1148
+        ],
+        "ready": true
+      },
+      "elapsed_ms": 8241,
+      "object": "Faceted stovetop moka pot",
+      "exact": "Exact model not confirmed",
+      "confidence": "99%",
+      "timing": "Investigation: 8.0s · Photo preparation: 0.1s · Text reading: 0.0s · Service: 7.9s",
+      "engine": {
+        "object": "Faceted stovetop moka pot",
+        "category": "Kitchenware — stovetop coffee maker",
+        "brand": "Unknown",
+        "manufacturer": "",
+        "model": "Unknown",
+        "model_number": "Unknown",
+        "part_number": "",
+        "exact_match_status": "not_confirmed",
+        "exact_match_evidence": "No readable maker or model mark is visible; the faceted shape is shared by many makers.",
+        "confidence": 0.99,
+        "identifying_clues": "Faceted metal chambers, central joining collar, angular side handle, peaked hinged lid and projecting spout.",
+        "next_photo": "Take a straight-on close-up of the underside of the base so any maker or capacity stamp is readable.",
+        "compatible_vehicles": "",
+        "is_vehicle_part": false,
+        "engine_revision": "identity-v3"
+      },
+      "type_match": true,
+      "source_detail_match": false,
+      "reference": {
+        "loaded": false,
+        "shown": false,
+        "src": null
+      },
+      "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+      "httpStatus": 200,
+      "actualRequests": 1,
+      "endpoint": "/functions/v1/investigate-object-free-preview",
+      "http_ms": 7901,
+      "referenceSearchBlocked": 0,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+[
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "groundTruth": "SKF ball bearing",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:Kugellager1_hg.jpg",
+      "author": "Hannes Grobe",
+      "license": "CC BY-SA 4.0",
+      "sha256": "aaffb3cedbb2433e7581f592d8abd849112a47fe03b661fae7184b954f4392b7",
+      "original_dimensions": [
+        960,
+        670
+      ],
+      "input_dimensions": [
+        960,
+        670
+      ],
+      "ready": true
+    },
+    "elapsed_ms": 8865,
+    "object": "SKF 51208 single-direction thrust ball bearing",
+    "exact": "Likely match — check the model number (74%)",
+    "confidence": "99%",
+    "timing": "Investigation: 8.6s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 8.5s",
+    "engine": {
+      "object": "SKF 51208 single-direction thrust ball bearing",
+      "category": "Industrial machinery bearing",
+      "brand": "SKF",
+      "manufacturer": "",
+      "model": "51208",
+      "model_number": "51208",
+      "part_number": "",
+      "exact_match_status": "likely",
+      "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+      "confidence": 0.99,
+      "identifying_clues": "Single ring of caged balls, separable annular washer, and SKF, 51208 and GERMANY stamps.",
+      "next_photo": "Photograph the main item's maker and model label, if available.",
+      "compatible_vehicles": "",
+      "is_vehicle_part": false,
+      "engine_revision": "identity-v3"
+    },
+    "type_match": true,
+    "source_detail_match": true,
+    "reference": {
+      "loaded": false,
+      "shown": false,
+      "src": null
+    },
+    "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+    "httpStatus": 200,
+    "actualRequests": 1,
+    "endpoint": "/functions/v1/investigate-object-free-preview",
+    "http_ms": 8531,
+    "referenceSearchBlocked": 0,
+    "pass": true
+  },
+  {
+    "id": "04",
+    "edition": "Android Free",
+    "groundTruth": "ABB ESB 20-20 two-pole relay/installation contactor",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:ABB_ESB_20-20.JPG",
+      "author": "Dmitry G (cropped by Jbarta)",
+      "license": "CC BY-SA 3.0",
+      "sha256": "c2b18873b0b27e897f29d27502c5df38bdb512d22cd2a12862323433079ece7e",
+      "original_dimensions": [
+        500,
+        843
+      ],
+      "input_dimensions": [
+        500,
+        843
+      ],
+      "ready": true
+    },
+    "elapsed_ms": 8642,
+    "object": "ABB ESB 20-20 two-pole DIN-rail installation contactor",
+    "exact": "Likely match — check the model number (74%)",
+    "confidence": "99%",
+    "timing": "Investigation: 8.4s · Photo preparation: 0.0s · Text reading: 0.0s · Service: 8.3s",
+    "engine": {
+      "object": "ABB ESB 20-20 two-pole DIN-rail installation contactor",
+      "category": "Electrical switchgear",
+      "brand": "ABB",
+      "manufacturer": "",
+      "model": "ESB 20-20",
+      "model_number": "ESB 20-20",
+      "part_number": "",
+      "exact_match_status": "likely",
+      "exact_match_evidence": "Candidate model from visual analysis; a matching maker and main-item model code have not been independently read from the same photograph.",
+      "confidence": 0.99,
+      "identifying_clues": "Red ABB name strip, A1/A2 coil terminals, numbered contact pairs 1–2 and 3–4, and a printed schematic.",
+      "next_photo": "Photograph the main item's maker and model label, if available.",
+      "compatible_vehicles": "",
+      "is_vehicle_part": false,
+      "engine_revision": "identity-v3"
+    },
+    "type_match": true,
+    "source_detail_match": true,
+    "reference": {
+      "loaded": true,
+      "shown": true,
+      "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/ABB_ESB_20-20.JPG/960px-ABB_ESB_20-20.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+    },
+    "referenceNote": "No exact matching reference photograph found for this product. Product-family comparison (not exact): ABB ESB 20-20 — named product comparison. Check model and colour; this is not independent identification.",
+    "httpStatus": 200,
+    "actualRequests": 1,
+    "endpoint": "/functions/v1/investigate-object-preview",
+    "http_ms": 8316,
+    "referenceSearchBlocked": 0,
+    "pass": true
+  },
+  {
+    "id": "06",
+    "edition": "iPhone web",
+    "groundTruth": "Bialetti Moka Express stovetop coffee maker",
+    "photo": {
+      "source": "https://commons.wikimedia.org/wiki/File:Moka_Express_sideview.png",
+      "author": "Hans Chr. R., derivative by Saibo",
+      "license": "CC BY-SA 3.0",
+      "sha256": "26adb4beb5f3de919f32b2eeffb16abf23dfe82cb7fc10ce4d783790cf8f4ba9",
+      "original_dimensions": [
+        960,
+        1148
+      ],
+      "input_dimensions": [
+        960,
+        1148
+      ],
+      "ready": true
+    },
+    "elapsed_ms": 8241,
+    "object": "Faceted stovetop moka pot",
+    "exact": "Exact model not confirmed",
+    "confidence": "99%",
+    "timing": "Investigation: 8.0s · Photo preparation: 0.1s · Text reading: 0.0s · Service: 7.9s",
+    "engine": {
+      "object": "Faceted stovetop moka pot",
+      "category": "Kitchenware — stovetop coffee maker",
+      "brand": "Unknown",
+      "manufacturer": "",
+      "model": "Unknown",
+      "model_number": "Unknown",
+      "part_number": "",
+      "exact_match_status": "not_confirmed",
+      "exact_match_evidence": "No readable maker or model mark is visible; the faceted shape is shared by many makers.",
+      "confidence": 0.99,
+      "identifying_clues": "Faceted metal chambers, central joining collar, angular side handle, peaked hinged lid and projecting spout.",
+      "next_photo": "Take a straight-on close-up of the underside of the base so any maker or capacity stamp is readable.",
+      "compatible_vehicles": "",
+      "is_vehicle_part": false,
+      "engine_revision": "identity-v3"
+    },
+    "type_match": true,
+    "source_detail_match": false,
+    "reference": {
+      "loaded": false,
+      "shown": false,
+      "src": null
+    },
+    "referenceNote": "No matching reference photograph found for this product. Use the image search to compare possible references; these are unverified.",
+    "httpStatus": 200,
+    "actualRequests": 1,
+    "endpoint": "/functions/v1/investigate-object-free-preview",
+    "http_ms": 7901,
+    "referenceSearchBlocked": 0,
+    "pass": true
+  }
+]
