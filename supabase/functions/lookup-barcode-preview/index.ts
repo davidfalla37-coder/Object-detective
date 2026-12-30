@@ -29,7 +29,9 @@ async function fetchJson(url: string, userAgent: string): Promise<{ response: Re
 }
 
 function expandUpcE(value: string): string | null {
-  if (!/^\d{8}$/.test(value)) return null;
+  // A scanned UPC-E has a number system (0 or 1), six compressed digits
+  // and the check digit of the equivalent UPC-A.
+  if (!/^[01]\d{7}$/.test(value)) return null;
   const ns = value[0], d = value.slice(1, 7), check = value[7];
   const a = d[0], b = d[1], c = d[2], e = d[3], f = d[4], last = d[5];
   let body = "";
@@ -269,8 +271,14 @@ Deno.serve(async (req: Request) => {
 
     // UPC-E is an 8-digit compressed UPC, not an EAN-8 GTIN. Expand it before lookup.
     const digitsOnly = rawCode.replace(/\s/g, "");
-    const upcA = format.toUpperCase().replace(/_/g,"-").includes("UPC-E") ? expandUpcE(digitsOnly) : null;
-    const gtin = upcA || extractGtin(rawCode);
+    const isUpcE = format.toUpperCase().replace(/_/g,"-").includes("UPC-E");
+    const upcA = isUpcE ? expandUpcE(digitsOnly) : null;
+    // Never reinterpret a malformed UPC-E scan as EAN, UPC-A, GS1 or ISBN.
+    // Validate before both the product and photo/price lookups (no provider call).
+    if (isUpcE && (!upcA || !validGtin(upcA))) {
+      return json({found:false,code:rawCode,format,invalid_barcode:true,message:"Invalid UPC-E barcode. Please rescan."});
+    }
+    const gtin = isUpcE ? upcA : extractGtin(rawCode);
 
     if (gtin && !validGtin(gtin)) return json({found:false,code:gtin,format,message:"Invalid barcode checksum. Please rescan."});
     if(body?.mode==="extras"){

@@ -1,0 +1,21 @@
+# Shared barcode format boundary — 30 December 2026
+
+Rollback/base: `7c33449a9534ed7a2f60ba018ed67a904329604b` (29 December TV remote reference and saved-history fixes; independently tested). Branch is isolated; no deployment, store publication, billing, APK/AAB or live model/API request. All five client HTML entrypoints remain byte-identical to that base and Android Free, Pro and iPhone use the same `lookup-barcode-preview` route.
+
+## Verified defect and correction
+
+The handler took a scan explicitly labelled UPC-E, attempted expansion, then fell back to general GTIN/GS1/ISBN parsing if expansion failed. A valid EAN-13 (4062172406932) incorrectly labelled UPC-E returned the existing OSRAM catalogue record instead of an invalid scan. Some malformed compressed codes with an invalid leading number system also expanded to otherwise checksum-valid UPC-A numbers, allowing a wrong-product or photograph/price catalogue request. This is a reproducible source-path defect, not a claim that a customer's physical scanner has emitted these malformed values.
+
+Require eight digits with number system 0 or 1 and verify the check digit of the expanded UPC-A before any lookup; when an explicit UPC-E fails, return `found:false, invalid_barcode:true` with the existing invalid-barcode UI message prefix, including for extras. Never reinterpret it as another format. Valid expanded UPC-A mappings, normal EAN-8/EAN-13/UPC-A, manual lookup, GS1/ISBN logic for non-UPC-E, scanner UI, model inference and payment code unchanged. GS1 human-readable UPC-E example: https://ref.gs1.org/guidelines/human-readable-interpretation/1.2.0/ (8 digits); ZXing documents expansion https://zxing.github.io/zxing/apidocs/com/google/zxing/oned/UPCEReader.html.
+
+## Tests
+
+- Actual HTTP handler imported under Node 24 with Deno serve shim and all fetch calls mocked: baseline 9/25 pass, 16 fail; staged 25/25. Eight malformed input cases in both product and image/price extras modes now reject before any provider call, five valid UPC-E examples cover the four expansion branches and both number systems, and normal manufacturer EAN-13, EAN-8, UPC-A and manual entry retain correct catalogue routing. Mock fixtures, not fresh product-provider tests.
+- Combined local server/client tests 221/221 (includes 25 new tests, 23 TV remote and 19 reference-model conflict). Free 81/81, Pro 70/70, iPhone 63/63, variant/reference/barcode 17/17 per platform, price/syntax 11/11. Exact iPhone derivation and nine common source sections passed; existing invalid UPC-E UI hides false result, retry and misleading web search, keeps correction/photo fallback. Initial partial checkout suite could not read two legacy server source files; fetched exact pinned files and successful rerun above. No app code was changed.
+- Test-only independent CI repeats these suites and offline browser history, licensed comparison/zoom images and disputed reference checks. Results to be appended after run. All other existing workflow push triggers are restricted to other branch names, no production or build workflow triggered by this branch.
+
+## Release state, read-only 30 Dec
+
+Play Console Publishing overview verified today: managed publishing on, last published 23 December, **four changes ready to publish** (release 71 / 1.30.24 start full rollout; 176 additional countries/regions; rest of world; app-level trader declaration). None published. Production recognition service last verified v49 26 December per production-hotfix note. No new production approval or deployment. No billing activation; agreed price display already tested (£7.99/month, £69.99/year).
+
+Limitations: source and mocked-handler acceptance only, not a physical scanner test or deployed-function verification. Devices that report an expanded 12/13-digit value but label it UPC-E will now be asked to rescan rather than silently reinterpret; actual scanner output must be verified on Galaxy S25 and iPhone before any backend deployment. No fresh AI photo identification/speed measurement or live subscription purchase/restore. Native protected AI and checkout gates remain disabled, pending real-device acceptance and merchant/payment setup. The approved Play changes remain staged until Dave expressly authorises publication.
