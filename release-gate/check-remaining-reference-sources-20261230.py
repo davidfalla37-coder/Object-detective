@@ -3,7 +3,7 @@ from PIL import Image
 html=pathlib.Path("app/src/main/assets/index-2.html").read_text()
 specs=[]
 for name in ["automotive brake caliper","programmable logic controller","maple leaf","British pre-decimal halfpenny"]:
-    line=next(l for l in html.splitlines() if l.strip().startswith("if(type="+ "=" +json.dumps(name)+")return"))
+    line=next(l for l in html.splitlines() if l.strip().startswith("if(type==="+json.dumps(name)+")return"))
     fields={k:json.loads(v) for k,v in re.findall(r'(imageUrl|originalUrl|sourceUrl|licenseUrl|credit):("(?:[^"\\]|\\.)*")',line)}
     specs.append({"type":name,**fields})
 headers={"User-Agent":"ObjectDetectiveQA/1.0 (reference photo licence and availability verification; GitHub Object-detective)", "Origin":"https://od-replay.local"}

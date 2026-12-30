@@ -932,7 +932,7 @@ let selectedFiles=[];
 let photoChecks=[];
 let mainPreviewUrl="";
 let investigationGeneration=0,activeInvestigation=null,thumbUrls=[];
-function cancelInvestigation(){globalThis.odCloseComparisonZoom?.();investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;currentFeedbackData=null;resetChat(null);window.odProRefresh?.(null);}
+function cancelInvestigation(){globalThis.odCloseComparisonZoom?.();if(typeof odReleaseReferenceBlob==='function')odReleaseReferenceBlob();investigationGeneration++;if(activeInvestigation)activeInvestigation.abort();activeInvestigation=null;currentFeedbackData=null;resetChat(null);window.odProRefresh?.(null);}
 
 function fitMainPhoto(){if(!preview.naturalWidth||!preview.naturalHeight)return;const width=photoArea.clientWidth||320;const naturalHeight=width*preview.naturalHeight/preview.naturalWidth;photoArea.style.setProperty("--photo-height",Math.round(Math.max(140,Math.min(naturalHeight,window.innerHeight*.72)))+"px");photoArea.classList.add("has-photo")}
 preview.addEventListener("load",fitMainPhoto);window.addEventListener("resize",()=>{if(photoArea.classList.contains("has-photo"))fitMainPhoto()});
@@ -2162,7 +2162,8 @@ async function searchReferenceCatalogue(data,query,allowEarly=false){
   return Promise.race([early,complete]);
 
 }
-let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null,referenceDisplayedKey='',referenceRejectedKeys=new Set();
+let referenceRetryContext=null,referenceNextCandidate=null,referenceImageTimer=null,referenceDisplayedKey='',referenceRejectedKeys=new Set(),visualReferenceBlobUrl='';
+function odReleaseReferenceBlob(){if(visualReferenceBlobUrl){URL.revokeObjectURL(visualReferenceBlobUrl);visualReferenceBlobUrl='';}}
 function clearReferenceImageTimer(){clearTimeout(referenceImageTimer);referenceImageTimer=null;}
 async function loadVisualReference(data,targetContainer){
   globalThis.odCloseComparisonZoom?.();
@@ -2174,7 +2175,7 @@ async function loadVisualReference(data,targetContainer){
   const credit=document.getElementById('visual-reference-credit');
   const feedback=document.getElementById('visual-reference-feedback');
   const requestId=++visualReferenceRequestId; const generation=investigationGeneration;
-  clearReferenceImageTimer();referenceNextCandidate=null;referenceDisplayedKey='';
+  clearReferenceImageTimer();if(typeof odReleaseReferenceBlob==='function')odReleaseReferenceBlob();referenceNextCandidate=null;referenceDisplayedKey='';
   if(referenceRetryContext?.generation!==generation||referenceRetryContext?.data!==data)referenceRejectedKeys=new Set();
   referenceRetryContext={data,targetContainer,generation};
   if(manualComparisonUrl){URL.revokeObjectURL(manualComparisonUrl);manualComparisonUrl='';}
@@ -2242,21 +2243,37 @@ async function loadVisualReference(data,targetContainer){
       return;
     }
     attempted.add(keyFor(payload));
-    let triedRemoteFallback=false,triedCorsFallback=false,duplicateSkipped=false;
+    let triedRemoteFallback=false,duplicateSkipped=false,loadTicket=0;
     const originals=typeof odReferenceSignatures==='undefined'?[]:selectedFiles.map(file=>odReferenceSignatures.get(file)).filter(Boolean);
     const unavailableAfterCopy=(temporary=false)=>{
       odReferenceUnavailable(empty,note,official,search,temporary);
       if(duplicateSkipped)note.textContent='A copy of your original photograph was skipped. No separate matching photograph could be displayed. '+note.textContent;
     };
     const active=()=>requestId===visualReferenceRequestId&&generation===investigationGeneration;
-    const startImage=(url,forceNoCors=false)=>{
+    const startImage=url=>{
       clearReferenceImageTimer();
-      // Anonymous CORS permits local pixel comparison. If the server does
-      // not allow it, retry ordinary display without claiming verification.
-      if(!forceNoCors&&originals.length&&refMediaUrl(url))referenceImage.crossOrigin='anonymous';
-      else referenceImage.removeAttribute('crossorigin');
-      referenceImageTimer=setTimeout(()=>{if(active())referenceImage.onerror?.();},6500);
-      referenceImage.src=url;
+      const ticket=++loadTicket;
+      if(typeof odReleaseReferenceBlob==='function')odReleaseReferenceBlob();
+      const show=(src,blob=false)=>{
+        if(!active()||ticket!==loadTicket){if(blob)URL.revokeObjectURL(src);return;}
+        if(blob)visualReferenceBlobUrl=src;
+        clearReferenceImageTimer();
+        referenceImageTimer=setTimeout(()=>{if(active())referenceImage.onerror?.();},6500);
+        referenceImage.src=src;
+      };
+      // Fetch the approved source as a CORS-readable blob when we have local
+      // pixels to compare. If CORS is unavailable, ordinary display still
+      // works; no duplicate or independent-source verification is asserted.
+      if(!originals.length||!refMediaUrl(url)||typeof fetch!=='function'){show(url);return;}
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),2200);
+      const remote=async()=>{
+        const response=await fetch(url,{signal:controller.signal,mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'});
+        if(!response.ok||!/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(response.headers.get('Content-Type')||'')||Number(response.headers.get('Content-Length')||0)>10000000)throw Error('Comparison image unavailable');
+        const blob=await response.blob();if(blob.size>10000000||!blob.size)throw Error('Comparison image size');
+        return URL.createObjectURL(blob);
+      };
+      remote().then(src=>show(src,true),()=>show(url)).finally(()=>clearTimeout(timeout));
     };
     const nextCandidate=()=>{
       if(!active())return false;
@@ -2268,7 +2285,7 @@ async function loadVisualReference(data,targetContainer){
         referenceImage.removeAttribute('src');referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');credit.textContent='';
         panel.querySelector('.feedback-actions').style.display='none';empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Checking the remaining reference sources…';return true;
       }
-      waitingForPhoto=false;payload=next;attempted.add(keyFor(next));triedRemoteFallback=false;triedCorsFallback=false;referenceDisplayedKey='';
+      waitingForPhoto=false;payload=next;attempted.add(keyFor(next));triedRemoteFallback=false;referenceDisplayedKey='';
       referenceImage.style.display='none';source.style.display='none';source.removeAttribute('href');source.setAttribute('aria-disabled','true');
       credit.textContent='';panel.querySelector('.feedback-actions').style.display='none';
       empty.classList.remove('hidden');empty.textContent='Searching…';note.textContent='Trying another suitable reference photograph…';
@@ -2283,7 +2300,7 @@ async function loadVisualReference(data,targetContainer){
         if(candidate&&[...originals,shownOriginal].some(original=>odReferenceNearCopy(original,candidate))){
           duplicateSkipped=true;referenceRejectedKeys.add(keyFor(payload));
           if(nextCandidate())return;
-          referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;referenceImage.removeAttribute('src');referenceImage.style.display='none';
+          referenceNextCandidate=null;referenceImage.onload=null;referenceImage.onerror=null;referenceImage.removeAttribute('src');referenceImage.style.display='none';if(typeof odReleaseReferenceBlob==='function')odReleaseReferenceBlob();
           unavailableAfterCopy();return;
         }
       }
@@ -2296,9 +2313,8 @@ async function loadVisualReference(data,targetContainer){
     const handleFailed=()=>{
       if(!active())return;
       clearReferenceImageTimer();
-      if(!triedCorsFallback&&referenceImage.crossOrigin==='anonymous'){triedCorsFallback=true;startImage(referenceImage.src,true);return;}
       if(!triedRemoteFallback&&refMediaUrl(payload.originalUrl||payload.imageUrl)&&referenceImage.src!==(payload.originalUrl||payload.imageUrl)){
-        triedRemoteFallback=true;triedCorsFallback=false;
+        triedRemoteFallback=true;
         startImage(payload.originalUrl||payload.imageUrl);
         return;
       }

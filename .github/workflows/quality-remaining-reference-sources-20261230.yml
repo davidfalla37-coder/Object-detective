@@ -25,3 +25,5 @@ jobs:
           path: remaining-source-results.json
           if-no-files-found: ignore
           retention-days: 7
+
+# Corrected extraction of reviewed source entries.

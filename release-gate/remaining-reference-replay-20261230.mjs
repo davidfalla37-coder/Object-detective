@@ -16,6 +16,7 @@ try{
  for(const [edition,file,limit] of editions)for(const scenario of [...fallback.map(([id,key])=>({id,key,mode:'fallback'})),{id:'duplicate-next',mode:'duplicate-next'},{id:'duplicate-only',mode:'duplicate-only'},{id:'cors-fallback',mode:'cors-fallback'}]){
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   const page=await ctx.newPage();const record={edition,scenario:scenario.id,pass:false};
+  const diagnostics=[];page.on('console',m=>{if(m.type()==='error')diagnostics.push(m.text().slice(0,250))});page.on('requestfailed',r=>{diagnostics.push(r.url()+' '+r.failure()?.errorText)});
   try{
    const html=fs.readFileSync(file,'utf8');
    await ctx.addInitScript(()=>localStorage.setItem('object-detective-guide-complete-v1','yes'));
@@ -77,14 +78,14 @@ try{
    }else{
     await page.waitForFunction(()=>{const img=document.getElementById('visual-reference-image');return img.naturalWidth>0&&img.style.display==='block';},null,{timeout:20000});
     const src=await page.locator('#visual-reference-image').getAttribute('src');
-    record.reference=src;
+    record.reference=src.startsWith('blob:')?'CORS-readable local copy':src;record.source=await page.locator('#visual-reference-source').getAttribute('href');record.requests=requests;
     if(scenario.mode==='fallback'){
-      assert.ok(decodeURIComponent(src).includes(scenario.key));
+      assert.ok(decodeURIComponent(record.source).includes(scenario.key),record.source);
       assert.match(await page.locator('#visual-reference-note').textContent(),/Same object type only.*not a model match/i);
     }else{
-      assert.ok(src.includes('/different.jpg'),src);
+      assert.ok(record.source.includes('lens_B.jpg'),record.source);
       if(scenario.mode==='duplicate-next')assert.ok(requests.some(r=>r.url.includes('/copy.jpg')),'copy candidate was never tried');
-      if(scenario.mode==='cors-fallback'){assert.ok(requests.some(r=>r.origin));assert.ok(requests.some(r=>!r.origin));}
+      if(scenario.mode==='cors-fallback'){assert.ok(requests.some(r=>r.origin),'CORS attempt');assert.ok(requests.some(r=>!r.origin),'ordinary image fallback');}
     }
     // A visible reference should remain zoomable and be cleared on new investigations.
     await page.locator('#visual-reference-image').click({timeout:8000});
@@ -96,7 +97,7 @@ try{
    await page.locator('.od-new-investigation').click();
    await page.waitForFunction(()=>document.getElementById('result').classList.contains('hidden')&&document.getElementById('identify').disabled,null,{timeout:7000});
    record.pass=true;
-  }catch(e){record.error=String(e.message).split('\n')[0];}
+  }catch(e){record.error=String(e.message).slice(0,550);record.diagnostics=diagnostics.slice(-10);record.detail=await page.evaluate(()=>({reference:document.getElementById('visual-reference-image')?.src?.slice(0,150),note:document.getElementById('visual-reference-note')?.textContent,signatures:selectedFiles.map(f=>!!odReferenceSignatures.get(f)),candidateSignature:!!odReferenceImageSignature(document.getElementById('visual-reference-image'))})).catch(()=>null);}
   results.push(record);console.log('REPLAY_UI '+JSON.stringify(record));save();await ctx.close();
  }
 }finally{await browser.close();save()}
