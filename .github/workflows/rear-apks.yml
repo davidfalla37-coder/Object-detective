@@ -15,7 +15,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.9'
       - uses: actions/cache/restore@v4
         with:
           path: .od-reference-cache
@@ -36,8 +36,8 @@ jobs:
           done
       - name: Package only Free Test and Pro Preview
         run: |
-          gradle :app:assembleRelease -PtestInstall=true --console=plain
-          gradle -p editions/pro :app:assembleRelease -PproInstall=true --console=plain
+          gradle :app:assembleRelease -PtestInstall=true --console=plain --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4096m -Pkotlin.compiler.execution.strategy=in-process
+          gradle -p editions/pro :app:assembleRelease -PproInstall=true --console=plain --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4096m -Pkotlin.compiler.execution.strategy=in-process
       - name: Sign and inspect handset tests
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
