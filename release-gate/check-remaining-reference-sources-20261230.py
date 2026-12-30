@@ -25,8 +25,11 @@ try:
             info=bytitle[title]; meta=info["extmetadata"]; lic=meta["LicenseShortName"]["value"]; restrictions=meta.get("Restrictions",{}).get("value","")
             row["license"]=lic;row["credit"]=meta["Artist"]["value"];row["restrictions"]=restrictions
             expected="CC0 1.0" if "publicdomain/zero" in source["licenseUrl"] else "CC BY-SA "+source["licenseUrl"].split("/")[-2]
-            assert lic==expected and not restrictions and info["mime"].startswith("image/"),"Source licence, restriction or MIME mismatch"
-            assert urllib.parse.unquote(info["url"])==urllib.parse.unquote(source["originalUrl"]),"Source URL mismatch"
+            assert (lic==expected or (expected=="CC0 1.0" and lic=="CC0")) and not restrictions and info["mime"].startswith("image/"),"Source licence, restriction or MIME mismatch"
+            row["metadataOriginal"]=info["url"]
+            a=urllib.parse.urlsplit(info["url"]);b=urllib.parse.urlsplit(source["originalUrl"])
+            campaign={"utm_source","utm_medium","utm_campaign","utm_content","utm_term"}
+            assert a.scheme==b.scheme=="https" and a.hostname in {"upload.wikimedia.org","thumb.wikimedia.org"} and not a.username and not a.password and not a.port and not a.fragment and {k for k,v in urllib.parse.parse_qsl(a.query)}<=campaign and urllib.parse.unquote(a.path)==urllib.parse.unquote(b.path), "Source URL mismatch: "+info["url"]
             # A failed cached rendition may fall back to the reviewed original;
             # never work around rate limits.
             time.sleep(8)

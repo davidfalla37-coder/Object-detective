@@ -27,3 +27,5 @@ jobs:
           retention-days: 7
 
 # Corrected extraction of reviewed source entries.
+
+# Normalize permitted source campaign parameters and CC0 metadata spelling.
