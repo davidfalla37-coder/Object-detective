@@ -1,0 +1,38 @@
+[
+  {
+    "id": "01",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "file": "Bosch cordless Battdrill 14.4V blue series.jpg",
+    "truth": "Bosch 3650 cordless drill",
+    "type": "drill",
+    "model": "3650",
+    "author": "Luigi Zanasi",
+    "license": "CC BY-SA 2.0 CA",
+    "source": "https://commons.wikimedia.org/wiki/File:Bosch_cordless_Battdrill_14.4V_blue_series.jpg"
+  },
+  {
+    "id": "02",
+    "edition": "Android Pro",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "file": "Canon EOS 450D.jpg",
+    "truth": "Canon EOS 450D",
+    "type": "camera|dslr|eos",
+    "model": "450d|rebel xsi",
+    "author": "Electricnet",
+    "license": "CC BY 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_450D.jpg"
+  },
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "file": "Casio fx-991ES Calculator.jpg",
+    "truth": "Casio fx-991ES scientific calculator",
+    "type": "calculator",
+    "model": "991es\\b",
+    "author": "Stefan-Xp",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Casio_fx-991ES_Calculator.jpg"
+  }
+]
