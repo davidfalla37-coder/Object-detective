@@ -1,0 +1,21 @@
+name: Reference accessory subject regression (no model calls/no release)
+on:
+  push:
+    branches: [quality/deep-identification-20261230]
+    paths: ['.github/workflows/quality-deep-reference-accessories-20261230.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Advanced identification and reference-accessory regression checks
+        run: node --test scripts/deep-identification-20261230.test.mjs scripts/deep-reference-20261230.test.mjs scripts/reference-host-accessory-20261230.test.mjs
+      - name: Existing identification, reference and parity regression suite
+        if: always()
+        run: node --test scripts/exact-model-accuracy.test.mjs scripts/identity-engine.test.mjs scripts/identification-parity.test.mjs scripts/automotive-reference.test.mjs scripts/product-catalogue.test.mjs scripts/reference-model-conflict.test.mjs scripts/remote-reference-subject.test.mjs scripts/history-restore.test.mjs scripts/barcode-upce-boundary.test.mjs

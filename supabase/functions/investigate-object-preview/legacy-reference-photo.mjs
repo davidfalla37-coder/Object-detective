@@ -11,7 +11,19 @@ function completeCode(text,id){
  }
  return false;
 }
+// A host product code can also appear in an accessory's filename. Reject an
+// accessory as a photograph of the host, not an investigation of the accessory itself.
+function refHostAccessoryCompatible(object,title){
+  const primary=value=>String(value||'').normalize('NFKC').replace(/^File:/i,'').replace(/[_\u2010-\u2015-]/g,' ').split(/\b(?:with|including|alongside|and its)\b/i)[0];
+  const target=primary(object),subject=primary(title);
+  const lensAccessory=/\b(?:lens\s+(?:(?:front|rear)\s+)?(?:caps?|covers?|hoods?|filters?)|(?:front|rear)\s+(?:lens\s+)?caps?)\b/i;
+  const printerAccessory=/\b(?:(?:ink|toner|printer|printing)\s+cartridges?|(?:ink|toner)\s+(?:bottles?|refills?)|printheads?|drum\s+units?)\b/i;
+  if(/\blens\b/i.test(target)&&!lensAccessory.test(target)&&lensAccessory.test(subject))return false;
+  if(/\bprinter\b/i.test(target)&&!printerAccessory.test(target)&&printerAccessory.test(subject))return false;
+  return true;
+}
 export function legacyReferenceCandidate(query,page){
+ if(!refHostAccessoryCompatible(query,page?.title))return null;
  const q=String(query||'').normalize('NFKC'),tokens=q.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g)||[];
  const ids=tokens.filter(x=>x.length>=4&&/[a-z]/.test(x)&&/\d/.test(x));
  const anchors=tokens.filter(x=>/^[a-z]{3,}$/.test(x)&&!/^(?:unknown|model|product|photo|image|the|and|for|with|used|new)$/.test(x));

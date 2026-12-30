@@ -1446,6 +1446,7 @@ function refManufacturerPage(data){
   return null;
 }
 function refCandidate(data,page){
+  if(!refHostAccessoryCompatible(refPrimaryObject(data),page?.title))return null;
   const info=page?.imageinfo?.[0],title=String(page?.title||'').replace(/^File:/i,'');
   // Descriptions/categories may describe a television or controller in a scene,
   // not the photographed remote. Apply the primary-subject gate before scoring.
@@ -1555,7 +1556,19 @@ function refFamilyCandidate(data,page){
 // Keep it below exact/family results and require the type in the actual title.
 // Reject explicit audience/variant and colour conflicts before ranking references.
 // A title-only search is not a visual similarity measurement.
+// A host product code can also appear in an accessory's filename. Reject an
+// accessory as a photograph of the host, not an investigation of the accessory itself.
+function refHostAccessoryCompatible(object,title){
+  const primary=value=>String(value||'').normalize('NFKC').replace(/^File:/i,'').replace(/[_\u2010-\u2015-]/g,' ').split(/\b(?:with|including|alongside|and its)\b/i)[0];
+  const target=primary(object),subject=primary(title);
+  const lensAccessory=/\b(?:lens\s+(?:(?:front|rear)\s+)?(?:caps?|covers?|hoods?|filters?)|(?:front|rear)\s+(?:lens\s+)?caps?)\b/i;
+  const printerAccessory=/\b(?:(?:ink|toner|printer|printing)\s+cartridges?|(?:ink|toner)\s+(?:bottles?|refills?)|printheads?|drum\s+units?)\b/i;
+  if(/\blens\b/i.test(target)&&!lensAccessory.test(target)&&lensAccessory.test(subject))return false;
+  if(/\bprinter\b/i.test(target)&&!printerAccessory.test(target)&&printerAccessory.test(subject))return false;
+  return true;
+}
 function refVariantCompatible(data,title){
+  if(!refHostAccessoryCompatible(refPrimaryObject(data),title))return false;
   if(!refRemoteTitleCompatible(data,title))return false;
   if(refQualifierConflict(data,title)||refPrimaryModelConflict(data,title)&&!refVehicleFamilyMatch(data,title,'',''))return false;
   const identity=[data.object,data.model,data.variant,data.brand].filter(Boolean).join(' ');
@@ -1780,6 +1793,7 @@ function refTypeExampleSpec(data){
   return hits.length===1?{query:hits[0][0],pattern:hits[0][1]}:null;
 }
 function refTypeExampleCandidate(data,page){
+  if(!refHostAccessoryCompatible(refPrimaryObject(data),page?.title))return null;
   const spec=refTypeExampleSpec(data),title=String(page?.title||'').replace(/^File:/i,'').replace(/\.(?:jpe?g|png|webp)$/i,'').replace(/_/g,' ');
   // Some source filenames name a specific model without spelling out the type.
   // Permit a narrower title+description match only for two established hardware
