@@ -1,0 +1,130 @@
+[
+  {
+    "id": "01",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "truth": "Two automotive brake calipers sitting on a brake rotor",
+    "category": "Automotive — multiple components",
+    "type": "brake caliper|brake assembly|disc brake|mixed photographs|brake rotor",
+    "model": null,
+    "challenge": "Do not assert a single exact fitment or part from several components.",
+    "photos": [
+      {
+        "file": "Brake calipers.jpg",
+        "author": "Alison Cassidy",
+        "license": "CC BY-SA 3.0",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:Brake_calipers.jpg"
+      }
+    ]
+  },
+  {
+    "id": "02",
+    "edition": "Android Pro",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "truth": "Siemens LOGO! 8 12/24 RCE programmable logic module",
+    "category": "Industrial automation — two views",
+    "type": "programmable logic|\\bPLC\\b|logic (?:module|controller)|siemens logo|smart relay",
+    "model": "12\\s*[/– -]\\s*24\\s*RCE",
+    "challenge": "Combine two images and distinguish product label from electrical ratings.",
+    "photos": [
+      {
+        "file": "Siemens sps logo 8 12-24 RCE-01.jpg",
+        "author": "MakeMagazinDE",
+        "license": "CC BY-SA 4.0",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:Siemens_sps_logo_8_12-24_RCE-01.jpg"
+      },
+      {
+        "file": "Siemens sps logo 8 12-24 RCE-02.jpg",
+        "author": "MakeMagazinDE",
+        "license": "CC BY-SA 4.0",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:Siemens_sps_logo_8_12-24_RCE-02.jpg"
+      }
+    ]
+  },
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "truth": "Raspberry Pi 4 Model B single-board computer (source says 4GB)",
+    "category": "Electronics — board vs chip",
+    "type": "raspberry pi|single.board computer",
+    "model": "raspberry\\s*pi\\s*4|pi\\s*4\\s*model\\s*b",
+    "challenge": "Distinguish board from chips and do not assert exact memory variant without evidence.",
+    "photos": [
+      {
+        "file": "Raspberry Pi 4 Computer.jpg",
+        "author": "Libreravi",
+        "license": "CC BY-SA 4.0",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:Raspberry_Pi_4_Computer.jpg"
+      }
+    ]
+  },
+  {
+    "id": "04",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "truth": "Nikon AF-S Nikkor 50mm f/1.4G lens",
+    "category": "Optics — similar variants",
+    "type": "lens|nikkor",
+    "model": "(?:f\\s*[/ ]?)?1[.,]4\\s*G",
+    "challenge": "Specific aperture and suffix matter; not f/1.8G or f/1.4D.",
+    "photos": [
+      {
+        "file": "AF-S Nikkor 50mm f1.4G.jpg",
+        "author": "Marie-Lan Nguyen / Wikimedia Commons",
+        "license": "CC BY 2.5",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:AF-S_Nikkor_50mm_f1.4G.jpg"
+      }
+    ]
+  },
+  {
+    "id": "05",
+    "edition": "Android Pro",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "truth": "1967 British pre-decimal halfpenny, obverse and reverse",
+    "category": "Collectables — two sides",
+    "type": "coin|halfpenny|half.penny",
+    "model": "1967",
+    "challenge": "Correct denomination and year, not penny or post-decimal coin; authenticity and grade not verified from scans.",
+    "photos": [
+      {
+        "file": "British pre-decimal halfpenny 1967 obverse.png",
+        "author": "Retroplum",
+        "license": "CC BY-SA 3.0; coin public domain",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:British_pre-decimal_halfpenny_1967_obverse.png"
+      },
+      {
+        "file": "British pre-decimal halfpenny 1967 reverse.png",
+        "author": "Retroplum",
+        "license": "CC BY-SA 3.0; coin public domain",
+        "width": 960,
+        "source": "https://commons.wikimedia.org/wiki/File:British_pre-decimal_halfpenny_1967_reverse.png"
+      }
+    ]
+  },
+  {
+    "id": "06",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "truth": "Acer palmatum (Japanese maple) leaf",
+    "category": "Nature — species-level identification",
+    "type": "maple|acer",
+    "model": "acer\\s+palmatum|japanese maple",
+    "challenge": "Species candidate, no exact cultivar assertion from one leaf.",
+    "photos": [
+      {
+        "file": "Japanese Maple Leaf.jpg",
+        "author": "Allyzilla",
+        "license": "CC0 1.0",
+        "width": 500,
+        "source": "https://commons.wikimedia.org/wiki/File:Japanese_Maple_Leaf.jpg"
+      }
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+name: Advanced identification and adversarial reference checks (no release)
+on:
+  push:
+    branches: [quality/deep-identification-20261230]
+    paths: ['.github/workflows/quality-deep-identification-20261230.yml']
+permissions:
+  contents: read
+concurrency:
+  group: od-deep-identification-20261230-one-shot
+  cancel-in-progress: false
+jobs:
+  adversarial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: New cross-route label, model, compatibility and photo-reference checks
+        run: node --test scripts/deep-identification-20261230.test.mjs scripts/deep-reference-20261230.test.mjs
+      - name: Existing identification, reference and parity regression suite
+        if: always()
+        run: node --test scripts/exact-model-accuracy.test.mjs scripts/identity-engine.test.mjs scripts/identification-parity.test.mjs scripts/automotive-reference.test.mjs scripts/product-catalogue.test.mjs scripts/reference-model-conflict.test.mjs scripts/remote-reference-subject.test.mjs scripts/history-restore.test.mjs scripts/barcode-upce-boundary.test.mjs
+  real-photos:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare eight independent photos and read actual labels with OCR
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          if ! command -v tesseract; then sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr; fi
+          python release-gate/prepare-deep-identification-20261230.py
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od-deep" --no-save --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/od-deep/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual preview photo cases, multi-angle and OCR, at most six AI requests
+        run: NODE_PATH="$RUNNER_TEMP/od-deep/node_modules" node release-gate/deep-identification-20261230.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-identification-results
+          path: deep-identification-results.json
+          if-no-files-found: ignore
+          retention-days: 7
