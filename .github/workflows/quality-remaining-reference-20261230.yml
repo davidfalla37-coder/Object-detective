@@ -38,4 +38,4 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-# Verify high-quality downsampling using a resized and recompressed identical input.
+# Calibrate with measured resampled-image edge variation and rerun all checks.

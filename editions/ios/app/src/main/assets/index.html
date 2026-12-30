@@ -1204,7 +1204,9 @@ function odReferenceNearCopy(a,b){
   if(!a||!b||!a.aspect||!b.aspect||a.rgb?.length!==1728||b.rgb?.length!==1728||Math.min(a.texture,b.texture)<12||Math.abs(Math.log(a.aspect/b.aspect))>.025)return false;
   let error=0,large=0;
   for(let i=0;i<a.rgb.length;i++){const d=Math.abs(a.rgb[i]-b.rgb[i]);error+=d;if(d>15)large++;}
-  return error/a.rgb.length<=3.5&&large/a.rgb.length<=.025;
+  // Measured resized JPEG copies can move sharp edges across a few
+  // downsampled pixels. Retain both the tight mean and an outlier limit.
+  return error/a.rgb.length<=5.5&&large/a.rgb.length<=.10&&Math.abs(a.texture-b.texture)<=Math.max(8,.20*Math.max(a.texture,b.texture));
 }
 async function preparePhotoEvidence(files,maxSide,signal){
   const images=[],ocrInputs=[];

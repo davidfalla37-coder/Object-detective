@@ -41,6 +41,9 @@ for(const path of paths){
  const a={aspect:1.33,rgb:samples,texture:65};
  for(const [name,b,expected] of [
   ['identical',a,true],['minor recompression',{...a,rgb:Uint8Array.from(samples,x=>Math.min(255,x+2))},true],
+  ['resampled edge variation',{...a,rgb:Uint8Array.from(samples,(x,i)=>Math.min(255,x+(i<138?22:2)))},true],
+  ['different printed detail',{...a,rgb:Uint8Array.from(samples,(x,i)=>i<220?(x<128?x+90:x-90):x)},false],
+  ['different texture',{...a,texture:90},false],
   ['different scene',{...a,rgb:Uint8Array.from(samples,x=>255-x)},false],['different aspect',{...a,aspect:1.6},false],
   ['uniform image',{...a,texture:2},false],['unreadable',null,false],
  ])test(path+' near-copy '+name,()=>assert.equal(helper.odReferenceNearCopy(a,b),expected));
