@@ -1,0 +1,26 @@
+name: Offline comparison and handset result checks
+on:
+  push:
+    branches: [quality/combi-drill-recovery-20261231]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          cmp editions/ios/index.html editions/ios/app/src/main/assets/index-2.html
+          cmp editions/ios/index.html editions/ios/app/src/main/assets/index.html
+          npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cp scripts/{comparison-drill-screen,evidence-screen}.mjs "$RUNNER_TEMP/test/"
+          node "$RUNNER_TEMP/test/comparison-drill-screen.mjs"
+          node "$RUNNER_TEMP/test/evidence-screen.mjs"
+      - if: always()
+        run: node --test scripts/{evidence-prompt,investigation-deadline,reference-remaining-20261230,reference-host-accessory-20261230,reference-model-conflict,offline-reference-regression,deep-reference-20261230,history-restore}.test.mjs scripts/type-example-reference.test.cjs release-gate/rear-camera.test.mjs

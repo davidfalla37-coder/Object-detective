@@ -742,6 +742,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
             {
               type: "input_text",
               text: [
+                "Keep output concise to minimise latency. Use short phrases for descriptive fields and avoid repeating details between fields. Preserve every distinct identifying mark, conflicting clue and necessary safety warning. For kit photos distinguish the main product code from battery, charger and accessory codes. Never use the battery model as proof of the tool model. Do not request views already supplied.",
                 "Identify the whole item shown in the photograph as accurately as possible, including how its visible major components fit together.",
                 "Name the most specific broad object type that the photos support (for example, a cordless drill/driver rather than just a power tool). Keep exact model or variant uncertainty separate; never invent a model number.",
                 "When enlarged centre crops follow the original photos, treat them as detail views of the same photos, in the same order; use them to read markings, not as extra objects.",
