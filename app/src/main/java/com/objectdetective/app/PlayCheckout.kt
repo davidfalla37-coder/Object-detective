@@ -63,6 +63,12 @@ internal class PlayCheckout(
             val account = reply?.optString("accountId").orEmpty()
             handler.post {
                 if (!alive() || attempt != generation) return@post
+                if (account == ticket.accountId && product == productId &&
+                    reply?.opt("complimentary") == true) {
+                    busy = false
+                    report("Your account already has lifetime Pro access. No subscription is needed.")
+                    return@post
+                }
                 if ((!restoreOnly && reply?.optBoolean("checkoutReady", false) != true) || product != productId || account != ticket.accountId || !product.matches(Regex("[a-z0-9][a-z0-9._]{0,99}")) ||
                     !account.matches(Regex("[a-f0-9]{64}"))) {
                     busy = false

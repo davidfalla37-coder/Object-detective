@@ -1,7 +1,7 @@
-name: Pro price boundary and cross-edition plan regressions (test only)
+name: Lifetime Pro and purchase recovery and cross-edition plan regressions (test only)
 on:
   push:
-    branches: [quality/pro-price-boundary-20261231]
+    branches: [quality/subscription-access-20261231]
 permissions:
   contents: read
 jobs:

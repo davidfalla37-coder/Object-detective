@@ -24,12 +24,12 @@ for(const path of ["editions/ios/app/src/main/assets/index-2.html","editions/ios
  assert.equal(await page.locator('#od-web-status').isVisible(),enabled);
  assert.equal(calls,0);
  if(enabled){
- for(const [status,tier,expected] of [[200,'pro','active Pro'],[401,'pro','Sign in'],[200,'complimentary','complimentary'],[200,'free','Free access'],[503,'pro','Could not verify'],[200,'invalid','Could not verify']]){
+ for(const [status,tier,expected] of [[200,'pro','active Pro'],[401,'pro','Sign in'],[200,'complimentary','complimentary'],[200,'free','Free access'],[403,'pro','Do not buy again'],[503,'pro','Could not verify'],[200,'invalid','Could not verify']]){
    reply={status,json:{tier,validUntil:new Date(Date.now()+50000).toISOString()}};
    await page.locator('#od-web-status').click({timeout:3000});
    await page.waitForFunction(s=>document.querySelector('#od-plan-status').textContent.includes(s),expected,{timeout:4000});
  }
- assert.equal(calls,6);
+ assert.equal(calls,7);
  }
  console.log('PLAN PASS',path,enabled);
  await page.close();

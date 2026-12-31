@@ -5,7 +5,7 @@ const config={packageName:"com.objectdetective.app",productId:"fixture-pro",acce
 const user={id:"verified-user"};
 function fixture(overrides={}){
  const calls=[];
- const handler=createBillingHandler({authenticate:async token=>token==="valid"?user:null,getConfig:async()=>config,store:{bindVerifiedPurchase:async p=>{calls.push(p);return true},markAcknowledged:async()=>true},fetchImpl:async()=>({ok:true,json:async()=>({subscriptionState:"SUBSCRIPTION_STATE_ACTIVE",externalAccountIdentifiers:{obfuscatedExternalAccountId:playAccountId(user.id)},lineItems:[{productId:config.productId,expiryTime:new Date(Date.now()+86400000).toISOString()}],acknowledgementState:"ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"})}),...overrides});
+ const handler=createBillingHandler({hasLifetimeGrant:async()=>false,authenticate:async token=>token==="valid"?user:null,getConfig:async()=>config,store:{bindVerifiedPurchase:async p=>{calls.push(p);return true},markAcknowledged:async()=>true},fetchImpl:async()=>({ok:true,json:async()=>({subscriptionState:"SUBSCRIPTION_STATE_ACTIVE",externalAccountIdentifiers:{obfuscatedExternalAccountId:playAccountId(user.id)},lineItems:[{productId:config.productId,expiryTime:new Date(Date.now()+86400000).toISOString()}],acknowledgementState:"ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"})}),...overrides});
  const request=(body,token="valid")=>handler(new Request("https://example.invalid/billing",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)}));
  return {request,calls};
 }
@@ -22,4 +22,19 @@ test("checkout readiness cannot be asserted by the client; only the trusted conf
  // Existing purchases must still be restorable when new purchasing is paused.
  const result=await paused.request({action:"verify",purchaseToken:"existing"});
  assert.equal(result.status,200);assert.equal((await result.json()).entitled,true);
+});
+
+test("Lifetime accounts never enter paid checkout or call Google",async()=>{
+ let hits=0;
+ const {request}=fixture({checkoutReady:true,hasLifetimeGrant:async id=>id===playAccountId(user.id),getConfig:async()=>{hits++;return config}});
+ const r=await request({action:"configuration",accountId:"other",complimentary:false});
+ assert.equal(r.status,200);
+ assert.deepEqual(await r.json(),{accountId:playAccountId(user.id),productId:"object_detective_pro",checkoutReady:false,complimentary:true});
+ assert.equal(hits,0);
+});
+test("A missing or inconclusive grant lookup never enables purchases",async()=>{
+ for(const hasLifetimeGrant of [undefined,async()=>null,async()=>"false",async()=>{throw Error()}]){
+  const {request}=fixture({checkoutReady:true,hasLifetimeGrant});
+  assert.equal((await request({action:"configuration"})).status,503);
+ }
 });

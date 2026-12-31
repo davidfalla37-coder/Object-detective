@@ -3698,6 +3698,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       const response=await fetch('/api/plan/status',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',signal:controller.signal});
       if(requestId!==id)return;
       if(response.status===401){planStatus.textContent='Sign in to your Object Detective account to check access.';return;}
+      if(response.status===403){planStatus.textContent='Access could not be verified. If you paid through Google Play, restore purchases on Android using the original account. Do not buy again.';return;}
       if(!response.ok)throw Error();
       const data=await response.json();
       if(requestId!==id)return;
