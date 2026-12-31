@@ -131,22 +131,29 @@ internal class PlayCheckout(
                 val item = details.productDetailsList.firstOrNull { it.productId == cfg.product }
                 // Only ordinary auto-renewing monthly or annual base plans; no hidden trials,
                 // prepaid plans, instalments or promotional pricing in this first rollout.
-                val offers = item?.subscriptionOfferDetails.orEmpty().filter {
+                val candidateOffers = item?.subscriptionOfferDetails.orEmpty().filter {
                     it.offerId == null && it.installmentPlanDetails == null && it.pricingPhases.pricingPhaseList.size == 1 &&
                     it.pricingPhases.pricingPhaseList.first().let { phase ->
                         phase.recurrenceMode == ProductDetails.RecurrenceMode.INFINITE_RECURRING &&
                         phase.priceAmountMicros > 0 && ProPlans.matches(it.basePlanId, phase.billingPeriod)
                     }
                 }
+                val offers = candidateOffers.filter { offer ->
+                    val phase = offer.pricingPhases.pricingPhaseList.first()
+                    ProPlans.priceMatches(offer.basePlanId, phase.billingPeriod, phase.priceCurrencyCode, phase.priceAmountMicros)
+                }
+                val priceMismatch = offers.size != candidateOffers.size
                 if (result.responseCode != BillingClient.BillingResponseCode.OK || item == null || offers.isEmpty()) {
-                    disconnect(); report("No eligible monthly or annual Pro plan is available.")
+                    disconnect()
+                    report(if (priceMismatch) "Pro plan prices could not be verified. No purchase started."
+                        else "No eligible monthly or annual Pro plan is available.")
                     return@post
                 }
                 val labels = offers.map { offer ->
                     val phase = offer.pricingPhases.pricingPhaseList.first()
                     phase.formattedPrice + if (phase.billingPeriod == "P1M") " per month · auto-renews" else " per year · auto-renews"
                 }.toTypedArray()
-                AlertDialog.Builder(activity).setTitle("Choose Object Detective Pro")
+                AlertDialog.Builder(activity).setTitle(if (priceMismatch) "Object Detective Pro — unverified price withheld" else "Choose Object Detective Pro")
                     .setItems(labels) { _, which ->
                         if (!alive() || client !== connection) return@setItems
                         val params = BillingFlowParams.ProductDetailsParams.newBuilder()

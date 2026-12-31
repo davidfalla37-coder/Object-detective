@@ -1,0 +1,50 @@
+name: Pro price boundary and cross-edition plan regressions (test only)
+on:
+  push:
+    branches: [quality/pro-price-boundary-20261231]
+permissions:
+  contents: read
+jobs:
+  android-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [free, pro]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compile native code and execute JUnit price and session regressions without assembling a package
+        run: |
+          if [ "${{ matrix.edition }}" = pro ]; then cd editions/pro; fi
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
+          gradle :app:testDebugUnitTest --max-workers=2 --console=plain -Dorg.gradle.jvmargs=-Xmx4096m -Pkotlin.compiler.execution.strategy=in-process
+          grep '<testsuite ' app/build/test-results/testDebugUnitTest/TEST-*.xml
+  source-and-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify price boundary, entitlement, identification, barcode and saved-history regression
+        run: |
+          node --test server/*.test.mjs scripts/pro-price-boundary.test.mjs scripts/evidence-prompt.test.mjs release-gate/rear-camera.test.mjs scripts/history-restore.test.mjs scripts/reference-remaining-20261230.test.mjs scripts/barcode-upce-boundary.test.mjs scripts/investigation-deadline.test.mjs
+      - name: Offline iPhone plan UI with fake account responses only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/od" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cp scripts/web-billing-screen.mjs "$RUNNER_TEMP/od/"
+          node "$RUNNER_TEMP/od/web-billing-screen.mjs"

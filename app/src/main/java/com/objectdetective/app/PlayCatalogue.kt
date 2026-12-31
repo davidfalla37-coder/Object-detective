@@ -50,17 +50,23 @@ internal class PlayCatalogue(private val activity: Activity) {
                             activity.runOnUiThread {
                                 if (client === connection) {
                                     val offers = if (response.responseCode == BillingClient.BillingResponseCode.OK)
-                                        details.productDetailsList.flatMap { it.subscriptionOfferDetails.orEmpty() }
+                                        details.productDetailsList.filter { it.productId == BuildConfig.PLAY_PRO_PRODUCT_ID }.flatMap { it.subscriptionOfferDetails.orEmpty() }
                                     else emptyList()
+                                    var priceMismatch = false
                                     val plans = offers.mapNotNull { offer ->
                                         val phase = offer.pricingPhases.pricingPhaseList.singleOrNull() ?: return@mapNotNull null
                                         if (offer.offerId != null || offer.installmentPlanDetails != null ||
                                             phase.recurrenceMode != com.android.billingclient.api.ProductDetails.RecurrenceMode.INFINITE_RECURRING ||
                                             phase.priceAmountMicros <= 0 || !ProPlans.matches(offer.basePlanId, phase.billingPeriod)) return@mapNotNull null
+                                        if (!ProPlans.priceMatches(offer.basePlanId, phase.billingPeriod, phase.priceCurrencyCode, phase.priceAmountMicros)) {
+                                            priceMismatch = true; return@mapNotNull null
+                                        }
                                         phase.formattedPrice + if (phase.billingPeriod == "P1M") " per month · auto-renews" else " per year · auto-renews"
                                     }.distinct()
-                                    finish(if (plans.isEmpty()) "No eligible subscription plan was returned by Google Play." else
-                                        plans.joinToString("\n\n") + "\n\nPrices supplied by Google Play. Purchases are not enabled in this staging build.")
+                                    val warning = if (priceMismatch) "\n\nA plan price could not be verified and has been withheld until corrected." else ""
+                                    finish((if (plans.isEmpty()) "No eligible subscription plan was returned by Google Play." else
+                                        plans.joinToString("\n\n") + "\n\nPrices supplied by Google Play.") +
+                                        warning + "\n\nPurchases are not enabled in this staging build.")
                                 }
                             }
                         }
