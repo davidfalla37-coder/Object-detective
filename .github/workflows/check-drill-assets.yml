@@ -21,7 +21,7 @@ jobs:
               print('PHOTO',i,len(b),hashlib.sha256(b).hexdigest())
               open('originals/%s.jpg'%i,'wb').write(b)
             except Exception as e:print('FAILED',i,e)
-          with concurrent.futures.ThreadPoolExecutor(3) as t:list(t.map(check,enumerate(["https://upload.wikimedia.org/wikipedia/commons/1/1e/CordlessDrill.jpg","https://upload.wikimedia.org/wikipedia/commons/6/60/Brake_caliper_honda_jazz.jpg","https://upload.wikimedia.org/wikipedia/commons/d/dc/Allen_Bradley_PLC.jpeg","https://upload.wikimedia.org/wikipedia/commons/3/3b/Leaf_of_Japanese_maple_tree.jpg","https://upload.wikimedia.org/wikipedia/commons/1/1c/England_half_penny_1936_(A).jpg","https://upload.wikimedia.org/wikipedia/commons/a/a0/Dell_E-Port_II_PR03X-2200.jpg","https://upload.wikimedia.org/wikipedia/commons/1/11/APC_BR700G-TW_20140114.jpg","https://upload.wikimedia.org/wikipedia/commons/b/b4/Fluke_17B.jpg","https://upload.wikimedia.org/wikipedia/commons/9/99/Shimano_Deore_Rear_Derailleur.JPG"])))
+          with concurrent.futures.ThreadPoolExecutor(3) as t:list(t.map(check,enumerate(["https://upload.wikimedia.org/wikipedia/commons/3/38/Dewalt_DCD985L2_Combi_Drill.jpg"])))
           PY
       - uses: actions/upload-artifact@v4
         with:
