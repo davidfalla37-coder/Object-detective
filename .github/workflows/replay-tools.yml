@@ -1,0 +1,30 @@
+name: Replay fresh tools without service requests
+on:
+  push:
+    branches: [quality/combi-drill-recovery-20261231]
+    paths: ['.github/workflows/replay-tools.yml','scripts/replay-tools.mjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8d79d66c1393173351098fa75088a0b0e6f07d41
+          path: before
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-component-results
+          run-id: 53058223367
+          github-token: ${{ github.token }}
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cp scripts/replay-tools.mjs "$RUNNER_TEMP/test/"
+          node "$RUNNER_TEMP/test/replay-tools.mjs"

@@ -1207,7 +1207,11 @@ async function preparePhotoEvidence(files,maxSide,signal){
     try{
       if(signal.aborted)throw new DOMException('Cancelled','AbortError');
       for(let j=0;j<decoded.length;j++){const signature=odReferenceImageSignature(decoded[j]);if(signature)odReferenceSignatures.set(files[start+j],signature);}
-      const [photos,labels]=await Promise.all([buildInvestigationImages(decoded,maxSide,.86),buildOcrInputs(decoded)]);
+      // Only the Android bridge consumes OCR crops. Share its 1800px canvas
+      // with the upload encoder, retaining the same scale, JPEG quality and order.
+      const nativeText=typeof window.AndroidOcr?.extractText==='function';
+      const photos=nativeText&&maxSide===1800?[]:await buildInvestigationImages(decoded,maxSide,.86);
+      const labels=nativeText?await buildOcrInputs(decoded,1200,.9,maxSide===1800?photos:null):[];
       images.push(...photos);
       for(const entry of labels)ocrInputs.push({...entry,photoIndex:start+entry.photoIndex});
     }finally{
@@ -1227,7 +1231,7 @@ async function buildInvestigationImages(inputs,maxSide,quality){
     return canvas.toDataURL('image/jpeg',quality);
   }));
 }
-async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
+async function buildOcrInputs(inputs,maxSide=1200,quality=.9,uploads=null){
   return Promise.all(inputs.flatMap(async (input,photoIndex)=>{
     const image=input instanceof HTMLImageElement?input:await loadImage(input);
     const scale=Math.min(1,1800/Math.max(image.width,image.height));
@@ -1236,6 +1240,7 @@ async function buildOcrInputs(inputs,maxSide=1200,quality=.9){
     const source=document.createElement('canvas');
     source.width=width;source.height=height;
     source.getContext('2d').drawImage(image,0,0,width,height);
+    if(uploads)uploads[photoIndex]=source.toDataURL('image/jpeg',.86);
     const fullScale=Math.min(1,maxSide/Math.max(width,height));
     const full=document.createElement('canvas');
     full.width=Math.max(1,Math.round(width*fullScale));
@@ -2176,11 +2181,9 @@ async function searchReferenceCatalogue(data,query,allowEarly=false){
       if(matches.length)resolve({...matches[0],alternatives:matches.slice(1),sourceLead,incomplete:false,pendingAlternatives:complete});
     },()=>{});
   });
-  // Give model sources a head start, then show the local photo even if a provider hangs.
-  if(packaged.length){
-    const fallback=new Promise(resolve=>setTimeout(()=>resolve({...packaged[0],alternatives:packaged.slice(1),pendingAlternatives:complete}),350));
-    return Promise.race([early,complete,fallback]);
-  }
+  // Display a labelled local example immediately. The pending search can
+  // still upgrade it after an exact reference has decoded successfully.
+  if(packaged.length)return {...packaged[0],alternatives:packaged.slice(1),pendingAlternatives:complete};
   return Promise.race([early,complete]);
 
 }
