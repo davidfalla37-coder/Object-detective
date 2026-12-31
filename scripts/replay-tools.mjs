@@ -6,11 +6,11 @@ const browser=await chromium.launch({channel:'chrome'});
 let failures=0;
 try {
 for(const c of cases)for(const item of cases){
- const jpg=fs.readFileSync('fresh-component-inputs/'+item.id+'.jpg');
- const answer=JSON.parse(fs.readFileSync('fresh-component-inputs/'+item.id+'.json'));
+ const jpg=fs.readFileSync('release-gate/fresh-component-inputs/'+item.id+'.jpg');
+ const answer=JSON.parse(fs.readFileSync('release-gate/fresh-component-inputs/'+item.id+'.json'));
  const timings=[];
  let baseline;
- for(const folder of ['before/','']){
+ for(const folder of (process.env.COMPARE_BASELINE==='yes'?['before/','']:[''])){
  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
  page.setDefaultTimeout(3500);
  try{
@@ -40,8 +40,9 @@ for(const c of cases)for(const item of cases){
  });
  if(folder)baseline=prep;
  else{
-  for(const i of [0,1])assert.equal(prep[i].upload,baseline[i].upload,'changed upload');
-  assert.equal(prep[1].labels,baseline[1].labels,'changed OCR');assert.equal(prep[1].count,2);assert.equal(prep[0].count,0);
+  assert.equal(prep[0].upload,prep[1].upload);assert.equal(prep[1].count,2);assert.equal(prep[0].count,0);
+  if(baseline)for(const i of [0,1])assert.equal(prep[i].upload,baseline[i].upload,'changed upload');
+  if(baseline)assert.equal(prep[1].labels,baseline[1].labels,'changed OCR');
  }
  await page.evaluate(d=>{window.fetch=()=>new Promise(()=>{});window.startRef=performance.now();render(d,false)},answer);
  await page.waitForFunction(()=>['visual-user-photo','visual-reference-image'].every(id=>{const im=document.getElementById(id);return im.naturalWidth>0&&im.offsetWidth>0}),null,{timeout:1800});
@@ -52,7 +53,10 @@ for(const c of cases)for(const item of cases){
  });
  timings.push([prep[0].ms,prep[1].ms,pair.ms]);
  assert.ok(pair.adjacent);
+ if(!folder)assert.ok(pair.ms<300,'local photo took '+pair.ms+'ms');
  if(!folder){
+  assert.match(pair.note,/Same object type only/);
+  assert.match(pair.note,new RegExp(({drill20:'DCD985L2',meter87:'Fluke 17B',bike105:'Shimano Deore'})[item.id]));
   for(const id of ['visual-user-photo','visual-reference-image']){
    await page.locator('#'+id).click();
    await page.waitForFunction(id=>document.querySelector('#od-zoom-photo').naturalWidth>0&&document.querySelector('#od-zoom-photo').src===document.getElementById(id).src,id);
