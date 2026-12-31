@@ -1,0 +1,38 @@
+[
+  {
+    "id": "drill20",
+    "file": "DeWalt 20 Volt Max Cordless Drill.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:DeWalt_20_Volt_Max_Cordless_Drill.jpg",
+    "author": "TaurusEmerald",
+    "license": "CC BY-SA 4.0",
+    "truth": "DeWalt 20 Volt Max Cordless Drill",
+    "path": "app/src/main/assets/index-2.html",
+    "edition": "Android Free",
+    "type": "drill",
+    "model": "dewalt"
+  },
+  {
+    "id": "meter87",
+    "file": "Fluke 87 multimeter.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Fluke_87_multimeter.jpg",
+    "author": "Alex P. Kok",
+    "license": "CC BY-SA 4.0",
+    "truth": "Fluke 87 multimeter",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "edition": "Android Pro",
+    "type": "multimeter",
+    "model": "fluke"
+  },
+  {
+    "id": "bike105",
+    "file": "Shimano 105 rear derailleur.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Shimano_105_rear_derailleur.jpg",
+    "author": "Tx-re",
+    "license": "CC BY-SA 3.0",
+    "truth": "Shimano 105 rear derailleur",
+    "path": "editions/ios/index.html",
+    "edition": "iPhone Web",
+    "type": "rear derailleur",
+    "model": "shimano"
+  }
+]
