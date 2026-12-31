@@ -115,6 +115,10 @@ export function catalogueTechnical(row,printed){
 export function verifiedCatalogueModel(row,result,byPhoto,printed,index){
  if(!row||!printed||blockedIdentityReason(result)||result.identity_model_disputed||result.is_vehicle_part===true&&row.type==='car model'||carBadge(row))return null;
  if(/\b(?:mixed|different|conflicting|conflict|mismatch|disagree|ambiguous|unreadable|unclear)\b/.test(norm([result.warning,result.exact_match_evidence,result.identifying_clues].join(' '))))return null;
+ if(row.id==='dewalt-dcd776'){
+   const marks=[result.object,...byPhoto.values()].join(' ');
+   if(/\bdcd[- ]?(?!776\b)\d{3,}/i.test(marks)||result.model_label_unverified)return null;
+ }
  const codes=[...new Map(row.codes.map(c=>[codeKey(c),c])).values()].filter(c=>codeKey(c).length>=4&&/[a-z]/i.test(c)&&/\d/.test(c)&&index.get(codeKey(c))?.size===1&&[...byPhoto.values()].some(text=>contains(text,row.brand)&&modelCodeOnLabel(text,c,result)&&plainEvidence(text)));
  if(codes.length!==1)return null;
  const code=codes[0];
@@ -126,7 +130,7 @@ export function verifiedCatalogueModel(row,result,byPhoto,printed,index){
   const u=new URL(row.source);
   if(u.protocol!=='https:'||u.username||u.password||u.port||!approvedHosts.has(u.hostname))return null;
   if(u.hostname==='data.energystar.gov'&&row.sourceLicense==='EPA open data'&&row.codeOrigin==='model number'&&validCatalogueRow(row,norm(row.brand)))authority='official-model-number';
-  else if(!external(row)&&['www.samsung.com','www.playstation.com','www.bosch-diy.com','www.bosch-professional.com','www.ia.omron.com','www.abb.com','www.se.com','www.skf.com','www.mann-filter.com','www.lg.com','wilo.com','ap-ecat.boschaftermarket.com','av.jpn.support.panasonic.com','www.bosch-home.co.uk','www.philips.co.uk'].includes(u.hostname)&&validCatalogueRow(row,norm(row.brand)))authority='manufacturer-catalogue';
+  else if(!external(row)&&['www.samsung.com','www.playstation.com','www.dewalt.co.uk','www.bosch-diy.com','www.bosch-professional.com','www.ia.omron.com','www.abb.com','www.se.com','www.skf.com','www.mann-filter.com','www.lg.com','wilo.com','ap-ecat.boschaftermarket.com','av.jpn.support.panasonic.com','www.bosch-home.co.uk','www.philips.co.uk'].includes(u.hostname)&&validCatalogueRow(row,norm(row.brand)))authority='manufacturer-catalogue';
   else if(u.hostname==='www.wikidata.org'&&row.sourceLicense==='CC0-1.0'&&validCatalogueRow(row,norm(row.brand)))authority='community-catalogue';
   else return null;
  }catch{return null;}
@@ -140,6 +144,8 @@ export function lookupCatalogue(result,rawOcr=[],products=PRODUCTS){
  const brand=result.brand;
  if(!known(brand))return null;
  const context=norm(result.object);
+ const primary=context.split(/\b(?:with|including|and its)\b/)[0];
+ if(/\bdrill\b/.test(context)&&(!/\bdrill\b/.test(primary)||/\b(?:for|battery(?! powered)|batteries|chuck|bits?|attachment|gearbox|switch|motor|holder|clip|handle|adapter)\b/.test(primary)))return null;
  const eligible=regularProducts.filter(row=>norm(row.brand)===norm(brand)&&types[row.type]?.test(context)&&(!external(row)||!externalAccessory(context)));
  const byPhoto=new Map();
  for(const e of Array.isArray(rawOcr)?rawOcr:[]){
@@ -189,7 +195,7 @@ export function withCatalogue(result,ocr,products=PRODUCTS){
  return {...result,catalogue_match:candidate,catalogue_revision:"2026-12-17.2"};
 }
 
-const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.bosch-diy.com","www.wikidata.org","www.ia.omron.com","www.bosch-home.co.uk","av.jpn.support.panasonic.com","www.bosch-professional.com","www.lg.com","www.skf.com","www.philips.co.uk","www.home-appliances.philips","www.hiflofiltro.com","www.abb.com","www.se.com","ap-ecat.boschaftermarket.com","www.mann-filter.com","wilo.com","data.energystar.gov"]);
+const approvedHosts=new Set(["www.samsung.com","digprjsurvey.amazon.com","www.playstation.com","gshock.casio.com","www.electricteeth.com","www.plumbworld.co.uk","www.dewalt.co.uk","www.bosch-diy.com","www.wikidata.org","www.ia.omron.com","www.bosch-home.co.uk","av.jpn.support.panasonic.com","www.bosch-professional.com","www.lg.com","www.skf.com","www.philips.co.uk","www.home-appliances.philips","www.hiflofiltro.com","www.abb.com","www.se.com","ap-ecat.boschaftermarket.com","www.mann-filter.com","wilo.com","data.energystar.gov"]);
 export function validCatalogueRow(r,brand){
  try{const u=new URL(r.source);return /^[a-z0-9-]{3,100}$/.test(r.id)&&norm(r.brand)===brand&&typeof r.name==="string"&&r.name.length<=160&&Object.hasOwn(types,r.type)&&Array.isArray(r.codes)&&r.codes.length<=20&&r.codes.every(x=>typeof x==="string"&&x.length<=80&&codeKey(x).length>=4)&&Array.isArray(r.aliases)&&r.aliases.length<=30&&r.aliases.every(x=>typeof x==="string"&&x.length<=160)&&(!r.features||Array.isArray(r.features)&&r.features.length<=10&&r.features.every(g=>Array.isArray(g)&&g.length<=20&&g.every(x=>typeof x==="string"&&x.length<=120)))&&u.protocol==="https:"&&!u.username&&!u.password&&approvedHosts.has(u.hostname)&&(u.hostname!=="www.wikidata.org"||(/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="CC0-1.0"&&r.aliases.length===0&&!r.features))&&(u.hostname!=="data.energystar.gov"||(!u.port&&!u.search&&!u.hash&&r.sourcePolicy==="external-ocr-only"&&r.sourceLicense==="EPA open data"&&r.codeOrigin==="model number"&&r.aliases.length===0&&!r.features&&r.codes.length===1&&/^[A-Za-z0-9][A-Za-z0-9._/-]{3,59}$/.test(r.codes[0])&&/[a-z]/i.test(r.codes[0])&&/\d/.test(r.codes[0])&&({"monitor":"qbg3-d468","washing machine":"bghd-e2wd","tumble dryer":"t9u7-4d2j","television":"pd96-rr3d","printer":"t2v6-g4nf","fridge freezer":"p5st-her9","dishwasher":"q8py-6w3f","freezer":"8t9c-g3tn","air conditioner":"5xn2-dv4h","air purifier":"gaa3-swy6","dehumidifier":"mgiu-hu4z","ceiling fan":"2te3-nmxp","ventilating fan":"8dv7-nngq","uninterruptible power supply":"ifxy-2uty"})[r.type]===u.pathname.slice(3)&&u.pathname.startsWith("/d/")&&r.id.startsWith("epa-"+u.pathname.slice(3)+"-")&&/^epa-[a-z0-9]{4}-[a-z0-9]{4}-\d{5,12}$/.test(r.id)))&&(r.type!=="car model"||(r.codeOrigin==="vehicle model label"&&r.sourcePolicy==="external-ocr-only"&&r.codes.length===1&&norm(r.codes[0]).length>=4))&&r.imageRights==="link-only"&&/^\d{4}-\d{2}-\d{2}$/.test(r.checked);}catch{return false;}
 }

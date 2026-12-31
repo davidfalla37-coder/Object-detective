@@ -52,6 +52,13 @@ jobs:
             mkdir -p app/src/main/res/drawable-nodpi
             cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
           fi
+      - name: Require working comparisons and correct tool identity before signing
+        run: |
+          set -euo pipefail
+          node --test scripts/drill-separation.test.mjs scripts/product-catalogue.test.mjs scripts/evidence-prompt.test.mjs
+          npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cp scripts/comparison-drill-screen.mjs "$RUNNER_TEMP/test/"
+          node "$RUNNER_TEMP/test/comparison-drill-screen.mjs"
       - name: Compile exactly one coordinated candidate per edition
         env:
           BUILD_TASK: ${{ matrix.task }}

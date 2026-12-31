@@ -1,4 +1,5 @@
 export const PRODUCTS = [
+  {"id": "dewalt-dcd776", "name": "DCD776", "brand": "DeWalt", "type": "drill", "codes": ["DCD776"], "aliases": ["DCD776"], "checked": "2026-12-31", "imageRights": "link-only", "source": "https://www.dewalt.co.uk/en-gb/product/dcd776c1-gb/18v-xr-drill-driver-1-13ah-battery"},
   {
     "id": "amazon-remote-2",
     "name": "Alexa Voice Remote (2nd generation)",
