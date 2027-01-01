@@ -369,6 +369,7 @@ main{
 @media(max-width:340px){#result .od-fold-body .market-links,#result #pro-repair-costs .match-fields{grid-template-columns:1fr}}
 </style>
 <style id="od-compact-final-pro">
+#identify:has(+ #od-history-retry:not(.hidden)){display:none!important}
 #result .od-new-investigation{width:100%;font-size:15px;min-height:44px;padding:10px;margin:6px 0}
 #result #accuracy-feedback{background:transparent!important;color:var(--text)!important;box-shadow:none!important}
 #result #accuracy-feedback h3,#result #accuracy-feedback p{color:var(--text)!important}
@@ -1186,6 +1187,7 @@ async function addSelectedFiles(fileList){
 }
 
 clear.onclick=()=>{
+  document.getElementById('od-history-retry')?.classList.add('hidden');
   cancelInvestigation();
   currentFeedbackData=null;
   window.odProRefresh?.(null);
@@ -1262,6 +1264,7 @@ function odInvestigationStep(work,signal){
 // END shared investigation deadline.
 
 identify.onclick=async()=>{
+  const fresh=identify.odFresh===true;identify.odFresh=false;
   const declaredCondition=odOwnerCondition(document.getElementById('od-capture-condition').value);
   if(!selectedFiles.length||activeInvestigation)return;
   const generation=++investigationGeneration,files=selectedFiles.slice(),controller=new AbortController();
@@ -1275,7 +1278,7 @@ identify.onclick=async()=>{
     const photoKey=await step(()=>fingerprintFiles(files));
     if(generation!==investigationGeneration)return;
     odCheckInvestigationDeadline(controller.signal);
-    const locked=photoKey?readConfirmedResults()[photoKey]:null;
+    const locked=!fresh&&photoKey?readConfirmedResults()[photoKey]:null;
     if(locked&&locked.photo_set_key===photoKey&&locked.engine_revision==='identity-v3'){
       render({...locked,photo_set_key:photoKey,user_confirmed_result:true,owner_condition:declaredCondition},false);
       document.getElementById('feedback-status').textContent='This confirmed result is locked for these exact photos on this device.';
@@ -1305,7 +1308,7 @@ identify.onclick=async()=>{
     render(resultData);
     let note=document.getElementById('od-investigation-timing');if(!note){note=document.createElement('p');note.id='od-investigation-timing';note.className='photo-guide';result.appendChild(note);}note.textContent='Investigation: '+((performance.now()-startedAt)/1000).toFixed(1)+'s (excluding photo fingerprinting)';
   }catch(error){
-    if(generation===investigationGeneration){errorBox.textContent=(controller.signal.aborted||error.name==='AbortError')?'Investigation timed out. Please try again.':error.message||'The investigation failed. Please try again.';errorBox.classList.remove('hidden');}
+    if(generation===investigationGeneration){if(fresh&&currentFeedbackData)result.classList.remove('hidden');errorBox.textContent=(controller.signal.aborted||error.name==='AbortError')?'Investigation timed out. Please try again.':error.message||'The investigation failed. Please try again.';errorBox.classList.remove('hidden');}
   }finally{
     clearTimeout(timeout);if(generation===investigationGeneration){activeInvestigation=null;statusBox.classList.add('hidden');updatePhotoGuide();}
   }
@@ -2978,6 +2981,7 @@ function render(data,saveResult=true){
   odShowEvidencePrompt(data,printedConfirmed||catalogueModel?.status==='exact-catalogue-model');
   document.getElementById('exact-match-evidence').textContent=disputed?'Check the markings before looking for a replacement.':catalogueModel?catalogueModel.model+' — '+catalogueModel.code+'. '+(catalogueModel.status==='printed-code-source-match'?'Community source, not manufacturer verified. ':'Brand and unique printed model code agree with the catalogue. ')+'Variant, authenticity, condition and fitment are not established by this match.':unverifiedExact?'The suggested model has not been verified from a printed code or catalogue record.':data.exact_match_evidence||'Look for a readable brand and model number to confirm an exact match.';
   currentFeedbackData=data;
+  window.odPrepareRetry?.(data);
   window.odProRefresh?.(odConditionPresentation(data));
   // Mechanical research also applies to standalone industrial components, not just road vehicles.
   document.getElementById('feedback-correction').classList.add('hidden');
@@ -3503,7 +3507,7 @@ async function openSavedInvestigation(item){
       photoCount.textContent='Original photos unavailable for this saved investigation';
       photoTip.textContent=photoRestoreFailed
         ?(photoRestoreTimedOut?'The saved result is available. The photographs could not be loaded in time. Reopen this investigation from History to try again.':'The saved result is available, but its photographs could not be loaded on this device. Reopen this investigation from History to try again.')
-        :'No original photographs are available. The saved result and any thumbnail are retained.';
+        :'Tap Investigate again to choose a photo or use a saved preview if available.';
     }
     render({...current.data,history_item_id:current.id,history_thumbnail:current.thumbnail||''},false);
     result.classList.remove('hidden');
@@ -4326,6 +4330,70 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   r.insertBefore(el('warning'),el('visual-reference'));
   r.insertBefore(el('visual-reference'),r.querySelector('.od-quick-actions'));
   const start=document.createElement('button');start.type='button';start.className='primary od-new-investigation';start.textContent='Start new investigation';start.onclick=()=>{el('clear').click();window.odShowScreen?.('identify')};r.insertBefore(start,r.querySelector('.od-quick-actions'));
+  // Explicit retry is independent of the reference search and of clearing the form.
+  const again=document.createElement('button');
+  again.type='button';again.id='od-investigate-again';again.className='primary';
+  again.textContent='Investigate again';again.style.cssText='width:100%;min-height:48px;margin:8px 0';
+  const options=document.createElement('div');options.id='od-retry-options';
+  options.className='hidden';options.setAttribute('aria-live','polite');
+  again.setAttribute('aria-controls',options.id);
+  start.before(again,options);
+  const topRetry=again.cloneNode(true);topRetry.id='od-history-retry';
+  topRetry.classList.add('hidden');identify.after(topRetry);
+  window.odPrepareRetry=data=>{
+    options.replaceChildren();options.classList.add('hidden');
+    topRetry.classList.toggle('hidden',!data.history_item_id||selectedFiles.length>0);
+    if(data.history_item_id)el('od-capture-condition').value=odOwnerCondition(data.owner_condition);
+  };
+  const retry=async()=>{
+    const row=currentFeedbackData, generation=investigationGeneration;
+    if(!row||activeInvestigation||again.disabled)return;
+    const valid=()=>generation===investigationGeneration&&currentFeedbackData===row&&
+      (!row.history_item_id||historyContains(row.history_item_id));
+    const run=()=>{
+      if(!valid()||!selectedFiles.length||activeInvestigation)return;
+      options.classList.add('hidden');topRetry.classList.add('hidden');
+      globalThis.odCloseComparisonZoom?.();
+      identify.odFresh=true;
+      const pending=identify.onclick();
+      statusBox.scrollIntoView({block:'center'});
+      return pending;
+    };
+    if(selectedFiles.length&&(!row.history_item_id||
+      (restoredHistorySelection?.id===row.history_item_id&&restoredHistorySelection.files===selectedFiles)))return run();
+    options.replaceChildren();options.classList.remove('hidden');
+    const note=document.createElement('p');note.className='photo-guide';options.append(note);
+    const action=(label,fn)=>{
+      const btn=document.createElement('button');btn.type='button';btn.className='secondary';
+      btn.style.cssText='width:100%;min-height:46px;margin:4px 0';btn.textContent=label;
+      btn.onclick=fn;options.append(btn);return btn;
+    };
+    const thumb=row.history_thumbnail;
+    const available=valid()&&typeof thumb==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(thumb);
+    note.textContent=available?'Only a small saved preview is available. It may miss markings. Choose the original or take a clearer photo for better results.':'Choose a photo or take another one to investigate this item again.';
+    if(available){
+      const use=action('Investigate using saved preview',async()=>{
+        if(!valid()||activeInvestigation||again.disabled)return;
+        use.disabled=again.disabled=topRetry.disabled=true;
+        try{
+          const bytes=Uint8Array.from(atob(thumb.split(',')[1]),ch=>ch.charCodeAt(0));
+          const file=new File([bytes],'saved-preview.jpg',{type:thumb.split(';')[0].slice(5)});
+          const check=await inspectPhoto(file);
+          if(!valid()||activeInvestigation)return;
+          if(check.level==='invalid')throw Error();
+          selectedFiles=[file];photoChecks=[check];restoredHistorySelection={id:row.history_item_id,generation,files:selectedFiles};showMainPhoto(file);updatePhotoGuide();
+          run();
+        }catch{
+          if(valid()){note.textContent='The preview could not be opened. Choose the original or take another photo.';use.remove();}
+        }finally{again.disabled=topRetry.disabled=false;}
+      });
+    }
+    action('Choose original from gallery',()=>chooseGallery.click());
+    action('Take another photo',()=>takePhoto.click());
+    options.scrollIntoView({block:'center'});
+  };
+  again.onclick=topRetry.onclick=retry;
+
   r.insertBefore(el('warning'),el('visual-reference'));
   fold('od-fold-details','Identification evidence & details',[el('od-details-source'),el('explanation'),el('compatibility'),el('pro-dossier')]);
   fold('od-fold-repair','AI Repair Assistant',[el('pro-repair-guide')]);

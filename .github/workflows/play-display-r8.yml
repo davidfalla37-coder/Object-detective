@@ -31,7 +31,8 @@ jobs:
         if: always()
         run: |
           npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          cp scripts/{reference-signature-screen,comparison-drill-screen,evidence-screen,replay-tools,web-billing-screen}.mjs "$RUNNER_TEMP/test/"
+          cp scripts/{retry-screen,reference-signature-screen,comparison-drill-screen,evidence-screen,replay-tools,web-billing-screen}.mjs "$RUNNER_TEMP/test/"
+          node "$RUNNER_TEMP/test/retry-screen.mjs"
           OD_EXPECT_DUPLICATE=1 node "$RUNNER_TEMP/test/reference-signature-screen.mjs"
           node "$RUNNER_TEMP/test/reference-signature-screen.mjs"
           node "$RUNNER_TEMP/test/comparison-drill-screen.mjs"
