@@ -43,11 +43,6 @@ class RearCaptureActivity : ComponentActivity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
-            setOnApplyWindowInsetsListener { v, insets ->
-                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-                insets
-            }
         }
         status = TextView(this).apply {
             text = "Opening rear camera…"
@@ -88,7 +83,7 @@ class RearCaptureActivity : ComponentActivity() {
         controls.addView(shutter, LinearLayout.LayoutParams(dp(72), dp(72)))
         controls.addView(light, LinearLayout.LayoutParams(0, -2, 1f))
         layout.addView(controls)
-        setContentView(layout)
+        installViewport(layout, dark = true)
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
             startRearPreview()
         else if (savedInstanceState == null) permission.launch(Manifest.permission.CAMERA)
