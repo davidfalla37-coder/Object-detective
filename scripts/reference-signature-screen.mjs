@@ -79,6 +79,16 @@ try {
       await page.locator('.history-item').first().click();
       await check('saved History after reload');
       assert.equal(await page.evaluate(()=>readHistory().length),1);
+      if(!before){
+        // Simulate the unconfirmed Nikon result. Only the label is under test.
+        await page.evaluate(async imageDataUrl=>{
+          searchReferenceCatalogue=async()=>({imageDataUrl,title:'Nikon-D200-and-Lens.jpg',sourceUrl:'https://commons.wikimedia.org/wiki/File:Nikon-D200-and-Lens.jpg',credit:'Fixture'});
+          await loadVisualReference({object:'Nikon DSLR',brand:'Nikon',model:'Unknown',exact_match_status:'not_confirmed'},document.getElementById('result'));
+        },independent);
+        await page.waitForFunction(()=>document.querySelector('#visual-reference-note').textContent.includes('Your model is unconfirmed. Nikon-D200'));
+        assert.equal(await page.locator('#visual-reference-image').isVisible(),true);
+        console.log('Unconfirmed model label PASS',path);
+      }
       await page.locator('.od-new-investigation').first().click();
       assert.equal(await page.locator('#visual-reference-image').isVisible(),false);
       assert.equal(await page.evaluate(()=>selectedFiles.length),0);
