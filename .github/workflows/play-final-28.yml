@@ -1,0 +1,220 @@
+name: Production 1.30.28 checks and signed bundle
+on:
+  push:
+    branches: [release/play-1.30.28]
+    paths: ['.github/workflows/play-final-28.yml']
+permissions:
+  contents: read
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d9ae62f8d5bcde7f3c6c453f302cc577b51f5b2
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run source, catalogue, billing and shared boundary tests
+        run: |
+          cmp editions/ios/index.html editions/ios/app/src/main/assets/index-2.html
+          cmp editions/ios/index.html editions/ios/app/src/main/assets/index.html
+          cmp app/src/main/java/com/objectdetective/app/BarcodeScannerBridge.kt editions/pro/app/src/main/java/com/objectdetective/app/BarcodeScannerBridge.kt
+          for round in 1 2 3; do
+            echo "Suite $round"
+            node --test scripts/variant-and-restore.test.mjs server/*.test.mjs scripts/{reference-signature-ingress,pro-price-boundary,evidence-prompt,history-restore,reference-remaining-20261230,barcode-upce-boundary,investigation-deadline,drill-separation,product-catalogue,reference-host-accessory-20261230,reference-model-conflict,offline-reference-regression,deep-reference-20261230}.test.mjs scripts/type-example-reference.test.cjs release-gate/rear-camera.test.mjs
+          done
+      - name: Replay baseline and fixed browser paths with licensed real photos and no service requests
+        if: always()
+        run: |
+          npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cp scripts/{retry-screen,reference-signature-screen,comparison-drill-screen,evidence-screen,replay-tools,web-billing-screen}.mjs "$RUNNER_TEMP/test/"
+          for round in 1 2 3; do
+            echo "Browser $round"
+            node "$RUNNER_TEMP/test/retry-screen.mjs"
+          OD_EXPECT_DUPLICATE=1 node "$RUNNER_TEMP/test/reference-signature-screen.mjs"
+          node "$RUNNER_TEMP/test/reference-signature-screen.mjs"
+          node "$RUNNER_TEMP/test/comparison-drill-screen.mjs"
+          node "$RUNNER_TEMP/test/evidence-screen.mjs"
+          node "$RUNNER_TEMP/test/replay-tools.mjs"
+          node "$RUNNER_TEMP/test/web-billing-screen.mjs"
+
+          done
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tier: production, dir: '.', task: 'bundleRelease', appid: 'com.objectdetective.app', output: 'Object-Detective-Play-Update-1.30.28.aab' }
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ matrix.dir }}/.od-reference-cache
+          key: od-reference-originals-multi-family-v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check camera, history and reference regressions
+        run: node --test release-gate/rear-camera.test.mjs scripts/history-restore.test.mjs scripts/reference-remaining-20261230.test.mjs
+      - name: Verify version, routes and package actual reviewed photographs
+        env:
+          TIER: ${{ matrix.tier }}
+        run: |
+          set -euo pipefail
+          sed -i 's/versionCode 71/versionCode 75/g;s/1\.30\.24/1.30.28/g' app/build.gradle
+          sed -i 's/1\.30\.24/1.30.28/g' app/src/main/assets/index-2.html release-gate/verify-package.py
+          grep -Fq 'versionCode 75' app/build.gradle
+          grep -Fq 'versionName "1.30.28' app/build.gradle
+          if [ "$TIER" = ios ]; then
+            python scripts/package-reviewed-reference-photos.py --also-web
+            cmp app/src/main/assets/index.html app/src/main/assets/index-2.html
+          else
+            python scripts/package-reviewed-reference-photos.py
+            python "$GITHUB_WORKSPACE/release-gate/prepare-route.py" "$TIER"
+            mkdir -p app/src/main/res/drawable-nodpi
+            cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
+          fi
+      - name: Require working comparisons and correct tool identity before signing
+        run: |
+          set -euo pipefail
+          node --test scripts/drill-separation.test.mjs scripts/product-catalogue.test.mjs scripts/evidence-prompt.test.mjs
+          npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cp scripts/{comparison-drill-screen,retry-screen,replay-tools}.mjs "$RUNNER_TEMP/test/"
+          node "$RUNNER_TEMP/test/retry-screen.mjs"
+          node "$RUNNER_TEMP/test/replay-tools.mjs"
+          node "$RUNNER_TEMP/test/comparison-drill-screen.mjs"
+      - name: Compile exactly one coordinated candidate per edition
+        env:
+          BUILD_TASK: ${{ matrix.task }}
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx4g :app:testReleaseUnitTest $BUILD_TASK 2>&1 | tee /tmp/od-gradle.log; then exit 0; fi
+            if ! grep -Eq 'Received status code 429|Too Many Requests' /tmp/od-gradle.log || [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
+      - name: Sign and verify artifacts, never upload to Play
+        env:
+          TIER: ${{ matrix.tier }}
+          OUTPUT: ${{ matrix.output }}
+          APP_ID: ${{ matrix.appid }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f signing-key.jks' EXIT
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          DIST="$GITHUB_WORKSPACE/dist/$OUTPUT"
+          if [ "$TIER" != ios ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > signing-key.jks
+          fi
+          if [ "$TIER" = production ]; then
+            cp app/build/outputs/bundle/release/app-release.aab "$DIST"
+            jarsigner -keystore signing-key.jks -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" "$DIST" "$KEY_ALIAS"
+            jarsigner -verify "$DIST" | tee /tmp/od-signature
+            grep -q 'jar verified' /tmp/od-signature
+          else
+            if [ "$TIER" = ios ]; then
+              cp app/build/outputs/apk/debug/app-debug.apk "$DIST"
+            else
+              "$BUILD_TOOLS/apksigner" sign --ks signing-key.jks --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYSTORE_PASSWORD" --out "$DIST" app/build/outputs/apk/release/app-release-unsigned.apk
+            fi
+            "$BUILD_TOOLS/apksigner" verify --verbose "$DIST"
+            "$BUILD_TOOLS/aapt" dump badging "$DIST" | grep -F "package: name='$APP_ID' versionCode='71'"
+          fi
+          unzip -p "$DIST" base/assets/index-2.html > "$RUNNER_TEMP/packaged.html"
+          cmp "$RUNNER_TEMP/packaged.html" app/src/main/assets/index-2.html
+          for marker in 'od-investigate-again' 'Investigate using saved preview' 'od-history-retry' 'odReferenceNearCopy' 'OD_COMPARISON_ZOOM_START'; do
+            grep -Fq "$marker" "$RUNNER_TEMP/packaged.html"
+          done
+          test -s app/build/outputs/mapping/release/mapping.txt
+          unzip -p "$DIST" 'base/dex/*.dex' > "$RUNNER_TEMP/code.dex"
+          for method in startScan verifyScan showPlans extractText; do grep -aqF "$method" "$RUNNER_TEMP/code.dex"; done
+          sha256sum "$DIST"
+          python "$GITHUB_WORKSPACE/release-gate/verify-package.py" "$DIST" "$TIER"
+          if [ "$TIER" = ios ]; then
+            zip -q -r "$GITHUB_WORKSPACE/dist/Object-Detective-iPhone-Web-1.30.28.zip" index.html od-reference-assets manifest.webmanifest apple-touch-icon.png object-detective-icon-192.png object-detective-icon-512.png object-detective-icon.svg privacy-policy.html
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Object-Detective-1.30.28-${{ matrix.tier }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [free]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compile app, device tests and session tests
+        run: |
+          if [ "${{ matrix.edition }}" = pro ]; then cd editions/pro; fi
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher.webp
+          python release-gate/prepare-route.py production
+          sed -i 's/versionCode 71/versionCode 75/g;s/1\.30\.24/1.30.28/g' app/build.gradle app/src/main/assets/index-2.html
+          gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --max-workers=2 --console=plain -Dorg.gradle.jvmargs=-Xmx4096m -Pkotlin.compiler.execution.strategy=in-process
+          grep '<testsuite ' app/build/test-results/testDebugUnitTest/TEST-*.xml
+      - name: Launch rear-only Android emulator and check repeated JPEG capture
+        run: |
+          if [ "${{ matrix.edition }}" = pro ]; then cd editions/pro; fi
+          sudo setfacl -m u:$USER:rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager 'system-images;android-35;google_apis;x86_64' 'emulator' >/dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -p "$ANDROID_AVD_HOME/odtest.avd" -n odtest -k 'system-images;android-35;google_apis;x86_64'
+          emulator -list-avds
+          test -s "$ANDROID_AVD_HOME/odtest.ini"
+          emulator -avd odtest -no-window -no-audio -gpu swiftshader_indirect -no-snapshot -camera-back emulated -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
+          export AVPID=$!
+          trap 'adb logcat -d -s ODTEST:I AndroidRuntime:E CameraX:E ActivityTaskManager:W TestRunner:E | tail -90; tail -12 "$RUNNER_TEMP/avd.log"; adb emu kill || true' EXIT
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do kill -0 "$AVPID" || exit 1; sleep 3; done'
+          adb shell input keyevent 82
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell pm grant com.objectdetective.app android.permission.CAMERA
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -c
+          timeout 140 adb shell am instrument -w com.objectdetective.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/result"
+          grep -F 'OK (2 tests)' "$RUNNER_TEMP/result"
