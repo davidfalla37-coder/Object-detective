@@ -1,0 +1,38 @@
+[
+  {
+    "id": "01",
+    "edition": "Android Free",
+    "path": "app/src/main/assets/index-2.html",
+    "file": "Fx 82 MS.jpg",
+    "truth": "Casio fx-82MS scientific calculator",
+    "type": "calculator",
+    "model": "82[ -]?ms",
+    "author": "Hazem92",
+    "license": "CC BY 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fx_82_MS.jpg"
+  },
+  {
+    "id": "02",
+    "edition": "Android Pro",
+    "path": "editions/pro/app/src/main/assets/index-2.html",
+    "file": "Nikon D5100 (14020886350).jpg",
+    "truth": "Nikon D5100 camera",
+    "type": "camera|dslr",
+    "model": "d[ -]?5100",
+    "author": "James Case",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nikon_D5100_(14020886350).jpg"
+  },
+  {
+    "id": "03",
+    "edition": "iPhone web",
+    "path": "editions/ios/index.html",
+    "file": "Sony DualShock 4 wireless controller for PlayStation 4 (black) - side view.jpg",
+    "truth": "Sony DualShock 4",
+    "type": "controller|gamepad|dualshock",
+    "model": "dual[ -]?shock[ -]?4",
+    "author": "ITEagle Europe - Sebastiaan Broekhoven",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sony_DualShock_4_wireless_controller_for_PlayStation_4_(black)_-_side_view.jpg"
+  }
+]
