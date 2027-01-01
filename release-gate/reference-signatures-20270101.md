@@ -8,4 +8,12 @@ Evidence: `preparePhotoEvidence` generates signatures, but the confirmed photo-s
 
 Local baseline VM tests: 5 failed (one per shipped HTML); 6 controls passed. After the fix: 139/139 VM tests passed across signature ingress, Recents, evidence prompts and investigation deadline. iPhone copies are byte-identical.
 
-Browser regression uses independent licensed real photo fixtures already in the project and injects two catalogue candidates to test duplicate rejection. It tests cached and newly restored files after reload; the second candidate is a synthetic test alternative, not a description of matching model accuracy. All external requests blocked. CI pending. No native package built; no production merge/deploy, billing activation or tester change.
+Browser regression uses independent licensed real photo fixtures already in the project and injects two catalogue candidates to test duplicate rejection. It tests cached and newly restored files after reload; the second candidate is a synthetic test alternative, not a description of matching model accuracy. All external requests blocked. CI passed (see below). No native package built; no production merge/deploy, billing activation or tester change.
+
+## Verified CI — 1 January 2027
+
+- Exact code commit: `58738ee8f1e2fb519e306edca481d9fbd8411857`; [GitHub Actions 53112955035](https://github.com/davidfalla37-coder/Object-detective/actions/runs/53112955035) concluded success, job 164470759037.
+- 714/714 source, catalogue, billing and shared boundary automated tests passed, zero failed. iPhone wrapper parity verified.
+- Baseline browser reproduced the duplicate on both paths in all three editions (6/6); fixed browser skipped it and displayed the alternative in all six, with independent zoom, no AI requests, History retained and clean reset.
+- 30 offline comparison examples, 36 evidence/reset checks, nine real-photo response replays (three inputs × three editions), and six mocked iPhone billing screens passed. In the nine replays the two pictures were both visible in 43–61 ms after result render; median preparation was 12–33 ms without native bridge and 24–65 ms with a bridge stub. Not a network/model speed measurement or a new model-identification test. The reference examples are object-type comparisons and explicitly not exact model matches.
+- New real inference, physical handset camera/zoom/OCR, native scanner and live billing/store validation not executed in this run. No fresh API usage, builds, deployment or store change. Hold the coordinated release until live preview inference/handset checks and subscription gates are verified.
