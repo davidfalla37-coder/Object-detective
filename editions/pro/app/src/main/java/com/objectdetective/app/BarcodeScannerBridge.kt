@@ -13,7 +13,12 @@ class BarcodeScannerBridge(
     private val webView: WebView
 ) {
     @JavascriptInterface
-    fun startScan() {
+    fun startScan() = scan(false)
+
+    @JavascriptInterface
+    fun verifyScan() = scan(true)
+
+    private fun scan(verify: Boolean) {
         activity.runOnUiThread {
             val options = GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(
@@ -37,10 +42,16 @@ class BarcodeScannerBridge(
                 .addOnSuccessListener { barcode ->
                     val value = barcode.rawValue.orEmpty()
                     if (value.isNotBlank()) {
+                        if (barcode.format in setOf(Barcode.FORMAT_UPC_A, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8) && !validRetailCode(value, barcode.format)) {
+                            webView.post {
+                                webView.evaluateJavascript("window.onNativeBarcodeError('Barcode checksum failed. Please scan again or enter the printed number.')", null)
+                            }
+                            return@addOnSuccessListener
+                        }
                         val format = formatName(barcode.format)
                         webView.post {
                             webView.evaluateJavascript(
-                                "window.onNativeBarcodeScanned(${JSONObject.quote(value)}, ${JSONObject.quote(format)})",
+                                "window.${if (verify) "onNativeBarcodeVerified" else "onNativeBarcodeScanned"}(${JSONObject.quote(value)}, ${JSONObject.quote(format)})",
                                 null
                             )
                         }
@@ -63,6 +74,19 @@ class BarcodeScannerBridge(
                     }
                 }
         }
+    }
+
+    private fun validRetailCode(value: String, format: Int): Boolean {
+        val length = when (format) {
+            Barcode.FORMAT_UPC_A -> 12
+            Barcode.FORMAT_EAN_13 -> 13
+            Barcode.FORMAT_EAN_8 -> 8
+            else -> return true
+        }
+        if (value.length != length || value.any { it !in '0'..'9' }) return false
+        return value.reversed().mapIndexed { index, digit ->
+            (digit - '0') * if (index % 2 == 0) 1 else 3
+        }.sum() % 10 == 0
     }
 
     private fun formatName(format: Int): String = when (format) {
