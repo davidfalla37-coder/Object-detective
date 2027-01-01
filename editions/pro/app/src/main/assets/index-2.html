@@ -1313,6 +1313,11 @@ identify.onclick=async()=>{
 
 async function inspectPhoto(input){
   let image;try{image=await loadImage(input);}catch{return {level:'invalid',message:'This photograph cannot be opened. Choose a JPEG, PNG or supported photo.'};}
+  // Gallery/camera selection and History restoration already decode each file.
+  // Record the near-copy signature here, including additional angles and
+  // low-resolution photos, so cached results cannot bypass the same guard.
+  const referenceSignature=odReferenceImageSignature(image);
+  if(referenceSignature)odReferenceSignatures.set(input,referenceSignature);
   const width=image.naturalWidth||image.width;
   const height=image.naturalHeight||image.height;
   // Judge the total pixel count, not the shortest edge: narrow but detailed
