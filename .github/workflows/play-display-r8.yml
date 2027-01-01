@@ -2,7 +2,7 @@ name: Play display, optimized releases and shared regressions
 on:
   push:
     branches: [quality/play-display-r8-20270101]
-    paths-ignore: ['release-gate/preview-20270101.*', '.github/workflows/preview-20270101.yml', 'server/staged-ai-usage-20270101.sql']
+    paths-ignore: ['.github/workflows/rear-device.yml', '**/src/androidTest/**', 'release-gate/qa-summary-20270101.md', 'release-gate/preview-20270101.*', '.github/workflows/preview-20270101.yml', 'server/staged-ai-usage-20270101.sql']
 permissions:
   contents: read
 jobs:
