@@ -25,7 +25,7 @@ jobs:
         run: |
           cmp editions/ios/index.html editions/ios/app/src/main/assets/index-2.html
           cmp editions/ios/index.html editions/ios/app/src/main/assets/index.html
-          node --test server/*.test.mjs scripts/{reference-signature-ingress,pro-price-boundary,evidence-prompt,history-restore,reference-remaining-20261230,barcode-upce-boundary,investigation-deadline,drill-separation,product-catalogue,reference-host-accessory-20261230,reference-model-conflict,offline-reference-regression,deep-reference-20261230}.test.mjs scripts/type-example-reference.test.cjs release-gate/rear-camera.test.mjs
+          node --test scripts/variant-and-restore.test.mjs server/*.test.mjs scripts/{reference-signature-ingress,pro-price-boundary,evidence-prompt,history-restore,reference-remaining-20261230,barcode-upce-boundary,investigation-deadline,drill-separation,product-catalogue,reference-host-accessory-20261230,reference-model-conflict,offline-reference-regression,deep-reference-20261230}.test.mjs scripts/type-example-reference.test.cjs release-gate/rear-camera.test.mjs
       - name: Replay baseline and fixed browser paths with licensed real photos and no service requests
         if: always()
         run: |
@@ -70,8 +70,15 @@ jobs:
           fi
           gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx4g "${flags[@]}" :app:testReleaseUnitTest :app:bundleRelease
           test -s app/build/outputs/mapping/release/mapping.txt
-          grep -E '^com\.objectdetective\.app\..+ -> [a-z]+\.[a-z]+:' app/build/outputs/mapping/release/mapping.txt | head -20 || true
+          python - <<'PY'
+          from pathlib import Path
+          pairs = [line[:-1].split(' -> ') for line in Path('app/build/outputs/mapping/release/mapping.txt').read_text().splitlines() if line.endswith(':') and ' -> ' in line and not line.startswith((' ', '#'))]
+          own = [(a,b) for a,b in pairs if a.startswith('com.objectdetective.app.')]
+          renamed = sum(a != b for a,b in own)
+          print('App class mappings:',len(own),'renamed:',renamed)
+          assert renamed > 0, 'No app classes renamed by R8'
+          PY
           unzip -p app/build/outputs/bundle/release/*.aab 'base/dex/*.dex' > "$RUNNER_TEMP/code.dex"
-          for symbol in AndroidScanner AndroidOcr AndroidPlayCatalogue showPlans; do
+          for symbol in AndroidScanner AndroidOcr AndroidPlayCatalogue startScan verifyScan extractText showPlans; do
             grep -aqF "$symbol" "$RUNNER_TEMP/code.dex"
           done

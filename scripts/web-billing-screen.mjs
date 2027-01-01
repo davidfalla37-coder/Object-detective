@@ -30,6 +30,20 @@ for(const path of ["editions/ios/app/src/main/assets/index-2.html","editions/ios
    await page.waitForFunction(s=>document.querySelector('#od-plan-status').textContent.includes(s),expected,{timeout:4000});
  }
  assert.equal(calls,7);
+ for(const validUntil of [new Date(Date.now()-1000).toISOString(),[new Date(Date.now()+60000).toISOString()],'2099']){
+   reply={status:200,json:{tier:'pro',validUntil}};
+   await page.locator('#od-web-status').click();
+   await page.waitForFunction(()=>!document.querySelector('#od-web-status').disabled);
+   assert.match(await page.locator('#od-plan-status').innerText(),/Could not verify/);
+ }
+ reply={status:200,json:{tier:'pro',validUntil:new Date(Date.now()+60000).toISOString()}};
+ await page.locator('#od-web-status').click();
+ await page.waitForFunction(()=>document.querySelector('#od-plan-status').textContent.includes('active Pro'));
+ await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+ });
+ assert.match(await page.locator('#od-plan-status').innerText(),/Check account access/);
  }
  console.log('PLAN PASS',path,enabled);
  await page.close();

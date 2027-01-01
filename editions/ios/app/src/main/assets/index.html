@@ -1346,12 +1346,15 @@ function refPartQualifiers(data){
 // Captions may mention another model for comparison; that does not make its
 // photograph a match. Restrict this check to explicit code-shaped identifiers.
 function refPrimaryModelConflict(data,title){
- const code=[data.model_number,data.reported_model_code,data.model].map(v=>String(v||'').normalize('NFKC').trim().replace(/\s*\((?:not independently confirmed|not independently verified|not confirmed|unconfirmed|likely|tentative|possible match|not verified)\)\s*$/i,'')).map(v=>v.replace(/[\u2010-\u2015\u2212]/g,'-')).map(v=>v.match(/^([a-z]{1,8}(?:[- ]+[a-z]{1,8})?)[- ]*(\d{2,12})(?:[a-z0-9]*|[-._/][a-z0-9._/-]+)$/i)).find(Boolean);
+ const code=[data.model_number,data.reported_model_code,data.model].map(v=>String(v||'').normalize('NFKC').trim().replace(/\s*\((?:not independently confirmed|not independently verified|not confirmed|unconfirmed|likely|tentative|possible match|not verified)\)\s*$/i,'')).map(v=>v.replace(/[\u2010-\u2015\u2212]/g,'-')).map(v=>v.match(/^([a-z]{1,8}(?:[- ]+[a-z]{1,8})?)[- ]*(\d{2,12})([a-z0-9]*|[-._/][a-z0-9._/-]+)$/i)).find(Boolean);
  if(!code)return false;
  const stem=code[1].match(/[a-z]+/gi).join('[ ._/-]*');
  const raw=String(title||'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\.(?:jpe?g|png|webp)$/i,'');
- const matches=raw.matchAll(new RegExp('(?:^|[^a-z0-9])'+stem+'[ ._/-]*(\\d{2,12})(?!\\d)','gi'));
- return [...matches].some(m=>m[1]!==code[2]);
+ const matches=raw.matchAll(new RegExp('(?:^|[^a-z0-9])'+stem+'[ ._/-]*(\\d{2,12})(?!\\d)([a-z][a-z0-9]*)?','gi'));
+ // A bare family number carries no kit information. Two explicit,
+ // different compact suffixes identify incompatible variants.
+ const suffix=/^[a-z][a-z0-9]*$/i.test(code[3])?code[3].toUpperCase():'';
+ return [...matches].some(m=>m[1]!==code[2]||!!(suffix&&m[2]&&m[2].toUpperCase()!==suffix));
 }
 function refQualifierConflict(data,title){
  const raw=String(title||'').replace(/\.(?:jpe?g|png|webp)$/i,'');
@@ -1459,6 +1462,14 @@ function odCatalogueCandidate(data){
  if(data.identity_evidence_blocked||data.identity_model_disputed||(data.confidence!=null&&data.confidence!==''&&Number.isFinite(Number(data.confidence))&&Number(data.confidence)<.55))return null;
  const c=data.catalogue_match;
  if(!c||c.level!=='candidate'||!c.name||!c.brand||!c.source)return null;
+ // Don't let stale catalogue evidence override a different explicit model.
+ const compact=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[ \u2010-\u2015\u2212-]/g,'').match(/^([A-Z]{2,8})(\d{2,12})([A-Z][A-Z0-9]*)?$/);
+ const verifiedCode=compact(c.modelVerification?.code);
+ if(verifiedCode&&[data.model_number,data.reported_model_code].some(value=>{
+   const seen=compact(value);
+   return seen&&seen[1]===verifiedCode[1]&&(seen[2]!==verifiedCode[2]||
+     (seen[3]&&verifiedCode[3]&&seen[3]!==verifiedCode[3]));
+ }))return null;
  try{const u=new URL(c.source);if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.samsung.com','digprjsurvey.amazon.com','www.playstation.com','gshock.casio.com','www.electricteeth.com','www.plumbworld.co.uk','www.dewalt.co.uk','www.bosch-diy.com','www.wikidata.org','www.ia.omron.com','www.bosch-home.co.uk','av.jpn.support.panasonic.com','www.bosch-professional.com','www.lg.com','www.skf.com','www.philips.co.uk','www.home-appliances.philips','www.hiflofiltro.com','www.abb.com','www.se.com','ap-ecat.boschaftermarket.com','www.mann-filter.com','wilo.com','data.energystar.gov'].includes(u.hostname)||(u.hostname==='www.wikidata.org'&&!/^\/wiki\/Q[1-9]\d*$/.test(u.pathname)))return null;}catch{return null;}
  return c;
 }
@@ -3728,6 +3739,10 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
     check.disabled=false;
   }
   window.addEventListener('pagehide',()=>{if(!check.hidden)clearPlanStatus()});
+  // A suspended tab may resume after the lease expires or another account signs in.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&!check.hidden)clearPlanStatus();
+  });
   check.addEventListener('click',async()=>{
     if(check.hidden||check.disabled)return;
     clearPlanStatus();
@@ -3744,6 +3759,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       if(!response.ok)throw Error();
       const data=await response.json();
       if(requestId!==id)return;
+      if(typeof data?.validUntil!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(data.validUntil))throw Error();
       const remaining=Math.min(Date.parse(data.validUntil)-Date.now(),60000);
       if(!(remaining>0)||!['free','pro','complimentary'].includes(data.tier))throw Error();
       planStatus.textContent={free:'Your account has Free access.',pro:'Your account has an active Pro subscription.',complimentary:'Your account has complimentary Pro access.'}[data.tier];

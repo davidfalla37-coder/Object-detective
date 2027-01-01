@@ -109,7 +109,7 @@ internal class PlayCheckout(
                         handler.removeCallbacks(timeout)
                         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                             disconnect(); report("Google Play unavailable. No purchase started.")
-                        } else if (restoreOnly) restoreExisting() else queryPlans()
+                        } else if (restoreOnly) restoreExisting() else checkPurchases(showOffersIfEmpty = true)
                     }
                 }
                 override fun onBillingServiceDisconnected() {
@@ -134,6 +134,7 @@ internal class PlayCheckout(
             handler.post {
                 if (!alive() || client !== connection) return@post
                 handler.removeCallbacks(timeout)
+                if (verifying) return@post
                 val item = details.productDetailsList.firstOrNull { it.productId == cfg.product }
                 // Only ordinary auto-renewing monthly or annual base plans; no hidden trials,
                 // prepaid plans, instalments or promotional pricing in this first rollout.
@@ -161,7 +162,7 @@ internal class PlayCheckout(
                 }.toTypedArray()
                 AlertDialog.Builder(activity).setTitle(if (priceMismatch) "Object Detective Pro — unverified price withheld" else "Choose Object Detective Pro")
                     .setItems(labels) { _, which ->
-                        if (!alive() || client !== connection) return@setItems
+                        if (!alive() || client !== connection || verifying) return@setItems
                         val params = BillingFlowParams.ProductDetailsParams.newBuilder()
                             .setProductDetails(item).setOfferToken(offers[which].offerToken).build()
                         val response = connection.launchBillingFlow(activity, BillingFlowParams.newBuilder()
@@ -177,7 +178,10 @@ internal class PlayCheckout(
         }
     }
 
-    private fun restoreExisting() {
+    private fun restoreExisting() = checkPurchases(showOffersIfEmpty = false)
+
+    // An existing or pending purchase must be resolved before presenting offers.
+    private fun checkPurchases(showOffersIfEmpty: Boolean) {
         val connection = client ?: return
         busy = true
         handler.removeCallbacks(timeout)
@@ -186,8 +190,15 @@ internal class PlayCheckout(
             handler.post {
                 if (!alive() || client !== connection) return@post
                 handler.removeCallbacks(timeout)
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) verify(purchases, authoritativeRestore = true)
-                else { disconnect(); report("Could not restore purchases. Please try again.") }
+                if (verifying) return@post
+                if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                    disconnect()
+                    report("Could not check existing purchases. Try Restore purchases before buying.")
+                } else if (showOffersIfEmpty && purchases.none { productId in it.products }) {
+                    queryPlans()
+                } else {
+                    verify(purchases, authoritativeRestore = true)
+                }
             }
         }
     }
