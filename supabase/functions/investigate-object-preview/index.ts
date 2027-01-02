@@ -159,6 +159,15 @@ function expandVehicleFields(input: unknown): Record<string, unknown> {
     if (typeof value !== "string") throw Error("Incomplete vehicle data");
     item[field] = value;
   }
+  // Build the recap and follow-up from evidence already returned in this
+  // investigation. Do not generate or infer any additional model details.
+  const useful = (value: unknown): value is string =>
+    typeof value === "string" && !!value.trim() && !/^unknown$/i.test(value.trim());
+  const summary = [item.object, item.identifying_clues, item.exact_match_evidence,
+    item.age_era_estimate, item.value_reasoning].filter(useful);
+  item.case_file_summary = [...new Set(summary)].join(" · ");
+  item.confidence_booster = useful(item.next_photo) ? item.next_photo :
+    useful(item.buyer_seller_check) ? item.buyer_seller_check : "Unknown";
   return item;
 }
 
@@ -844,20 +853,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "CONDITION DETECTIVE: assess only condition that is visibly supported. In condition, give a concise grade-style description such as Excellent, Good, Fair, Poor, or Unknown followed by a short explanation. In condition_evidence, state the visible wear, scratches, cracks, corrosion, missing pieces, modifications, staining, dents, packaging condition or other relevant clues. Cross-check material claims against the identified object and other condition text; if a strap's material is uncertain or contradictory, say 'strap' without naming a material. Never invent hidden faults or internal condition. A photograph cannot prove that electronics, mechanisms, batteries, motors or other functions work. Never write 'appears functional', 'looks functional' or similar based only on appearance; say 'appears physically intact; functionality not verified' when appropriate.",
                 "Before returning, cross-check material descriptions for the same component across object, condition and condition_evidence. If a strap material is uncertain or conflicts across fields, call it a strap without naming a material.",
                 "CONDITION LABEL: set condition_grade to exactly one of new_sealed, like_new, used, worn_damaged, or cannot_tell. Use new_sealed only when the item is visibly unused and original seals or packaging are clearly intact. Use like_new for visibly unused or nearly pristine items without proof of factory sealing. Use used for ordinary visible signs of use. Use worn_damaged for substantial wear, damage, or visible missing parts. Use cannot_tell when the photographs do not support a condition judgment. Do not infer working order from condition.",
-                "MINI DETECTIVE CASE FILE: in case_file_summary, give a compact evidence-led summary of what the object appears to be, the strongest identifying clues, any supported era/variant detail, what is still uncertain, and the main visible factors affecting value. Keep it concise enough to read comfortably in the current app result screen.",
                 "Do not claim an item is authentic, genuine, counterfeit, rare, safe, compatible, or valuable unless the photograph provides enough evidence. When authentication or provenance cannot be established from images, say so plainly.",
                 "AGE / ERA: in age_era_estimate, give the narrowest cautious production era supported by visible styling, labels, markings, materials or known model details. If the image does not support an estimate, return Unknown.",
                 "VALUE REASONING: in value_reasoning, explain the main factors pushing the SECOND-HAND estimate up or down, including exact-model certainty, visible condition, completeness, accessories, packaging, damage, age and whether working status is actually evidenced. Explicitly distinguish a worn/untested item from a clean tested used example, and do not invent live sold-price data or substitute new-retail pricing.",
                 "KEY IDENTIFYING CLUES: in identifying_clues, list the strongest visible features, markings, logos, shapes, numbers or construction details used to identify the item.",
                 "BUYER / SELLER CHECK: in buyer_seller_check, give the single most important thing a buyer or seller should verify next, such as a serial number, missing accessory, fitment detail, hallmark, power test or provenance. Keep it practical and cautious.",
                 "COMPLETENESS CHECK: in completeness_check, state whether visible parts, attachments, accessories, packaging or components appear complete, incomplete or cannot be determined from the supplied views.",
-                "CONFIDENCE BOOSTER: in confidence_booster, state the one action most likely to improve confidence. If confidence is already high and the exact model is directly confirmed, say No further check needed.",
                 "Populate the vehicle object only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
                 "For all other items return null for vehicle. Keep general safety warnings in warning.",
                 "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
-                "Keep every descriptive field concise: aim for 4 to 10 words each for routine descriptions. Use as many words as needed for safety, fitment, uncertainty or complex evidence. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+                "Keep every descriptive field concise: use brief phrases, 3 to 8 words for routine fields. Give only one distinguishing observation in explanation. Reserve model evidence for exact_match_evidence. Keep next_photo to one direct instruction. Use as many words as needed for safety, fitment, uncertainty or complex evidence. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
               ].join(" "),
             },
             ...(ocrEvidence ? [{
@@ -874,7 +881,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         text: {
           format: {
             type: "json_schema",
-            name: "object_investigation",
+            name: "object_investigation_compact",
             strict: true,
             schema: {
               type: "object",
@@ -901,7 +908,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 model_identifier_text: { type: "string" },
                 model_identifier_uncertain: { type: "boolean" },
                 visual_product_family: { type: "string" },
-                case_file_summary: { type: "string" },
                 next_photo: { type: "string" },
                 condition_evidence: { type: "string" },
                 age_era_estimate: { type: "string" },
@@ -909,7 +915,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 identifying_clues: { type: "string" },
                 buyer_seller_check: { type: "string" },
                 completeness_check: { type: "string" },
-                confidence_booster: { type: "string" },
                 vehicle: vehicleSchema,
               },
               required: [
@@ -934,7 +939,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "model_identifier_text",
                 "model_identifier_uncertain",
                 "visual_product_family",
-                "case_file_summary",
                 "next_photo",
                 "condition_evidence",
                 "age_era_estimate",
@@ -942,7 +946,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "identifying_clues",
                 "buyer_seller_check",
                 "completeness_check",
-                "confidence_booster",
                 "vehicle",
               ],
             },

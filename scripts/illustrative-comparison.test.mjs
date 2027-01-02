@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const cases=[
+ ['Goldcity keyed padlock with three keys','padlock'],
+ ['Drafting compass','drawing compass'],
+ ['Metal kitchen box grater with slicing slots','box grater'],
+ ['Meopta roof-prism binoculars','binoculars'],
  ['Transverse ceramic ocarina marked AC (Alto C)','ocarina'],
  ['Faceted metal plumb bob with suspension cord','plumb bob'],
  ['Two-handled wooden rolling pin','rolling pin'],
@@ -37,6 +41,14 @@ for(const path of ['app/src/main/assets/index-2.html','editions/pro/app/src/main
    assert.equal(Buffer.from(hit.imageDataUrl.split(',')[1],'base64').toString('ascii',8,12),'WEBP');
    for(const override of [{confidence:.6},{identity_model_disputed:true},{identity_evidence_blocked:true},{object:'Replacement part for '+object}])
      assert.equal(f.refCategoryExamples({...data,...override}).length,0);
+ });
+ test(path+' restrict the comparison to the illustrated tool',()=>{
+   const object='Circle cutter with a separate drafting compass';
+   const hit=f.refCategoryExamples({...input,object})[0];
+   assert.equal(hit.categoryOnly,true);
+   assert.match(hit.title,/Drawing compass only/);
+   for(const candidate of [{object,confidence:.5},{object,identity_evidence_blocked:true},{object:'Case compatible with a separate drafting compass'},{object:'Padlock key'},{object:'Tripod adapter for binoculars'},{object:'Replacement box grater handle'}])
+     assert.equal(f.refCategoryExamples({...input,...candidate}).length,0);
  });
  test(path+' reject ambiguous and accessory photos',()=>{
    for(const object of ['wire rope thimble','rolling pin stand','French press gasket','ocarina sheet music','nutcracker soldier','hourglass pendant','metronome app','sextant case','pinking shears and egg slicer','spokeshave blade'])

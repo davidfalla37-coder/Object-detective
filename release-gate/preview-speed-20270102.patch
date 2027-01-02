@@ -1,0 +1,210 @@
+--- a/investigate-object-preview/index.ts
++++ b/investigate-object-preview/index.ts
+@@ -134,2 +134,39 @@
+ 
++// Return the existing flat client contract while avoiding eight generated
++// empty strings for every non-automotive investigation.
++const vehicleFields = [
++  "vehicle_type", "part_number", "manufacturer", "compatible_vehicles",
++  "fitment_notes", "common_failures", "fitting_difficulty", "vehicle_safety",
++] as const;
++const vehicleSchema = {
++  type: ["object", "null"],
++  additionalProperties: false,
++  properties: Object.fromEntries(vehicleFields.map(key => [key, {type:"string"}])),
++  required: [...vehicleFields],
++};
++
++function expandVehicleFields(input: unknown): Record<string, unknown> {
++  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Invalid investigation");
++  const {vehicle, ...item} = input as Record<string, unknown>;
++  if (vehicle !== null && (!vehicle || typeof vehicle !== "object" || Array.isArray(vehicle))) {
++    throw Error("Missing vehicle decision");
++  }
++  item.is_vehicle_part = vehicle !== null;
++  for (const field of vehicleFields) {
++    const value = vehicle === null ? "" : (vehicle as Record<string, unknown>)[field];
++    if (typeof value !== "string") throw Error("Incomplete vehicle data");
++    item[field] = value;
++  }
++  // Build the recap and follow-up from evidence already returned in this
++  // investigation. Do not generate or infer any additional model details.
++  const useful = (value: unknown): value is string =>
++    typeof value === "string" && !!value.trim() && !/^unknown$/i.test(value.trim());
++  const summary = [item.object, item.identifying_clues, item.exact_match_evidence,
++    item.age_era_estimate, item.value_reasoning].filter(useful);
++  item.case_file_summary = [...new Set(summary)].join(" · ");
++  item.confidence_booster = useful(item.next_photo) ? item.next_photo :
++    useful(item.buyer_seller_check) ? item.buyer_seller_check : "Unknown";
++  return item;
++}
++
+ function normalizeResult(value: unknown): InvestigationResult {
+@@ -818,3 +855,2 @@
+                 "CONDITION LABEL: set condition_grade to exactly one of new_sealed, like_new, used, worn_damaged, or cannot_tell. Use new_sealed only when the item is visibly unused and original seals or packaging are clearly intact. Use like_new for visibly unused or nearly pristine items without proof of factory sealing. Use used for ordinary visible signs of use. Use worn_damaged for substantial wear, damage, or visible missing parts. Use cannot_tell when the photographs do not support a condition judgment. Do not infer working order from condition.",
+-                "MINI DETECTIVE CASE FILE: in case_file_summary, give a compact evidence-led summary of what the object appears to be, the strongest identifying clues, any supported era/variant detail, what is still uncertain, and the main visible factors affecting value. Keep it concise enough to read comfortably in the current app result screen.",
+                 "Do not claim an item is authentic, genuine, counterfeit, rare, safe, compatible, or valuable unless the photograph provides enough evidence. When authentication or provenance cannot be established from images, say so plainly.",
+@@ -825,9 +861,8 @@
+                 "COMPLETENESS CHECK: in completeness_check, state whether visible parts, attachments, accessories, packaging or components appear complete, incomplete or cannot be determined from the supplied views.",
+-                "CONFIDENCE BOOSTER: in confidence_booster, state the one action most likely to improve confidence. If confidence is already high and the exact model is directly confirmed, say No further check needed.",
+-                "Automatically set is_vehicle_part true only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
++                "Populate the vehicle object only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
+                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
+-                "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
++                "For all other items return null for vehicle. Keep general safety warnings in warning.",
+                 "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+-                "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
++                "Keep every descriptive field concise: use brief phrases, 3 to 8 words for routine fields. Give only one distinguishing observation in explanation. Reserve model evidence for exact_match_evidence. Keep next_photo to one direct instruction. Use as many words as needed for safety, fitment, uncertainty or complex evidence. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+               ].join(" "),
+@@ -848,3 +883,3 @@
+             type: "json_schema",
+-            name: "object_investigation",
++            name: "object_investigation_compact",
+             strict: true,
+@@ -871,3 +906,2 @@
+                 exact_match_evidence: { type: "string" },
+-                case_file_summary: { type: "string" },
+                 next_photo: { type: "string" },
+@@ -879,12 +913,3 @@
+                 completeness_check: { type: "string" },
+-                confidence_booster: { type: "string" },
+-                is_vehicle_part: { type: "boolean" },
+-                vehicle_type: { type: "string" },
+-                part_number: { type: "string" },
+-                manufacturer: { type: "string" },
+-                compatible_vehicles: { type: "string" },
+-                fitment_notes: { type: "string" },
+-                common_failures: { type: "string" },
+-                fitting_difficulty: { type: "string" },
+-                vehicle_safety: { type: "string" },
++                vehicle: vehicleSchema,
+               },
+@@ -908,3 +933,2 @@
+                 "exact_match_evidence",
+-                "case_file_summary",
+                 "next_photo",
+@@ -916,12 +940,3 @@
+                 "completeness_check",
+-                "confidence_booster",
+-                "is_vehicle_part",
+-                "vehicle_type",
+-                "part_number",
+-                "manufacturer",
+-                "compatible_vehicles",
+-                "fitment_notes",
+-                "common_failures",
+-                "fitting_difficulty",
+-                "vehicle_safety",
++                "vehicle",
+               ],
+@@ -950,3 +965,3 @@
+     try {
+-      parsed = JSON.parse(responseBody.output_text);
++      parsed = expandVehicleFields(JSON.parse(responseBody.output_text));
+     } catch {
+--- a/investigate-object-free-preview/index.ts
++++ b/investigate-object-free-preview/index.ts
+@@ -134,2 +134,39 @@
+ 
++// Return the existing flat client contract while avoiding eight generated
++// empty strings for every non-automotive investigation.
++const vehicleFields = [
++  "vehicle_type", "part_number", "manufacturer", "compatible_vehicles",
++  "fitment_notes", "common_failures", "fitting_difficulty", "vehicle_safety",
++] as const;
++const vehicleSchema = {
++  type: ["object", "null"],
++  additionalProperties: false,
++  properties: Object.fromEntries(vehicleFields.map(key => [key, {type:"string"}])),
++  required: [...vehicleFields],
++};
++
++function expandVehicleFields(input: unknown): Record<string, unknown> {
++  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Invalid investigation");
++  const {vehicle, ...item} = input as Record<string, unknown>;
++  if (vehicle !== null && (!vehicle || typeof vehicle !== "object" || Array.isArray(vehicle))) {
++    throw Error("Missing vehicle decision");
++  }
++  item.is_vehicle_part = vehicle !== null;
++  for (const field of vehicleFields) {
++    const value = vehicle === null ? "" : (vehicle as Record<string, unknown>)[field];
++    if (typeof value !== "string") throw Error("Incomplete vehicle data");
++    item[field] = value;
++  }
++  // Build the recap and follow-up from evidence already returned in this
++  // investigation. Do not generate or infer any additional model details.
++  const useful = (value: unknown): value is string =>
++    typeof value === "string" && !!value.trim() && !/^unknown$/i.test(value.trim());
++  const summary = [item.object, item.identifying_clues, item.exact_match_evidence,
++    item.age_era_estimate, item.value_reasoning].filter(useful);
++  item.case_file_summary = [...new Set(summary)].join(" · ");
++  item.confidence_booster = useful(item.next_photo) ? item.next_photo :
++    useful(item.buyer_seller_check) ? item.buyer_seller_check : "Unknown";
++  return item;
++}
++
+ function normalizeResult(value: unknown): InvestigationResult {
+@@ -785,3 +822,2 @@
+                 "CONDITION LABEL: set condition_grade to exactly one of new_sealed, like_new, used, worn_damaged, or cannot_tell. Use new_sealed only when the item is visibly unused and original seals or packaging are clearly intact. Use like_new for visibly unused or nearly pristine items without proof of factory sealing. Use used for ordinary visible signs of use. Use worn_damaged for substantial wear, damage, or visible missing parts. Use cannot_tell when the photographs do not support a condition judgment. Do not infer working order from condition.",
+-                "MINI DETECTIVE CASE FILE: in case_file_summary, give a compact evidence-led summary of what the object appears to be, the strongest identifying clues, any supported era/variant detail, what is still uncertain, and the main visible factors affecting value. Keep it concise enough to read comfortably in the current app result screen.",
+                 "Do not claim an item is authentic, genuine, counterfeit, rare, safe, compatible, or valuable unless the photograph provides enough evidence. When authentication or provenance cannot be established from images, say so plainly.",
+@@ -792,9 +828,8 @@
+                 "COMPLETENESS CHECK: in completeness_check, state whether visible parts, attachments, accessories, packaging or components appear complete, incomplete or cannot be determined from the supplied views.",
+-                "CONFIDENCE BOOSTER: in confidence_booster, state the one action most likely to improve confidence. If confidence is already high and the exact model is directly confirmed, say No further check needed.",
+-                "Automatically set is_vehicle_part true only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
++                "Populate the vehicle object only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
+                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
+                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
+-                "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
++                "For all other items return null for vehicle. Keep general safety warnings in warning.",
+                 "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
+-                "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
++                "Keep every descriptive field concise: use brief phrases, 3 to 8 words for routine fields. Give only one distinguishing observation in explanation. Reserve model evidence for exact_match_evidence. Keep next_photo to one direct instruction. Use as many words as needed for safety, fitment, uncertainty or complex evidence. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+               ].join(" "),
+@@ -815,3 +850,3 @@
+             type: "json_schema",
+-            name: "object_investigation",
++            name: "object_investigation_compact",
+             strict: true,
+@@ -838,3 +873,2 @@
+                 exact_match_evidence: { type: "string" },
+-                case_file_summary: { type: "string" },
+                 next_photo: { type: "string" },
+@@ -846,12 +880,3 @@
+                 completeness_check: { type: "string" },
+-                confidence_booster: { type: "string" },
+-                is_vehicle_part: { type: "boolean" },
+-                vehicle_type: { type: "string" },
+-                part_number: { type: "string" },
+-                manufacturer: { type: "string" },
+-                compatible_vehicles: { type: "string" },
+-                fitment_notes: { type: "string" },
+-                common_failures: { type: "string" },
+-                fitting_difficulty: { type: "string" },
+-                vehicle_safety: { type: "string" },
++                vehicle: vehicleSchema,
+               },
+@@ -875,3 +900,2 @@
+                 "exact_match_evidence",
+-                "case_file_summary",
+                 "next_photo",
+@@ -883,12 +907,3 @@
+                 "completeness_check",
+-                "confidence_booster",
+-                "is_vehicle_part",
+-                "vehicle_type",
+-                "part_number",
+-                "manufacturer",
+-                "compatible_vehicles",
+-                "fitment_notes",
+-                "common_failures",
+-                "fitting_difficulty",
+-                "vehicle_safety",
++                "vehicle",
+               ],
+@@ -917,3 +932,3 @@
+     try {
+-      parsed = JSON.parse(responseBody.output_text);
++      parsed = expandVehicleFields(JSON.parse(responseBody.output_text));
+     } catch {

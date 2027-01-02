@@ -23,7 +23,7 @@ for(const slug of ['investigate-object-preview','investigate-object-free-preview
      fetch:async(url,opts)=>{
        schema=JSON.parse(opts.body).text.format.schema;
        const value=Object.fromEntries(Object.keys(schema.properties).map(k=>[k,'Unknown']));
-       Object.assign(value,{object:vehicle?'Brake caliper':'Rolling pin',confidence:.98,vehicle,warning:'Keep safety warning',exact_match_status:'not_confirmed',condition_grade:'used',model_identifier_uncertain:true,exact_match_confidence:0});
+       Object.assign(value,{next_photo:'Show the label',identifying_clues:'Two visible markings',exact_match_evidence:'Model unclear',object:vehicle?'Brake caliper':'Rolling pin',confidence:.98,vehicle,warning:'Keep safety warning',exact_match_status:'not_confirmed',condition_grade:'used',model_identifier_uncertain:true,exact_match_confidence:0});
        return Response.json({output_text:JSON.stringify(value)});
      }
    });
@@ -39,6 +39,8 @@ for(const slug of ['investigate-object-preview','investigate-object-free-preview
    assert.equal(schema.properties.vehicle.additionalProperties,false);
    assert.equal(output.is_vehicle_part,false);
    assert.equal(output.warning,'Keep safety warning');
+   assert.equal(output.confidence_booster,'Show the label');assert.match(output.case_file_summary,/Two visible markings.*Model unclear/);
+   assert.ok(!('case_file_summary' in schema.properties)&&!('confidence_booster' in schema.properties));
    for(const key of fields)assert.equal(output[key],'');
    assert.equal('vehicle' in output,false);
  });
