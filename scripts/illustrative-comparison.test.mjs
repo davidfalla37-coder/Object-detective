@@ -4,6 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const cases=[
+ ['Transverse ceramic ocarina marked AC (Alto C)','ocarina'],
+ ['Faceted metal plumb bob with suspension cord','plumb bob'],
+ ['Two-handled wooden rolling pin','rolling pin'],
+ ['Ribbed metal sewing thimble','thimble'],
+ ['Glass French press coffee maker (cafetiere) with a polished metal frame','french press'],
+ ['Two-handled enamelware kitchen colander with raised ring foot','colander'],
  ['Hinged wire egg slicer','egg slicer'],['Vernier marine sextant','sextant'],
  ['Model N902-T Simplex Trig slide rule','slide rule'],
  ['William Whiteley 332 fabric pinking shears','pinking shears'],
@@ -33,7 +39,7 @@ for(const path of ['app/src/main/assets/index-2.html','editions/pro/app/src/main
      assert.equal(f.refCategoryExamples({...data,...override}).length,0);
  });
  test(path+' reject ambiguous and accessory photos',()=>{
-   for(const object of ['nutcracker soldier','hourglass pendant','metronome app','sextant case','pinking shears and egg slicer','spokeshave blade'])
+   for(const object of ['wire rope thimble','rolling pin stand','French press gasket','ocarina sheet music','nutcracker soldier','hourglass pendant','metronome app','sextant case','pinking shears and egg slicer','spokeshave blade'])
      assert.equal(f.refCategoryExamples({...input,object}).length,0);
  });
 }

@@ -134,6 +134,34 @@ function refineSpecificPowerToolType(result: InvestigationResult): Investigation
   return result;
 }
 
+// Return the existing flat client contract while avoiding eight generated
+// empty strings for every non-automotive investigation.
+const vehicleFields = [
+  "vehicle_type", "part_number", "manufacturer", "compatible_vehicles",
+  "fitment_notes", "common_failures", "fitting_difficulty", "vehicle_safety",
+] as const;
+const vehicleSchema = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  properties: Object.fromEntries(vehicleFields.map(key => [key, {type:"string"}])),
+  required: [...vehicleFields],
+};
+
+function expandVehicleFields(input: unknown): Record<string, unknown> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Invalid investigation");
+  const {vehicle, ...item} = input as Record<string, unknown>;
+  if (vehicle !== null && (!vehicle || typeof vehicle !== "object" || Array.isArray(vehicle))) {
+    throw Error("Missing vehicle decision");
+  }
+  item.is_vehicle_part = vehicle !== null;
+  for (const field of vehicleFields) {
+    const value = vehicle === null ? "" : (vehicle as Record<string, unknown>)[field];
+    if (typeof value !== "string") throw Error("Incomplete vehicle data");
+    item[field] = value;
+  }
+  return item;
+}
+
 function normalizeResult(value: unknown): InvestigationResult {
   const record = value && typeof value === "object"
     ? value as Record<string, unknown>
@@ -824,12 +852,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "BUYER / SELLER CHECK: in buyer_seller_check, give the single most important thing a buyer or seller should verify next, such as a serial number, missing accessory, fitment detail, hallmark, power test or provenance. Keep it practical and cautious.",
                 "COMPLETENESS CHECK: in completeness_check, state whether visible parts, attachments, accessories, packaging or components appear complete, incomplete or cannot be determined from the supplied views.",
                 "CONFIDENCE BOOSTER: in confidence_booster, state the one action most likely to improve confidence. If confidence is already high and the exact model is directly confirmed, say No further check needed.",
-                "Automatically set is_vehicle_part true only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
+                "Populate the vehicle object only when the main object is a car, van, motorcycle, scooter, or other road-vehicle part or accessory.",
                 "For a vehicle part, report only visible or strongly supported manufacturer and part-number evidence. Give likely compatible vehicles, years, engines or systems cautiously, and explicitly say verification is required when exact fitment is uncertain.",
                 "For a vehicle part, include likely common failure symptoms, fitting difficulty and time where reasonably inferable, plus safety guidance. Never claim guaranteed compatibility from an image alone; tell the user to verify the stamped/OEM number and vehicle registration or VIN before purchase or installation.",
-                "When is_vehicle_part is false, return an empty string for every vehicle-specific string field.",
+                "For all other items return null for vehicle. Keep general safety warnings in warning.",
                 "For model_number return only the main item model identifier, excluding separately printed Type, revision, serial and secondary battery/charger identifiers; when the photographed main item IS a battery or charger, use its own explicit model label; put type or revision in variant. Purpose describes the broad object function only, never model-specific capabilities.",
-                "Keep every descriptive field concise: normally 5 to 20 words, with up to 40 words for safety or complex evidence when necessary. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
+                "Keep every descriptive field concise: aim for 4 to 10 words each for routine descriptions. Use as many words as needed for safety, fitment, uncertainty or complex evidence. Do not repeat the same facts across fields. Preserve all readable identifiers, meaningful uncertainty, condition and valuation evidence. Return every required JSON field.",
               ].join(" "),
             },
             ...(ocrEvidence ? [{
@@ -882,15 +910,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 buyer_seller_check: { type: "string" },
                 completeness_check: { type: "string" },
                 confidence_booster: { type: "string" },
-                is_vehicle_part: { type: "boolean" },
-                vehicle_type: { type: "string" },
-                part_number: { type: "string" },
-                manufacturer: { type: "string" },
-                compatible_vehicles: { type: "string" },
-                fitment_notes: { type: "string" },
-                common_failures: { type: "string" },
-                fitting_difficulty: { type: "string" },
-                vehicle_safety: { type: "string" },
+                vehicle: vehicleSchema,
               },
               required: [
                 "object",
@@ -923,15 +943,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
                 "buyer_seller_check",
                 "completeness_check",
                 "confidence_booster",
-                "is_vehicle_part",
-                "vehicle_type",
-                "part_number",
-                "manufacturer",
-                "compatible_vehicles",
-                "fitment_notes",
-                "common_failures",
-                "fitting_difficulty",
-                "vehicle_safety",
+                "vehicle",
               ],
             },
           },
@@ -956,7 +968,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(responseBody.output_text);
+      parsed = expandVehicleFields(JSON.parse(responseBody.output_text));
     } catch {
       console.error("OpenAI output was not valid JSON");
       return errorResponse("The object analysis service returned an invalid response.", 502, "invalid_upstream_response");
