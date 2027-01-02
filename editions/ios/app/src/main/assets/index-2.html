@@ -3735,6 +3735,14 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
   const check=document.getElementById('od-web-status');
   const planStatus=document.getElementById('od-plan-status');
   if(location.protocol==='https:' && document.querySelector('meta[name="od-web-account"][content="enabled"]'))check.hidden=false;
+  // Date.parse alone can silently roll an impossible date into the next month.
+  function subscriptionExpiry(value){
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value))return NaN;
+    const date=value.slice(0,10);
+    const midnight=new Date(date+'T00:00:00Z');
+    if(!Number.isFinite(midnight.getTime())||midnight.toISOString().slice(0,10)!==date)return NaN;
+    return Date.parse(value);
+  }
   let leaseTimer,requestId=0;
   function clearPlanStatus(){
     ++requestId;
@@ -3763,8 +3771,7 @@ document.getElementById("chat-form").onsubmit=async(event)=>{
       if(!response.ok)throw Error();
       const data=await response.json();
       if(requestId!==id)return;
-      if(typeof data?.validUntil!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(data.validUntil))throw Error();
-      const remaining=Math.min(Date.parse(data.validUntil)-Date.now(),60000);
+      const remaining=Math.min(subscriptionExpiry(data?.validUntil)-Date.now(),60000);
       if(!(remaining>0)||!['free','pro','complimentary'].includes(data.tier))throw Error();
       planStatus.textContent={free:'Your account has Free access.',pro:'Your account has an active Pro subscription.',complimentary:'Your account has complimentary Pro access.'}[data.tier];
       leaseTimer=setTimeout(clearPlanStatus,remaining);

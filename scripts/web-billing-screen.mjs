@@ -30,11 +30,17 @@ for(const path of ["editions/ios/app/src/main/assets/index-2.html","editions/ios
    await page.waitForFunction(s=>document.querySelector('#od-plan-status').textContent.includes(s),expected,{timeout:4000});
  }
  assert.equal(calls,7);
- for(const validUntil of [new Date(Date.now()-1000).toISOString(),[new Date(Date.now()+60000).toISOString()],'2099']){
+ for(const validUntil of [new Date(Date.now()-1000).toISOString(),[new Date(Date.now()+60000).toISOString()],'2099','2099-02-29T12:00:00Z','2100-04-31T12:00:00Z','2099-02-01T24:00:00Z','2099-02-01T12:00:00+24:00']){
    reply={status:200,json:{tier:'pro',validUntil}};
    await page.locator('#od-web-status').click();
    await page.waitForFunction(()=>!document.querySelector('#od-web-status').disabled);
    assert.match(await page.locator('#od-plan-status').innerText(),/Could not verify/);
+ }
+ for(const validUntil of ['2096-02-29T00:00:00.123456789Z','2096-02-29T01:00:00+01:00']){
+   reply={status:200,json:{tier:'pro',validUntil}};
+   await page.locator('#od-web-status').click();
+   await page.waitForFunction(()=>!document.querySelector('#od-web-status').disabled);
+   assert.match(await page.locator('#od-plan-status').innerText(),/active Pro/);
  }
  reply={status:200,json:{tier:'pro',validUntil:new Date(Date.now()+60000).toISOString()}};
  await page.locator('#od-web-status').click();

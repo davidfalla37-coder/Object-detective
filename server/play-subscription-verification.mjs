@@ -5,6 +5,14 @@
 const BASE='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/';
 const ACCESS_STATES=new Set(['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED']);
 const DENIED=reason=>({eligible:false,reason,expiry:null,needsAcknowledgement:false});
+// Date.parse alone can silently roll an impossible date into the next month.
+function subscriptionExpiry(value){
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value))return NaN;
+  const date=value.slice(0,10);
+  const midnight=new Date(date+'T00:00:00Z');
+  if(!Number.isFinite(midnight.getTime())||midnight.toISOString().slice(0,10)!==date)return NaN;
+  return Date.parse(value);
+}
 export function evaluatePlaySubscription(record,{productId,accountId,now=Date.now(),allowTest=false}={}){
   if(typeof productId!=='string'||!productId||typeof accountId!=='string'||!accountId||!Number.isFinite(now))return DENIED('invalid_configuration');
   if(!record||typeof record!=='object')return DENIED('missing_record');
@@ -13,7 +21,7 @@ export function evaluatePlaySubscription(record,{productId,accountId,now=Date.no
   if(!ACCESS_STATES.has(record.subscriptionState))return DENIED('inactive_subscription');
   if(!Array.isArray(record.lineItems))return DENIED('missing_line_items');
   const expiries=record.lineItems.filter(i=>i?.productId===productId&&
-    (productId!=='object_detective_pro'||['monthly','annual'].includes(i.offerDetails?.basePlanId))&&typeof i.expiryTime==='string').map(i=>Date.parse(i.expiryTime)).filter(n=>Number.isFinite(n)&&n>now);
+    (productId!=='object_detective_pro'||['monthly','annual'].includes(i.offerDetails?.basePlanId))&&typeof i.expiryTime==='string').map(i=>subscriptionExpiry(i.expiryTime)).filter(n=>Number.isFinite(n)&&n>now);
   if(!expiries.length)return DENIED('product_missing_or_expired');
   const ack=record.acknowledgementState;
   if(!['ACKNOWLEDGEMENT_STATE_PENDING','ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'].includes(ack))return DENIED('unknown_acknowledgement_state');
